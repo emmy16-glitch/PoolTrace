@@ -116,8 +116,8 @@ button:focus-visible, a:focus-visible {
 
 .wave-logo {
   display: block;
-  width: 58px;
-  height: 50px;
+  width: 80px;
+  height: 60px;
   overflow: visible;
   fill: none;
   stroke: url(#waveGradient);
@@ -216,9 +216,9 @@ button:focus-visible, a:focus-visible {
   align-items: baseline;
   margin: 28px 0 22px;
   color: #fbfbff;
-  font-size: clamp(76px, 7.25vw, 116px);
+  font-size: clamp(76px, 8.4vw, 132px);
   font-weight: 850;
-  letter-spacing: -.078em;
+  letter-spacing: -.045em;
   line-height: .96;
   white-space: nowrap;
 }
@@ -396,7 +396,13 @@ button:focus-visible, a:focus-visible {
   filter: drop-shadow(0 0 5px rgba(166, 75, 255, .4));
 }
 
+
+.feature-icon-desktop { display: block; }
+.feature-icon-mobile { display: none; }
+.feature-icon-shared { display: block; }
+
 .feature-icon-radar svg { stroke: #62bfff; }
+.feature-icon-radar .feature-icon-mobile { stroke: #b36cff; }
 .feature-icon-explorer svg { stroke: #61c9ff; }
 .feature-icon-events svg { stroke: #bb70ff; }
 .feature-icon-watchtower svg { stroke: #bd6cff; }
@@ -778,6 +784,9 @@ button:focus-visible, a:focus-visible {
     border-radius: 14px;
   }
 
+  .feature-icon-desktop { display: none; }
+  .feature-icon-mobile { display: block; }
+
   .feature-icon svg {
     width: 29px;
     height: 29px;
@@ -941,7 +950,7 @@ button:focus-visible, a:focus-visible {
   }
 
   .feature-title {
-    font-size: clamp(11px, 3.1vw, 13px);
+    font-size: clamp(10.5px, 2.9vw, 12px);
     line-height: 1.18;
   }
 
