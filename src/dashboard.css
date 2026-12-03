@@ -546,7 +546,7 @@
 }
 
 .overview-top-grid {
-  min-height: clamp(285px, calc(100svh - 420px), 600px);
+  min-height: clamp(285px, calc(100svh - 330px), 740px);
 }
 
 .chart-panel,
