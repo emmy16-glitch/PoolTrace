@@ -110,7 +110,7 @@ try {
       if (!(await page.locator(".mobile-nav").isVisible())) {
         throw new Error(`${viewport.name}: mobile navigation did not open.`);
       }
-      await page.locator(".mobile-nav a[href='#features']").click();
+      await page.locator(".mobile-nav a:first-of-type").click();
     }
 
     if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
