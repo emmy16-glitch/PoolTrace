@@ -526,7 +526,9 @@ function PriceLiquidityChart({ data, metric, period }) {
       ))}
 
       {visibleData.map((point, index) => (
-        <text key={"time-" + point.time + "-" + index} x={x(index)} y={height - 17} textAnchor="middle" className="candle-time-label">{point.time}</text>
+        index % 2 === 0 || index === visibleData.length - 1
+          ? <text key={"time-" + point.time + "-" + index} x={x(index)} y={height - 17} textAnchor="middle" className="candle-time-label">{point.time}</text>
+          : null
       ))}
     </svg>
   );
@@ -613,17 +615,14 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
   );
 }
 
-function LiquidityRadarPage({ period, setPeriod }) {
+function LiquidityRadarPage({ period }) {
   const [selectedDex, setSelectedDex] = useState("All DEXes");
   const visibleNodes = selectedDex === "All DEXes" ? networkNodes : networkNodes.filter((node) => node.id === "sol" || node.data.label === selectedDex);
   const visibleNodeIds = new Set(visibleNodes.map((node) => node.id));
   const visibleEdges = networkEdges.filter((edge) => visibleNodeIds.has(edge.source) && visibleNodeIds.has(edge.target));
   return (
     <div className="page-content radar-page">
-      <div className="page-toolbar">
-        <div className="segmented-control">
-          {["24H", "7D", "30D"].map((value) => <button key={value} className={period === value ? "active" : ""} type="button" onClick={() => setPeriod(value)}>{value}</button>)}
-        </div>
+      <div className="page-toolbar radar-toolbar">
         <label className="filter-select"><span>Network</span><select value={selectedDex} onChange={(event) => setSelectedDex(event.target.value)}><option>All DEXes</option><option>Meteora</option><option>Raydium</option><option>Orca</option><option>PumpSwap</option></select><CaretDown size={13} /></label>
       </div>
       <div className="radar-layout">
@@ -878,7 +877,7 @@ export default function Dashboard() {
         {activePage === "overview" && <OverviewPage onOpenPool={openPool} period={period} />}
         {activePage === "explorer" && <PoolExplorerPage onOpenPool={openPool} watchlist={watchlist} onToggleWatch={toggleWatch} />}
         {activePage === "pool-detail" && <PoolDetailPage pool={selectedPool} onBack={() => navigateTo("explorer")} watchlist={watchlist} onToggleWatch={toggleWatch} />}
-        {activePage === "radar" && <LiquidityRadarPage period={period} setPeriod={setPeriod} />}
+        {activePage === "radar" && <LiquidityRadarPage period={period} />}
         {activePage === "events" && <EventIntelligencePage />}
         {activePage === "watchtower" && <WatchtowerPage />}
         {activePage === "watchlist" && <WatchlistPage watchlist={watchlist} onToggleWatch={toggleWatch} onOpenPool={openPool} />}
