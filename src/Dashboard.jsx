@@ -244,9 +244,9 @@ function ChartTooltip({ active, payload, label }) {
 function PoolTable({ pools, onOpenPool, compact = false, onToggleWatch, watchlist = [] }) {
   return (
     <div className="table-scroll">
-      <div className={"pool-table " + (compact ? "pool-table-compact" : "")}>
+      <div className={"pool-table " + (compact ? "pool-table-compact" : "") + (onToggleWatch ? " has-watch" : "")}>
         <div className="pool-table-head">
-          <span>Pool</span><span>DEX</span><span>Liquidity (TVL)</span><span>24H Volume</span><span>Net Flow (24H)</span><span>Age</span><span>Risk</span>
+          <span>Pool</span><span>DEX</span><span>Liquidity (TVL)</span><span>24H Volume</span><span>Net Flow (24H)</span><span>Age</span><span>Risk</span>{onToggleWatch && <span aria-hidden="true" />}
         </div>
         {pools.map((pool) => (
           <div className="pool-table-row" key={pool.pair}>
@@ -395,7 +395,7 @@ function PoolExplorerPage({ onOpenPool, watchlist, onToggleWatch }) {
     const matchesDex = dex === "All" || pool.dex === dex;
     const numericLiquidity = Number(pool.liquidity.replace(/[$M]/g, ""));
     const matchesLiquidity = minLiquidity === "All" || numericLiquidity >= Number(minLiquidity);
-    const matchesVolume = volume === "All" || Number(pool.volume.replace(/[$BM]/g, "")) >= Number(volume);
+    const matchesVolume = volume === "All" || (pool.volume.endsWith("B") ? Number(pool.volume.replace(/[$B]/g, "")) * 1000 : Number(pool.volume.replace(/[$M]/g, ""))) >= Number(volume);
     const matchesAge = age === "All" || (age === "1y+" ? pool.age.includes("y") : !pool.age.includes("y"));
     return matchesQuery && matchesDex && matchesLiquidity && matchesVolume && matchesAge;
   }), [query, dex, minLiquidity, volume, age]);
@@ -410,7 +410,7 @@ function PoolExplorerPage({ onOpenPool, watchlist, onToggleWatch }) {
             {query && <button type="button" aria-label="Clear search" onClick={() => setQuery("")}><X size={15} /></button>}
           </label>
           <label className="filter-select"><span>DEX</span><select value={dex} onChange={(event) => setDex(event.target.value)}><option>All</option><option>Meteora</option><option>Raydium</option><option>Orca</option><option>PumpSwap</option></select><CaretDown size={13} /></label>
-          <label className="filter-select"><span>Liquidity</span><select value={minLiquidity} onChange={(event) => setMinLiquidity(event.target.value)}><option value="All">All</option><option value="100">$100K+</option><option value="50">$50M+</option><option value="40">$40M+</option></select><CaretDown size={13} /></label>
+          <label className="filter-select"><span>Liquidity</span><select value={minLiquidity} onChange={(event) => setMinLiquidity(event.target.value)}><option value="All">All</option><option value="0.1">$100K+</option><option value="50">$50M+</option><option value="100">$100M+</option></select><CaretDown size={13} /></label>
           <label className="filter-select"><span>Volume</span><select value={volume} onChange={(event) => setVolume(event.target.value)}><option value="All">All</option><option value="200">$200M+</option><option value="500">$500M+</option></select><CaretDown size={13} /></label>
           <label className="filter-select"><span>Age</span><select value={age} onChange={(event) => setAge(event.target.value)}><option>All</option><option value="1y+">1 year+</option><option value="new">Under 1 year</option></select><CaretDown size={13} /></label>
         </div>
