@@ -16,39 +16,26 @@ import {
   YAxis
 } from "recharts";
 import {
-  Activity,
   ArrowDownRight,
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   BellRinging,
   BookmarkSimple,
-  CalendarBlank,
   CaretDown,
-  CaretRight,
   ChartLineUp,
-  ChartPieSlice,
   Check,
-  Clock,
   Copy,
-  CurrencyDollar,
   Database,
   Funnel,
   GearSix,
-  Globe,
   House,
-  Lightning,
   List,
   MagnifyingGlass,
-  Plus,
-  Target,
   ShareNetwork,
   ShieldCheck,
-  SlidersHorizontal,
   Sparkle,
   Star,
-  TrendDown,
-  TrendUp,
   Waves,
   WarningCircle,
   X
@@ -130,7 +117,7 @@ const DEX_DATA = [
 const NAV_ITEMS = [
   { id: "overview", label: "Overview", icon: House },
   { id: "explorer", label: "Pool Explorer", icon: MagnifyingGlass },
-  { id: "radar", label: "Liquidity Radar", icon: Target },
+  { id: "radar", label: "Liquidity Radar", icon: Waves },
   { id: "events", label: "Event Intelligence", icon: ChartLineUp },
   { id: "watchtower", label: "Watchtower", icon: BellRinging },
   { id: "watchlist", label: "Watchlist", icon: BookmarkSimple },
@@ -488,7 +475,7 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
           <PanelHeading title={activeTab} subtitle={"Recent " + activeTab.toLowerCase() + " for " + pool.pair} />
           {activeTab === "Liquidity Events" ? <EventRows /> : (
             <div className="detail-tab-placeholder">
-              <Activity size={28} />
+              <ChartLineUp size={28} />
               <strong>{activeTab} analytics</strong>
               <span>This panel is ready for verified on-chain {activeTab.toLowerCase()} data.</span>
             </div>
