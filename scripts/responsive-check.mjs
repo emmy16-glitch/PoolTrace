@@ -77,6 +77,7 @@ try {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.goto(baseUrl, { waitUntil: "networkidle" });
     await page.waitForTimeout(350);
+    await page.locator("#hero-title").waitFor({ state: "visible", timeout: 10000 });
 
     const landing = await page.evaluate(() => ({
       headingVisible: Boolean(document.querySelector("#hero-title")?.getBoundingClientRect().height),
@@ -93,7 +94,7 @@ try {
     }));
 
     if (!landing.headingVisible || !landing.launchVisible || !landing.demoVisible) {
-      throw new Error(viewport.name + ": landing hero controls are missing.");
+      throw new Error(viewport.name + ": landing hero controls are missing. " + JSON.stringify(landing) + " Browser errors: " + JSON.stringify(pageErrors) + " Title: " + await page.title());
     }
     if (landing.featureCount !== 4) throw new Error(viewport.name + ": expected four landing feature tiles.");
     if (landing.walletCtaPresent) throw new Error(viewport.name + ": Connect Wallet must remain absent from landing page.");
