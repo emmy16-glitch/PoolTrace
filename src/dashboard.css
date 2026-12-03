@@ -57,11 +57,39 @@
   text-align: left;
 }
 
-.dashboard-brand svg {
+.dashboard-brand .dashboard-wave-logo {
+  width: 34px;
+  height: 29px;
   flex: 0 0 auto;
-  color: #9c67ff;
+  overflow: visible;
+  fill: none;
+  stroke: url(#waveGradient);
+  stroke-width: 7.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   filter: drop-shadow(0 0 6px rgba(30, 207, 236, .48)) drop-shadow(0 0 12px rgba(150, 66, 255, .38));
 }
+
+.chain-solana-mark {
+  width: 16px;
+  height: 14px;
+  flex: 0 0 auto;
+  fill: #22d8d1;
+  filter: drop-shadow(0 0 5px rgba(30, 207, 236, .35));
+}
+
+.chain-solana-mark path:nth-child(2) { fill: #5488ff; }
+.chain-solana-mark path:nth-child(3) { fill: #b44cff; }
+
+.radar-solana-mark {
+  width: 26px;
+  height: 22px;
+  fill: #24d9d1;
+  filter: drop-shadow(0 0 6px rgba(30, 207, 236, .45));
+}
+
+.radar-solana-mark path:nth-child(2) { fill: #5488ff; }
+.radar-solana-mark path:nth-child(3) { fill: #b44cff; }
 
 .sidebar-nav {
   display: grid;
