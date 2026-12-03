@@ -69,6 +69,20 @@ const TREND_DATA = [
   { time: "20:00", tvl: 1.39, flow: -3 },
   { time: "22:00", tvl: 1.42, flow: 52 }
 ];
+const PERIOD_TREND_DATA = {
+  "24H": TREND_DATA,
+  "7D": TREND_DATA.map((point, index) => ({
+    ...point,
+    time: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][index % 7],
+    tvl: Number((point.tvl + [0, .02, .01, .04, .03, .06, .08, .07, .1, .12, .13, .16][index]).toFixed(2))
+  })),
+  "30D": TREND_DATA.map((point, index) => ({
+    ...point,
+    time: "Day " + (index * 2 + 1),
+    tvl: Number((point.tvl + [0, .04, .03, .07, .08, .09, .12, .14, .16, .18, .2, .22][index]).toFixed(2))
+  }))
+};
+
 
 const PRICE_DATA = [
   { time: "00:00", price: 2.82, liquidity: 54, volume: 18 },
@@ -297,7 +311,8 @@ function AlertRows({ alerts = ALERTS }) {
   );
 }
 
-function OverviewPage({ onOpenPool }) {
+function OverviewPage({ onOpenPool, period }) {
+  const chartData = PERIOD_TREND_DATA[period] || TREND_DATA;
   return (
     <div className="page-content overview-page">
       <section className="metric-grid" aria-label="Solana liquidity metrics">
@@ -309,7 +324,7 @@ function OverviewPage({ onOpenPool }) {
 
       <section className="overview-top-grid">
         <article className="dashboard-panel chart-panel">
-          <PanelHeading title="Liquidity Trend" subtitle="Total value locked across Solana DEXes" />
+          <PanelHeading title="Liquidity Trend" subtitle={"Total value locked across Solana DEXes · " + period} />
           <div className="chart-legend">
             <span><i className="legend-dot legend-purple" />Liquidity (TVL)</span>
             <span><i className="legend-dot legend-green" />Net Flow</span>
@@ -317,7 +332,7 @@ function OverviewPage({ onOpenPool }) {
           <div className="chart-area overview-chart-stack">
             <div className="overview-area-chart">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={TREND_DATA} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}>
+                <AreaChart data={chartData} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}>
                   <defs>
                     <linearGradient id="overviewTvlFill" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="#a855f7" stopOpacity={0.38} />
@@ -333,12 +348,12 @@ function OverviewPage({ onOpenPool }) {
             </div>
             <div className="overview-flow-chart">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={TREND_DATA} margin={{ top: 0, right: 4, left: -18, bottom: 0 }}>
+                <BarChart data={chartData} margin={{ top: 0, right: 4, left: -18, bottom: 0 }}>
                   <XAxis dataKey="time" axisLine={false} tickLine={false} tick={{ fill: "#8990ac", fontSize: 10 }} minTickGap={22} />
                   <YAxis domain={[-20, 60]} hide />
                   <Tooltip content={<ChartTooltip />} />
                   <Bar dataKey="flow" name="Net Flow" barSize={9} radius={[3, 3, 0, 0]}>
-                    {TREND_DATA.map((entry, index) => <Cell key={index} fill={entry.flow >= 0 ? "#17c98a" : "#f15b78"} opacity={0.9} />)}
+                    {chartData.map((entry, index) => <Cell key={index} fill={entry.flow >= 0 ? "#17c98a" : "#f15b78"} opacity={0.9} />)}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
@@ -759,7 +774,7 @@ export default function Dashboard() {
           </div>
         </header>
 
-        {activePage === "overview" && <OverviewPage onOpenPool={openPool} />}
+        {activePage === "overview" && <OverviewPage onOpenPool={openPool} period={period} />}
         {activePage === "explorer" && <PoolExplorerPage onOpenPool={openPool} watchlist={watchlist} onToggleWatch={toggleWatch} />}
         {activePage === "pool-detail" && <PoolDetailPage pool={selectedPool} onBack={() => navigateTo("explorer")} watchlist={watchlist} onToggleWatch={toggleWatch} />}
         {activePage === "radar" && <LiquidityRadarPage period={period} setPeriod={setPeriod} />}
