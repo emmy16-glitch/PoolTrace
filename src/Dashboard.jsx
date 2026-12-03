@@ -85,18 +85,18 @@ const PERIOD_TREND_DATA = {
 
 
 const PRICE_DATA = [
-  { time: "00:00", price: 2.82, liquidity: 54, volume: 18 },
-  { time: "02:00", price: 2.91, liquidity: 56, volume: 24 },
-  { time: "04:00", price: 2.88, liquidity: 55, volume: 17 },
-  { time: "06:00", price: 3.02, liquidity: 59, volume: 31 },
-  { time: "08:00", price: 3.12, liquidity: 61, volume: 29 },
-  { time: "10:00", price: 3.08, liquidity: 60, volume: 23 },
-  { time: "12:00", price: 3.19, liquidity: 65, volume: 35 },
-  { time: "14:00", price: 3.25, liquidity: 68, volume: 39 },
-  { time: "16:00", price: 3.21, liquidity: 67, volume: 27 },
-  { time: "18:00", price: 3.33, liquidity: 71, volume: 42 },
-  { time: "20:00", price: 3.39, liquidity: 74, volume: 46 },
-  { time: "22:00", price: 3.27, liquidity: 76, volume: 38 }
+  { time: "00:00", open: 2.82, high: 2.90, low: 2.78, close: 2.88, price: 2.88, liquidity: 54, volume: 18 },
+  { time: "02:00", open: 2.88, high: 2.96, low: 2.84, close: 2.91, price: 2.91, liquidity: 56, volume: 24 },
+  { time: "04:00", open: 2.91, high: 2.94, low: 2.85, close: 2.88, price: 2.88, liquidity: 55, volume: 17 },
+  { time: "06:00", open: 2.88, high: 3.04, low: 2.86, close: 3.02, price: 3.02, liquidity: 59, volume: 31 },
+  { time: "08:00", open: 3.02, high: 3.15, low: 2.98, close: 3.12, price: 3.12, liquidity: 61, volume: 29 },
+  { time: "10:00", open: 3.12, high: 3.16, low: 3.04, close: 3.08, price: 3.08, liquidity: 60, volume: 23 },
+  { time: "12:00", open: 3.08, high: 3.22, low: 3.06, close: 3.19, price: 3.19, liquidity: 65, volume: 35 },
+  { time: "14:00", open: 3.19, high: 3.29, low: 3.15, close: 3.25, price: 3.25, liquidity: 68, volume: 39 },
+  { time: "16:00", open: 3.25, high: 3.27, low: 3.16, close: 3.21, price: 3.21, liquidity: 67, volume: 27 },
+  { time: "18:00", open: 3.21, high: 3.36, low: 3.18, close: 3.33, price: 3.33, liquidity: 71, volume: 42 },
+  { time: "20:00", open: 3.33, high: 3.43, low: 3.28, close: 3.39, price: 3.39, liquidity: 74, volume: 46 },
+  { time: "22:00", open: 3.39, high: 3.42, low: 3.24, close: 3.27, price: 3.27, liquidity: 76, volume: 38 }
 ];
 
 const MOVEMENTS = [
@@ -166,10 +166,19 @@ const networkEdges = [
 
 function RadarNode({ data }) {
   const isSol = data.kind === "sol";
+  const symbol = {
+    meteora: "M",
+    raydium: "R",
+    pumpswap: "P",
+    orca: "O"
+  }[data.kind] || data.label.slice(0, 1);
+
   return (
     <div className={"radar-graph-node node-" + data.kind}>
       <Handle type="target" position={Position.Top} />
-      <span className="radar-node-symbol">{isSol ? <MiniSolanaMark className="radar-solana-mark" /> : data.label.slice(0, 1)}</span>
+      <span className="radar-node-symbol">
+        {isSol ? <MiniSolanaMark className="radar-solana-mark" /> : <span>{symbol}</span>}
+      </span>
       <span className="radar-node-copy">
         <strong>{data.label}</strong>
         <small>{data.detail}</small>
@@ -422,6 +431,107 @@ function PoolExplorerPage({ onOpenPool, watchlist, onToggleWatch }) {
   );
 }
 
+function PriceLiquidityChart({ data, metric, period }) {
+  const visibleData = period === "1H"
+    ? data.slice(-4)
+    : period === "4H"
+      ? data.slice(-6)
+      : data.map((point, index) => ({
+          ...point,
+          time: period === "7D"
+            ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][index % 7]
+            : period === "30D"
+              ? "Day " + (index * 2 + 1)
+              : point.time
+        }));
+
+  const width = 1000;
+  const height = 380;
+  const left = 70;
+  const right = 930;
+  const top = 24;
+  const bottom = 314;
+  const priceMin = 2.8;
+  const priceMax = 3.6;
+  const liquidityMin = 50;
+  const liquidityMax = 90;
+  const x = (index) => left + (visibleData.length <= 1 ? 0 : index / (visibleData.length - 1)) * (right - left);
+  const priceY = (value) => bottom - ((value - priceMin) / (priceMax - priceMin)) * (bottom - top);
+  const liquidityY = (value) => bottom - ((value - liquidityMin) / (liquidityMax - liquidityMin)) * (bottom - top);
+  const liquidityPath = visibleData.map((point, index) => (index ? "L" : "M") + x(index) + " " + liquidityY(point.liquidity)).join(" ");
+  const liquidityArea = liquidityPath + " L " + right + " " + bottom + " L " + left + " " + bottom + " Z";
+  const volumeMax = Math.max(...visibleData.map((point) => point.volume), 1);
+  const candleWidth = Math.max(12, Math.min(24, (right - left) / visibleData.length * .36));
+  const priceTicks = [3.6, 3.4, 3.2, 3.0, 2.8];
+  const liquidityTicks = [90, 80, 70, 60, 50];
+
+  return (
+    <svg className="candlestick-svg" viewBox={"0 0 " + width + " " + height} preserveAspectRatio="none" role="img" aria-label={metric + " chart for the selected liquidity pool"}>
+      <defs>
+        <linearGradient id="detailLiquidityFill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#8b35ef" stopOpacity=".36" />
+          <stop offset="100%" stopColor="#8b35ef" stopOpacity=".025" />
+        </linearGradient>
+        <linearGradient id="detailLiquidityLine" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#813cff" />
+          <stop offset="100%" stopColor="#c14bff" />
+        </linearGradient>
+      </defs>
+
+      {priceTicks.map((tick) => {
+        const y = priceY(tick);
+        return (
+          <g key={"grid-" + tick}>
+            <line x1={left} y1={y} x2={right} y2={y} className="candle-grid-line" />
+            <text x={left - 13} y={y + 4} textAnchor="end" className="candle-axis-label">{"$" + tick.toFixed(2)}</text>
+          </g>
+        );
+      })}
+
+      {metric === "Price" && (
+        <>
+          <path d={liquidityArea} className="liquidity-area-fill" />
+          <path d={liquidityPath} className="liquidity-area-line" />
+          {visibleData.map((point, index) => {
+            const candleX = x(index);
+            const rising = point.close >= point.open;
+            const color = rising ? "#20d8b0" : "#f05b78";
+            const bodyTop = Math.min(priceY(point.open), priceY(point.close));
+            const bodyHeight = Math.max(5, Math.abs(priceY(point.open) - priceY(point.close)));
+            return (
+              <g key={"candle-" + point.time}>
+                <line x1={candleX} y1={priceY(point.high)} x2={candleX} y2={priceY(point.low)} stroke={color} strokeWidth="2.2" strokeLinecap="round" />
+                <rect x={candleX - candleWidth / 2} y={bodyTop} width={candleWidth} height={bodyHeight} rx="2" fill={color} stroke={color} strokeWidth="1" className="candle-body" />
+                <circle cx={candleX} cy={priceY(point.close)} r="2.5" fill={color} opacity=".85" />
+              </g>
+            );
+          })}
+        </>
+      )}
+
+      {metric === "Liquidity" && (
+        <>
+          <path d={liquidityArea} className="liquidity-area-fill" />
+          <path d={liquidityPath} className="liquidity-area-line" />
+        </>
+      )}
+
+      {metric === "Volume" && visibleData.map((point, index) => {
+        const barHeight = (point.volume / volumeMax) * (bottom - top) * .72;
+        return <rect key={"volume-" + point.time} x={x(index) - candleWidth / 2} y={bottom - barHeight} width={candleWidth} height={barHeight} rx="3" className="detail-volume-bar" />;
+      })}
+
+      {metric === "Price" && liquidityTicks.map((tick) => (
+        <text key={"liquidity-" + tick} x={right + 14} y={liquidityY(tick) + 4} textAnchor="start" className="candle-axis-label">{tick + "M"}</text>
+      ))}
+
+      {visibleData.map((point, index) => (
+        <text key={"time-" + point.time + "-" + index} x={x(index)} y={height - 17} textAnchor="middle" className="candle-time-label">{point.time}</text>
+      ))}
+    </svg>
+  );
+}
+
 function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
   const [activeTab, setActiveTab] = useState("Overview");
   const [chartMetric, setChartMetric] = useState("Price");
@@ -455,7 +565,7 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
         <div className="detail-content-grid">
           <article className="dashboard-panel detail-chart-panel">
             <div className="detail-chart-toolbar">
-              <div><h3>Price & Liquidity</h3><p>Historical pool activity · preview data</p></div>
+              <div><h3>Price & Liquidity</h3><p>Pool price candles with liquidity depth · preview data</p></div>
               <div className="chart-control-group">
                 <div className="segmented-control">
                   {["Price", "Liquidity", "Volume"].map((metric) => <button key={metric} className={chartMetric === metric ? "active" : ""} type="button" onClick={() => setChartMetric(metric)}>{metric}</button>)}
@@ -466,16 +576,7 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
               </div>
             </div>
             <div className="chart-area detail-chart">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={PRICE_DATA} margin={{ top: 12, right: 8, left: -16, bottom: 0 }}>
-                  <defs><linearGradient id="detailFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#8b5cf6" stopOpacity={0.32} /><stop offset="100%" stopColor="#8b5cf6" stopOpacity={0.015} /></linearGradient></defs>
-                  <CartesianGrid stroke="#242640" strokeDasharray="3 4" vertical={false} />
-                  <XAxis dataKey="time" axisLine={false} tickLine={false} tick={{ fill: "#858ba7", fontSize: 10 }} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fill: "#858ba7", fontSize: 10 }} domain={["auto", "auto"]} tickFormatter={(value) => chartMetric === "Price" ? "$" + Number(value).toFixed(2) : Number(value).toFixed(0)} />
-                  <Tooltip content={<ChartTooltip />} />
-                  <Area isAnimationActive={false} type="monotone" dataKey={metricKey} name={chartMetric} stroke="#b05cff" strokeWidth={2.2} fill="url(#detailFill)" activeDot={{ r: 4, fill: "#d6a8ff" }} />
-                </AreaChart>
-              </ResponsiveContainer>
+              <PriceLiquidityChart data={PRICE_DATA} metric={chartMetric} period={chartPeriod} />
             </div>
           </article>
           <div className="detail-side-stack">
