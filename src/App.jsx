@@ -58,50 +58,39 @@ function MenuIcon({ open }) {
 function FeatureIcon({ type }) {
   if (type === "radar") {
     return (
-      <>
-        <svg className="feature-icon-desktop" viewBox="0 0 48 48" aria-hidden="true">
-          <path d="M16 39V9M16 9l-6 6M16 9l6 6M32 9v30M32 39l-6-6M32 39l6-6" />
-        </svg>
-        <svg className="feature-icon-mobile" viewBox="0 0 48 48" aria-hidden="true">
-          <circle cx="24" cy="24" r="16" />
-          <circle cx="24" cy="24" r="10" />
-          <circle cx="24" cy="24" r="3.5" />
-          <path d="m24 24 12-12M30 12h6v6" />
-        </svg>
-      </>
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <circle cx="24" cy="24" r="16" />
+        <circle cx="24" cy="24" r="8" />
+        <path d="M24 24 35.5 12.5M24 7v3M41 24h-3" />
+        <circle className="feature-icon-dot" cx="24" cy="24" r="2.4" />
+      </svg>
     );
   }
+
   if (type === "explorer") {
     return (
-      <>
-        <svg className="feature-icon-desktop" viewBox="0 0 48 48" aria-hidden="true">
-          <circle cx="21" cy="21" r="12.5" />
-          <path d="m30.5 30.5 9 9" />
-        </svg>
-        <svg className="feature-icon-mobile" viewBox="0 0 48 48" aria-hidden="true">
-          <path d="M8 17V9h8M32 9h8v8M40 31v8h-8M16 39H8v-8" />
-          <circle cx="21" cy="21" r="8.5" />
-          <path d="m27.5 27.5 8 8" />
-        </svg>
-      </>
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <circle cx="21" cy="21" r="12.5" />
+        <path d="m30.5 30.5 9 9" />
+        <path d="M16 21h10M21 16v10" opacity=".72" />
+      </svg>
     );
   }
+
   if (type === "events") {
     return (
-      <>
-        <svg className="feature-icon-desktop" viewBox="0 0 48 48" aria-hidden="true">
-          <path d="m24 5 17 9.5-17 9-17-9L24 5Z" />
-          <path d="m7 22 17 9 17-9M7 30l17 9 17-9" />
-        </svg>
-        <svg className="feature-icon-mobile" viewBox="0 0 48 48" aria-hidden="true">
-          <rect x="8" y="11" width="32" height="29" rx="5" />
-          <path d="M16 7v8M32 7v8M8 20h32M16 27h5M27 27h5M16 34h5" />
-        </svg>
-      </>
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <path d="m7 34 10-10 8 6 16-18" />
+        <circle className="feature-icon-dot" cx="7" cy="34" r="2.5" />
+        <circle className="feature-icon-dot" cx="17" cy="24" r="2.5" />
+        <circle className="feature-icon-dot" cx="25" cy="30" r="2.5" />
+        <circle className="feature-icon-dot" cx="41" cy="12" r="2.5" />
+      </svg>
     );
   }
+
   return (
-    <svg className="feature-icon-shared" viewBox="0 0 48 48" aria-hidden="true">
+    <svg viewBox="0 0 48 48" aria-hidden="true">
       <path d="M12 20a12 12 0 0 1 24 0c0 14 5 14 5 17H7c0-3 5-3 5-17Z" />
       <path d="M19 41a5.5 5.5 0 0 0 10 0M24 7V4" />
       <path d="M7 13 4.5 10.5M41 13l2.5-2.5" className="icon-detail" />
