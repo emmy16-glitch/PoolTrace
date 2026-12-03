@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { BrowserRouter, Route, Routes, useNavigate } from "react-router-dom";
+import Dashboard from "./Dashboard.jsx";
 
 function WaveLogo() {
   return (
@@ -180,7 +182,8 @@ const features = [
   }
 ];
 
-function App() {
+function LandingPage() {
+  const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const [modal, setModal] = useState(null);
   const [selectedFeature, setSelectedFeature] = useState(null);
@@ -252,7 +255,7 @@ function App() {
               </p>
 
               <div className="hero-actions">
-                <button className="action-button primary-button" type="button" onClick={() => setModal("launch")}>
+                <button className="action-button primary-button" type="button" onClick={() => navigate("/app")}>
                   <span>Launch App</span>
                   <ArrowRight />
                 </button>
@@ -298,14 +301,6 @@ function App() {
             <button className="modal-close" type="button" aria-label="Close dialog" onClick={closeModal}>
               <MenuIcon open />
             </button>
-            {modal === "launch" && (
-              <>
-                <span className="modal-kicker">POOLTRACE WORKSPACE</span>
-                <h2 id="modal-title">The dashboard is the next build stage.</h2>
-                <p>The landing page is being built first. The live PoolTrace workspace — including pool discovery, liquidity events, charts, and monitoring — will be connected in the next implementation stage.</p>
-                <button className="modal-action" type="button" onClick={closeModal}>Back to landing page</button>
-              </>
-            )}
             {modal === "demo" && (
               <>
                 <span className="modal-kicker">PRODUCT PREVIEW</span>
@@ -339,6 +334,18 @@ function App() {
         </div>
       )}
     </>
+  );
+}
+
+function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/app" element={<Dashboard />} />
+        <Route path="*" element={<LandingPage />} />
+      </Routes>
+    </BrowserRouter>
   );
 }
 
