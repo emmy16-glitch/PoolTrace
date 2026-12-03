@@ -106,11 +106,11 @@ const MOVEMENTS = [
 ];
 
 const EVENTS = [
-  { time: "2m ago", pair: "WIF / SOL", type: "Add Liquidity", amount: "+$1,240,000", sender: "4FzY...kP3w", positive: true },
-  { time: "7m ago", pair: "BONK / SOL", type: "Remove Liquidity", amount: "-$650,000", sender: "9Trm...vQ2d", positive: false },
-  { time: "11m ago", pair: "POPCAT / SOL", type: "Add Liquidity", amount: "+$420,000", sender: "8yKc...28mT", positive: true },
-  { time: "18m ago", pair: "JUP / SOL", type: "Remove Liquidity", amount: "-$1,120,000", sender: "6NtW...pL8q", positive: false },
-  { time: "26m ago", pair: "PYTH / SOL", type: "Add Liquidity", amount: "+$760,000", sender: "3HV...dF7n", positive: true }
+  { time: "2m ago", pair: "WIF / SOL", dex: "Meteora", type: "Add Liquidity", amount: "+$1,240,000", sender: "4FzY...kP3w", positive: true },
+  { time: "7m ago", pair: "BONK / SOL", dex: "Raydium", type: "Remove Liquidity", amount: "-$650,000", sender: "9Trm...vQ2d", positive: false },
+  { time: "11m ago", pair: "POPCAT / SOL", dex: "PumpSwap", type: "Add Liquidity", amount: "+$420,000", sender: "8yKc...28mT", positive: true },
+  { time: "18m ago", pair: "JUP / SOL", dex: "Orca", type: "Remove Liquidity", amount: "-$1,120,000", sender: "6NtW...pL8q", positive: false },
+  { time: "26m ago", pair: "PYTH / SOL", dex: "Meteora", type: "Add Liquidity", amount: "+$760,000", sender: "3HV...dF7n", positive: true }
 ];
 
 const ALERTS = [
@@ -502,6 +502,9 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
 
 function LiquidityRadarPage({ period, setPeriod }) {
   const [selectedDex, setSelectedDex] = useState("All DEXes");
+  const visibleNodes = selectedDex === "All DEXes" ? networkNodes : networkNodes.filter((node) => node.id === "sol" || node.data.label === selectedDex);
+  const visibleNodeIds = new Set(visibleNodes.map((node) => node.id));
+  const visibleEdges = networkEdges.filter((edge) => visibleNodeIds.has(edge.source) && visibleNodeIds.has(edge.target));
   return (
     <div className="page-content radar-page">
       <div className="page-toolbar">
@@ -515,8 +518,8 @@ function LiquidityRadarPage({ period, setPeriod }) {
           <PanelHeading title="Liquidity network" subtitle="Pool and DEX relationships · select a node to inspect" />
           <div className="network-canvas">
             <ReactFlow
-              nodes={networkNodes}
-              edges={networkEdges}
+              nodes={visibleNodes}
+              edges={visibleEdges}
               nodeTypes={nodeTypes}
               fitView
               fitViewOptions={{ padding: 0.18 }}
@@ -571,7 +574,8 @@ function EventIntelligencePage() {
   const [eventType, setEventType] = useState("Liquidity Events");
   const [dex, setDex] = useState("All DEXes");
   const [window, setWindow] = useState("24H");
-  const filteredEvents = eventType === "Large Movements" ? EVENTS.filter((event) => Math.abs(Number(event.amount.replace(/[$,+-]/g, "").replace(/,/g, ""))) >= 650000) : eventType === "Cross-Pool Activity" ? EVENTS.slice(0, 3) : EVENTS;
+  const typeFilteredEvents = eventType === "Large Movements" ? EVENTS.filter((event) => Math.abs(Number(event.amount.replace(/[$,+-]/g, "").replace(/,/g, ""))) >= 650000) : eventType === "Cross-Pool Activity" ? EVENTS.slice(0, 3) : EVENTS;
+  const filteredEvents = typeFilteredEvents.filter((event) => dex === "All DEXes" || event.dex === dex);
   return (
     <div className="page-content">
       <div className="event-toolbar">
