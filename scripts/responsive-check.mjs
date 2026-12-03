@@ -190,6 +190,20 @@ try {
       if (detailChart.candleCount < 10 || !detailChart.liquidityOverlay) {
         throw new Error(viewport.name + ": pool detail candlesticks or liquidity overlay are missing " + JSON.stringify(detailChart));
       }
+      await page.locator(".compact-segments button").filter({ hasText: "1H" }).click();
+      if (await page.locator(".detail-chart .candle-body").count() !== 4) {
+        throw new Error(viewport.name + ": 1H chart range did not update the candle count.");
+      }
+      await page.locator(".compact-segments button").filter({ hasText: "1D" }).click();
+      await page.locator(".chart-control-group .segmented-control").first().getByRole("button", { name: "Liquidity" }).click();
+      if (await page.locator(".detail-chart .candle-body").count() !== 0) {
+        throw new Error(viewport.name + ": Liquidity chart mode should replace price candles.");
+      }
+      await page.locator(".chart-control-group .segmented-control").first().getByRole("button", { name: "Volume" }).click();
+      if (await page.locator(".detail-chart .detail-volume-bar").count() !== 12) {
+        throw new Error(viewport.name + ": Volume chart mode did not render all volume bars.");
+      }
+      await page.locator(".chart-control-group .segmented-control").first().getByRole("button", { name: "Price" }).click();
       if (viewport.name === "desktop-1536" || viewport.name === "desktop-1536-730" || viewport.name === "mobile-390") {
         await page.screenshot({ path: "artifacts/pooltrace-pool-detail-" + viewport.name + ".png", fullPage: true });
       }
@@ -202,6 +216,9 @@ try {
       const radarNodes = await page.locator(".network-canvas .radar-node-symbol").count();
       if (donutSlices < 5) throw new Error(viewport.name + ": DEX liquidity donut chart is not fully rendered.");
       if (radarNodes !== 5) throw new Error(viewport.name + ": expected five circular Solana/DEX radar nodes, found " + radarNodes + ".");
+      if (await page.locator(".radar-page .page-toolbar .segmented-control").count() !== 0) {
+        throw new Error(viewport.name + ": Liquidity Radar should use the single shared header time selector, not a duplicate.");
+      }
       if (viewport.name === "desktop-1536" || viewport.name === "desktop-1536-730" || viewport.name === "mobile-390") {
         await page.screenshot({ path: "artifacts/pooltrace-radar-" + viewport.name + ".png", fullPage: true });
       }
