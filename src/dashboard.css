@@ -1462,6 +1462,50 @@
   height: 300px;
 }
 
+.candlestick-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.candle-grid-line {
+  stroke: rgba(105, 111, 157, .24);
+  stroke-width: 1;
+  stroke-dasharray: 4 5;
+}
+
+.candle-axis-label,
+.candle-time-label {
+  fill: #8e97b4;
+  font-family: var(--font-accent), "DM Mono", monospace;
+  font-size: 10px;
+}
+
+.candle-time-label {
+  font-size: 9px;
+}
+
+.liquidity-area-fill {
+  fill: url(#detailLiquidityFill);
+  stroke: none;
+}
+
+.liquidity-area-line {
+  fill: none;
+  stroke: url(#detailLiquidityLine);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 5px rgba(160, 68, 255, .38));
+}
+
+.detail-volume-bar {
+  fill: #a64dff;
+  opacity: .78;
+  filter: drop-shadow(0 0 5px rgba(166, 77, 255, .22));
+}
+
 .detail-stats-panel,
 .detail-events-panel {
   min-height: 0;
@@ -1599,65 +1643,82 @@
 }
 
 .radar-graph-node {
+  position: relative;
   display: flex;
-  min-width: 150px;
+  min-width: 166px;
   align-items: center;
-  gap: 9px;
-  padding: 9px 11px;
-  border: 1px solid rgba(137, 96, 210, .55);
-  border-radius: 13px;
-  background: linear-gradient(145deg, rgba(24, 24, 55, .98), rgba(10, 12, 29, .98));
-  box-shadow: 0 0 18px rgba(132, 70, 225, .19), inset 0 1px 0 rgba(255, 255, 255, .07);
+  gap: 11px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .radar-node-symbol {
+  position: relative;
   display: grid;
-  width: 31px;
-  height: 31px;
-  flex: 0 0 31px;
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
   place-items: center;
-  border: 1px solid rgba(174, 124, 255, .48);
+  border: 1px solid rgba(174, 124, 255, .58);
   border-radius: 50%;
-  background: rgba(111, 58, 197, .2);
+  background: radial-gradient(circle at 35% 28%, rgba(65, 47, 118, .78), rgba(9, 12, 32, .96) 72%);
   color: #c28aff;
   font-family: var(--font-display), "Space Grotesk", sans-serif;
-  font-size: 14px;
+  font-size: 22px;
   font-weight: 700;
+  box-shadow: 0 0 16px rgba(132, 70, 225, .25), inset 0 0 18px rgba(125, 72, 225, .12);
+}
+
+.radar-node-symbol::after {
+  position: absolute;
+  inset: 6px;
+  border: 1px solid rgba(190, 157, 255, .12);
+  border-radius: 50%;
+  content: "";
+  pointer-events: none;
 }
 
 .radar-node-copy {
   display: grid;
-  gap: 3px;
+  gap: 4px;
 }
 
 .radar-node-copy strong {
   color: #eeeaff;
-  font-size: 10px;
+  font-size: 11px;
+  font-weight: 650;
 }
 
 .radar-node-copy small {
-  color: #8f98b4;
+  color: #9ba4c0;
   font-family: var(--font-accent), "DM Mono", monospace;
   font-size: 8px;
+  white-space: nowrap;
 }
 
 .node-sol {
-  min-width: 108px;
+  min-width: 104px;
   flex-direction: column;
-  gap: 3px;
-  padding: 13px;
-  border-color: rgba(163, 83, 255, .85);
-  border-radius: 50%;
-  box-shadow: 0 0 18px rgba(134, 72, 255, .38), 0 0 45px rgba(69, 115, 255, .18), inset 0 0 20px rgba(112, 63, 232, .17);
+  align-items: center;
+  gap: 6px;
+  padding: 0;
 }
 
 .node-sol .radar-node-symbol {
-  width: 37px;
-  height: 37px;
-  border: 0;
-  background: transparent;
-  color: #26d7df;
-  filter: drop-shadow(0 0 8px rgba(41, 208, 225, .56));
+  width: 88px;
+  height: 88px;
+  flex-basis: 88px;
+  border: 1px solid rgba(163, 83, 255, .9);
+  background: radial-gradient(circle at 50% 42%, rgba(39, 62, 135, .62), rgba(9, 11, 31, .98) 72%);
+  box-shadow: 0 0 19px rgba(134, 72, 255, .48), 0 0 48px rgba(69, 115, 255, .2), inset 0 0 24px rgba(112, 63, 232, .22);
+}
+
+.node-sol .radar-node-symbol::after {
+  inset: 8px;
+  border-color: rgba(175, 131, 255, .2);
 }
 
 .node-sol .radar-node-copy {
@@ -1665,17 +1726,37 @@
 }
 
 .node-sol .radar-node-copy strong {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .node-sol .radar-node-copy small {
   display: none;
 }
 
-.node-meteora .radar-node-symbol { color: #ff9b4d; border-color: rgba(255, 149, 67, .48); background: rgba(187, 95, 39, .16); }
-.node-raydium .radar-node-symbol { color: #54caff; border-color: rgba(84, 202, 255, .45); background: rgba(35, 129, 189, .16); }
-.node-pumpswap .radar-node-symbol { color: #5fe1bb; border-color: rgba(62, 210, 166, .45); background: rgba(26, 135, 102, .16); }
-.node-orca .radar-node-symbol { color: #ffd44f; border-color: rgba(255, 212, 79, .45); background: rgba(167, 126, 30, .16); }
+.node-meteora .radar-node-symbol {
+  color: #ff9b4d;
+  border-color: rgba(255, 149, 67, .72);
+  background: radial-gradient(circle at 35% 25%, rgba(117, 61, 34, .62), rgba(15, 12, 26, .98) 72%);
+  box-shadow: 0 0 20px rgba(255, 149, 67, .2), inset 0 0 16px rgba(255, 149, 67, .08);
+}
+.node-raydium .radar-node-symbol {
+  color: #54caff;
+  border-color: rgba(84, 202, 255, .7);
+  background: radial-gradient(circle at 35% 25%, rgba(34, 88, 133, .62), rgba(9, 15, 31, .98) 72%);
+  box-shadow: 0 0 20px rgba(84, 202, 255, .2), inset 0 0 16px rgba(84, 202, 255, .08);
+}
+.node-pumpswap .radar-node-symbol {
+  color: #5fe1bb;
+  border-color: rgba(62, 210, 166, .7);
+  background: radial-gradient(circle at 35% 25%, rgba(24, 105, 83, .62), rgba(8, 18, 29, .98) 72%);
+  box-shadow: 0 0 20px rgba(62, 210, 166, .2), inset 0 0 16px rgba(62, 210, 166, .08);
+}
+.node-orca .radar-node-symbol {
+  color: #ffd44f;
+  border-color: rgba(255, 212, 79, .7);
+  background: radial-gradient(circle at 35% 25%, rgba(116, 91, 30, .62), rgba(20, 17, 27, .98) 72%);
+  box-shadow: 0 0 20px rgba(255, 212, 79, .2), inset 0 0 16px rgba(255, 212, 79, .08);
+}
 
 .radar-graph-node .react-flow__handle {
   width: 5px;
