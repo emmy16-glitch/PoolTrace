@@ -360,8 +360,12 @@ button:focus-visible, a:focus-visible {
 }
 
 @keyframes art-breathe {
-  0%, 100% { filter: brightness(1); }
-  50% { filter: brightness(1.08); }
+  0%, 100% {
+    filter: drop-shadow(0 0 20px rgba(28, 104, 255, .2)) drop-shadow(0 0 38px rgba(139, 57, 255, .11)) brightness(1);
+  }
+  50% {
+    filter: drop-shadow(0 0 23px rgba(28, 104, 255, .24)) drop-shadow(0 0 42px rgba(139, 57, 255, .14)) brightness(1.06);
+  }
 }
 
 .feature-grid {
@@ -390,6 +394,7 @@ button:focus-visible, a:focus-visible {
 .feature-icon {
   --feature-accent: #bd8aff;
   --feature-glow: rgba(146, 81, 255, .24);
+  --feature-border: rgba(147, 105, 226, .58);
   position: relative;
   isolation: isolate;
   display: grid;
@@ -439,26 +444,30 @@ button:focus-visible, a:focus-visible {
 .feature-icon-radar {
   --feature-accent: #70dcff;
   --feature-glow: rgba(49, 167, 255, .28);
+  --feature-border: rgba(112, 220, 255, .58);
 }
 
 .feature-icon-explorer {
   --feature-accent: #83d6ff;
   --feature-glow: rgba(54, 151, 255, .24);
+  --feature-border: rgba(131, 214, 255, .58);
 }
 
 .feature-icon-events {
   --feature-accent: #c39aff;
   --feature-glow: rgba(146, 81, 255, .27);
+  --feature-border: rgba(195, 154, 255, .58);
 }
 
 .feature-icon-watchtower {
   --feature-accent: #d39aff;
   --feature-glow: rgba(171, 73, 255, .26);
+  --feature-border: rgba(211, 154, 255, .58);
 }
 
 .feature-item:hover .feature-icon {
   transform: translateY(-3px);
-  border-color: color-mix(in srgb, var(--feature-accent) 66%, white 8%);
+  border-color: var(--feature-border);
   box-shadow:
     0 11px 28px rgba(0, 0, 0, .26),
     0 0 26px var(--feature-glow),
