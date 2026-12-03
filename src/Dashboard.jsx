@@ -43,6 +43,7 @@ import {
 import { ReactFlow, Background, Controls, Handle, Position } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import "./dashboard.css";
+import { WaveLogo, MiniSolanaMark } from "./BrandMark.jsx";
 
 const POOLS = [
   { pair: "SOL/USDC", dex: "Meteora", liquidity: "$421.3M", volume: "$1.98B", flow: "+$18.4M", age: "1.2y", risk: "Low", price: "$182.42", change: "+4.8%", token: "SOL" },
@@ -154,7 +155,7 @@ function RadarNode({ data }) {
   return (
     <div className={"radar-graph-node node-" + data.kind}>
       <Handle type="target" position={Position.Top} />
-      <span className="radar-node-symbol">{isSol ? <Waves size={31} weight="bold" /> : data.label.slice(0, 1)}</span>
+      <span className="radar-node-symbol">{isSol ? <MiniSolanaMark className="radar-solana-mark" /> : data.label.slice(0, 1)}</span>
       <span className="radar-node-copy">
         <strong>{data.label}</strong>
         <small>{data.detail}</small>
@@ -752,7 +753,7 @@ export default function Dashboard() {
               </div>
             )}
             <div className="chain-select-wrap">
-              <button className="chain-select" type="button" aria-expanded={chainOpen} onClick={() => setChainOpen((value) => !value)}><Waves size={15} weight="duotone" />{chain}<CaretDown size={13} /></button>
+              <button className="chain-select" type="button" aria-expanded={chainOpen} onClick={() => setChainOpen((value) => !value)}><MiniSolanaMark className="chain-solana-mark" />{chain}<CaretDown size={13} /></button>
               {chainOpen && <div className="chain-menu">{["Solana", "All networks"].map((item) => <button key={item} type="button" onClick={() => { setChain(item); setChainOpen(false); }}>{item}{chain === item && <Check size={14} />}</button>)}</div>}
             </div>
           </div>
