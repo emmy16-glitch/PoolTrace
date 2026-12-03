@@ -44,6 +44,11 @@ async function openSidebarPage(page, viewport, label) {
     await page.locator(".sidebar-scrim").waitFor({ state: "visible" });
   }
   await page.locator(".sidebar-link").filter({ hasText: label }).click();
+  if (viewport.mobile) {
+    await page.waitForTimeout(280);
+    const drawerClosed = await page.locator(".dashboard-sidebar").evaluate((element) => !element.classList.contains("sidebar-open"));
+    if (!drawerClosed) throw new Error(viewport.name + ": workspace drawer did not close after navigation.");
+  }
 }
 
 async function assertNoOverflow(page, viewport, surface) {
@@ -172,13 +177,18 @@ try {
       if (filteredCount !== 1) throw new Error(viewport.name + ": pool search should return one WIF pool, got " + filteredCount + ".");
       await page.locator(".pool-identity").filter({ hasText: "WIF/SOL" }).click();
       await page.getByRole("heading", { name: "Pool Detail" }).waitFor({ state: "visible" });
-      await page.locator(".detail-chart .recharts-area-curve").waitFor({ state: "visible" });
-      const detailCurve = await page.evaluate(() => ({
+      await page.locator(".detail-chart .candlestick-svg").waitFor({ state: "visible" });
+      const detailChart = await page.evaluate(() => ({
         containerWidth: document.querySelector(".detail-chart")?.getBoundingClientRect().width ?? 0,
-        curveWidth: document.querySelector(".detail-chart .recharts-area-curve")?.getBoundingClientRect().width ?? 0
+        svgWidth: document.querySelector(".detail-chart .candlestick-svg")?.getBoundingClientRect().width ?? 0,
+        candleCount: document.querySelectorAll(".detail-chart .candle-body").length,
+        liquidityOverlay: Boolean(document.querySelector(".detail-chart .liquidity-area-line"))
       }));
-      if (detailCurve.containerWidth > 0 && detailCurve.curveWidth < detailCurve.containerWidth * 0.7) {
-        throw new Error(viewport.name + ": pool detail chart does not span its container " + JSON.stringify(detailCurve));
+      if (detailChart.containerWidth > 0 && detailChart.svgWidth < detailChart.containerWidth * 0.95) {
+        throw new Error(viewport.name + ": pool detail chart does not fill its container " + JSON.stringify(detailChart));
+      }
+      if (detailChart.candleCount < 10 || !detailChart.liquidityOverlay) {
+        throw new Error(viewport.name + ": pool detail candlesticks or liquidity overlay are missing " + JSON.stringify(detailChart));
       }
       if (viewport.name === "desktop-1536" || viewport.name === "desktop-1536-730" || viewport.name === "mobile-390") {
         await page.screenshot({ path: "artifacts/pooltrace-pool-detail-" + viewport.name + ".png", fullPage: true });
@@ -189,7 +199,9 @@ try {
       await page.locator(".network-canvas .react-flow").waitFor({ state: "visible" });
       await page.locator(".dex-share-panel").waitFor({ state: "visible" });
       const donutSlices = await page.locator(".dex-share-panel .recharts-pie-sector").count();
+      const radarNodes = await page.locator(".network-canvas .radar-node-symbol").count();
       if (donutSlices < 5) throw new Error(viewport.name + ": DEX liquidity donut chart is not fully rendered.");
+      if (radarNodes !== 5) throw new Error(viewport.name + ": expected five circular Solana/DEX radar nodes, found " + radarNodes + ".");
       if (viewport.name === "desktop-1536" || viewport.name === "desktop-1536-730" || viewport.name === "mobile-390") {
         await page.screenshot({ path: "artifacts/pooltrace-radar-" + viewport.name + ".png", fullPage: true });
       }
