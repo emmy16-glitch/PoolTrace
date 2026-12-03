@@ -60,12 +60,12 @@ const TREND_DATA = [
   { time: "04:00", tvl: 1.20, flow: -4 },
   { time: "06:00", tvl: 1.25, flow: 18 },
   { time: "08:00", tvl: 1.28, flow: 21 },
-  { time: "10:00", tvl: 1.27, flow: 9 },
+  { time: "10:00", tvl: 1.27, flow: -7 },
   { time: "12:00", tvl: 1.32, flow: 27 },
   { time: "14:00", tvl: 1.35, flow: 34 },
-  { time: "16:00", tvl: 1.33, flow: 17 },
+  { time: "16:00", tvl: 1.33, flow: -5 },
   { time: "18:00", tvl: 1.37, flow: 41 },
-  { time: "20:00", tvl: 1.39, flow: 33 },
+  { time: "20:00", tvl: 1.39, flow: -3 },
   { time: "22:00", tvl: 1.42, flow: 52 }
 ];
 
