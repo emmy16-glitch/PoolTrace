@@ -1,38 +1,46 @@
 # PoolTrace
 
-PoolTrace is a Solana liquidity intelligence interface. This repository currently contains the responsive public landing page; the analytics workspace and data services are planned as later implementation stages.
+PoolTrace is a Solana liquidity intelligence interface for discovering pools, following liquidity movements, and inspecting on-chain liquidity events.
 
-## Current scope
+## Current implementation
 
-- Responsive desktop, tablet, and mobile landing page
-- PoolTrace wave wordmark and Solana-inspired orbital hero artwork
-- Features, Explore, and Docs navigation
-- Launch App and Watch Demo interaction previews
-- Four product entry points: Liquidity Radar, Pool Explorer, Event Intelligence, and Watchtower
+- Responsive public landing page with PoolTrace branding and Solana-inspired artwork
+- Launch App opens the `/app` workspace
+- Overview dashboard with liquidity metrics, TVL trend chart, net-flow bars, and top liquidity movements
+- Pool Explorer with working search and DEX, liquidity, volume, and age filters
+- Pool Detail with watchlist controls, price/liquidity/volume chart modes, and detail tabs
+- Liquidity Radar with an interactive DEX relationship graph and liquidity-share chart
+- Event Intelligence with event categories, DEX filters, and sender-copy controls
+- Watchtower alerts, saved-pool Watchlist, and Settings preferences
+- Responsive sidebar drawer for mobile layouts
 - No wallet connection on the public landing page
+
+## Preview data notice
+
+The workspace currently uses a clearly labelled sample dataset for interface development and interaction testing. The displayed figures are not live market data and do not represent verified on-chain activity. CoinGecko and Solana data services will be connected in a separate data-layer implementation.
 
 ## Stack
 
-- React 18
-- Vite 6
-- Plain CSS with responsive breakpoints
-- Inline SVG artwork and icons
+- React 18 and Vite 6
+- React Router for the `/` and `/app` routes
+- Recharts for liquidity, price, volume, and distribution charts
+- React Flow for the DEX relationship graph
+- Phosphor Icons for interface iconography
+- Space Grotesk, Inter, and DM Mono typography
 
 ## Run locally
 
 1. Install Node.js 20 or newer.
-2. Run npm install.
-3. Run npm run dev.
+2. Run `npm install`.
+3. Run `npm run dev`.
 4. Open the local URL printed by Vite.
 
-## Production build
+## Production build and checks
 
-Run npm run build. Vite writes the production site to the dist directory. Run npm run preview to inspect the production build locally.
+- Run `npm run build` to create the production build in `dist`.
+- Run `npm run preview` to inspect the production build locally.
+- Run `npm run test:responsive` to exercise landing and workspace layouts, navigation, filters, charts, and controls across desktop, tablet, and mobile viewports.
 
-## Next implementation stage
+## Product direction
 
-Build the PoolTrace application shell and analytics dashboard, then connect the data layer for pool discovery, liquidity movements, event intelligence, charts, and monitoring. Wallet functionality should be introduced only inside the application where it is needed, never on this public landing page.
-
-## Brand note
-
-PoolTrace is an independent ecosystem project. Solana is referenced to describe the network the product is built for; this project does not imply endorsement by the Solana Foundation.
+The next engineering stage is the verified data layer: supported Solana DEX pool discovery, liquidity add/remove event indexing, TVL and volume aggregation, freshness indicators, and risk/alert rules. The UI should only display live or historical values after their source and update time are verified.
