@@ -129,6 +129,32 @@ try {
     if (dashboard.navItems !== 7) throw new Error(viewport.name + ": expected seven workspace navigation items.");
     if (!dashboard.chartVisible) throw new Error(viewport.name + ": overview liquidity chart is missing.");
     if (dashboard.walletCtaPresent) throw new Error(viewport.name + ": unexpected wallet CTA in preview dashboard.");
+
+    await page.locator(".period-switch button").filter({ hasText: "7D" }).click();
+    const selectedPeriod = await page.locator(".chart-panel .panel-heading p").innerText();
+    if (!selectedPeriod.includes("7D")) throw new Error(viewport.name + ": overview period control did not update the chart label.");
+    await page.locator(".period-switch button").filter({ hasText: "24H" }).click();
+
+    const overviewCurve = await page.evaluate(() => {
+      const container = document.querySelector(".overview-area-chart");
+      const curve = document.querySelector(".overview-area-chart .recharts-area-curve");
+      return {
+        containerWidth: container?.getBoundingClientRect().width ?? 0,
+        curveWidth: curve?.getBoundingClientRect().width ?? 0
+      };
+    });
+    if (overviewCurve.containerWidth > 0 && overviewCurve.curveWidth < overviewCurve.containerWidth * 0.7) {
+      throw new Error(viewport.name + ": overview TVL curve does not span the chart width " + JSON.stringify(overviewCurve));
+    }
+
+    await page.locator(".chain-select").click();
+    await page.locator(".chain-menu button").filter({ hasText: "All networks" }).click();
+    if (!(await page.locator(".chain-select").innerText()).includes("All networks")) {
+      throw new Error(viewport.name + ": network selector did not update.");
+    }
+    await page.locator(".chain-select").click();
+    await page.locator(".chain-menu button").filter({ hasText: "Solana" }).click();
+
     await assertNoOverflow(page, viewport, "overview");
 
     if (viewport.name === "desktop-1536" || viewport.name === "desktop-1536-730" || viewport.name === "mobile-390") {
@@ -146,6 +172,13 @@ try {
       if (filteredCount !== 1) throw new Error(viewport.name + ": pool search should return one WIF pool, got " + filteredCount + ".");
       await page.locator(".pool-identity").filter({ hasText: "WIF/SOL" }).click();
       await page.getByRole("heading", { name: "Pool Detail" }).waitFor({ state: "visible" });
+      const detailCurve = await page.evaluate(() => ({
+        containerWidth: document.querySelector(".detail-chart")?.getBoundingClientRect().width ?? 0,
+        curveWidth: document.querySelector(".detail-chart .recharts-area-curve")?.getBoundingClientRect().width ?? 0
+      }));
+      if (detailCurve.containerWidth > 0 && detailCurve.curveWidth < detailCurve.containerWidth * 0.7) {
+        throw new Error(viewport.name + ": pool detail chart does not span its container " + JSON.stringify(detailCurve));
+      }
       if (viewport.name === "desktop-1536" || viewport.name === "desktop-1536-730" || viewport.name === "mobile-390") {
         await page.screenshot({ path: "artifacts/pooltrace-pool-detail-" + viewport.name + ".png", fullPage: true });
       }
@@ -154,6 +187,8 @@ try {
       await openSidebarPage(page, viewport, "Liquidity Radar");
       await page.locator(".network-canvas .react-flow").waitFor({ state: "visible" });
       await page.locator(".dex-share-panel").waitFor({ state: "visible" });
+      const donutSlices = await page.locator(".dex-share-panel .recharts-pie-sector").count();
+      if (donutSlices < 5) throw new Error(viewport.name + ": DEX liquidity donut chart is not fully rendered.");
       if (viewport.name === "desktop-1536" || viewport.name === "desktop-1536-730" || viewport.name === "mobile-390") {
         await page.screenshot({ path: "artifacts/pooltrace-radar-" + viewport.name + ".png", fullPage: true });
       }
