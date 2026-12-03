@@ -77,7 +77,12 @@ try {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.goto(baseUrl, { waitUntil: "networkidle" });
     await page.waitForTimeout(350);
-    await page.locator("#hero-title").waitFor({ state: "visible", timeout: 10000 });
+    try {
+      await page.locator("#hero-title").waitFor({ state: "visible", timeout: 10000 });
+    } catch (error) {
+      const bodyText = await page.locator("body").innerText().catch(() => "body unavailable");
+      throw new Error("Landing page did not render. Title: " + await page.title() + ". Body: " + bodyText.slice(0, 500) + ". Browser errors: " + JSON.stringify(pageErrors) + ". Wait error: " + error.message);
+    }
 
     const landing = await page.evaluate(() => ({
       headingVisible: Boolean(document.querySelector("#hero-title")?.getBoundingClientRect().height),
