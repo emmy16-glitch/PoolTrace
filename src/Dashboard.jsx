@@ -296,7 +296,7 @@ function AlertRows({ alerts = ALERTS }) {
   );
 }
 
-function OverviewPage({ onOpenPool, onNavigate }) {
+function OverviewPage({ onOpenPool }) {
   return (
     <div className="page-content overview-page">
       <section className="metric-grid" aria-label="Solana liquidity metrics">
@@ -313,31 +313,40 @@ function OverviewPage({ onOpenPool, onNavigate }) {
             <span><i className="legend-dot legend-purple" />Liquidity (TVL)</span>
             <span><i className="legend-dot legend-green" />Net Flow</span>
           </div>
-          <div className="chart-area overview-chart">
-            <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={TREND_DATA} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="overviewTvlFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#a855f7" stopOpacity={0.38} />
-                    <stop offset="100%" stopColor="#7c3aed" stopOpacity={0.015} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid stroke="#252744" strokeDasharray="3 4" vertical={false} />
-                <XAxis dataKey="time" axisLine={false} tickLine={false} tick={{ fill: "#8990ac", fontSize: 10 }} minTickGap={22} />
-                <YAxis yAxisId="left" domain={[1.1, 1.5]} axisLine={false} tickLine={false} tick={{ fill: "#8990ac", fontSize: 10 }} tickFormatter={(value) => "$" + value.toFixed(2) + "B"} />
-                <YAxis yAxisId="right" orientation="right" hide domain={[-20, 60]} />
-                <Tooltip content={<ChartTooltip />} />
-                <Area yAxisId="left" type="monotone" dataKey="tvl" name="TVL" stroke="#b05cff" strokeWidth={2.3} fill="url(#overviewTvlFill)" activeDot={{ r: 4, fill: "#d6a8ff", stroke: "#fff" }} />
-                <Bar yAxisId="right" dataKey="flow" name="Flow" barSize={8} radius={[3, 3, 0, 0]}>
-                  {TREND_DATA.map((entry, index) => <Cell key={index} fill={entry.flow >= 0 ? "#17c98a" : "#f15b78"} opacity={0.86} />)}
-                </Bar>
-              </ComposedChart>
-            </ResponsiveContainer>
+          <div className="chart-area overview-chart-stack">
+            <div className="overview-area-chart">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={TREND_DATA} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="overviewTvlFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#a855f7" stopOpacity={0.38} />
+                      <stop offset="100%" stopColor="#7c3aed" stopOpacity={0.015} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid stroke="#252744" strokeDasharray="3 4" vertical={false} />
+                  <YAxis domain={[1.1, 1.5]} axisLine={false} tickLine={false} tick={{ fill: "#8990ac", fontSize: 10 }} tickFormatter={(value) => "$" + value.toFixed(2) + "B"} />
+                  <Tooltip content={<ChartTooltip />} />
+                  <Area type="monotone" dataKey="tvl" name="TVL" stroke="#b05cff" strokeWidth={2.3} fill="url(#overviewTvlFill)" activeDot={{ r: 4, fill: "#d6a8ff", stroke: "#fff" }} />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="overview-flow-chart">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={TREND_DATA} margin={{ top: 0, right: 4, left: -18, bottom: 0 }}>
+                  <XAxis dataKey="time" axisLine={false} tickLine={false} tick={{ fill: "#8990ac", fontSize: 10 }} minTickGap={22} />
+                  <YAxis domain={[-20, 60]} hide />
+                  <Tooltip content={<ChartTooltip />} />
+                  <Bar dataKey="flow" name="Net Flow" barSize={9} radius={[3, 3, 0, 0]}>
+                    {TREND_DATA.map((entry, index) => <Cell key={index} fill={entry.flow >= 0 ? "#17c98a" : "#f15b78"} opacity={0.9} />)}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         </article>
 
         <article className="dashboard-panel movements-panel">
-          <PanelHeading title="Top Liquidity Movements (24H)" subtitle="Largest net pool movements" action="View all" onAction={() => onNavigate("events")} />
+          <PanelHeading title="Top Liquidity Movements (24H)" subtitle="Largest net pool movements" />
           <div className="movement-list">
             {MOVEMENTS.map((movement) => (
               <div className="movement-row" key={movement.pair}>
@@ -701,15 +710,6 @@ export default function Dashboard() {
     showToast.timeout = window.setTimeout(() => setToast(""), 2200);
   };
 
-  const shareWorkspace = async () => {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      showToast("Workspace link copied");
-    } catch {
-      showToast("Copy the current page URL to share");
-    }
-  };
-
   return (
     <div className="dashboard-shell">
       {mobileNavOpen && <button className="sidebar-scrim" type="button" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)} />}
@@ -755,11 +755,10 @@ export default function Dashboard() {
               <button className="chain-select" type="button" aria-expanded={chainOpen} onClick={() => setChainOpen((value) => !value)}><Waves size={15} weight="duotone" />{chain}<CaretDown size={13} /></button>
               {chainOpen && <div className="chain-menu">{["Solana", "All networks"].map((item) => <button key={item} type="button" onClick={() => { setChain(item); setChainOpen(false); }}>{item}{chain === item && <Check size={14} />}</button>)}</div>}
             </div>
-            <button className="header-icon-button" type="button" aria-label="Share workspace" onClick={shareWorkspace}><ShareNetwork size={17} /></button>
           </div>
         </header>
 
-        {activePage === "overview" && <OverviewPage onOpenPool={openPool} onNavigate={navigateTo} />}
+        {activePage === "overview" && <OverviewPage onOpenPool={openPool} />}
         {activePage === "explorer" && <PoolExplorerPage onOpenPool={openPool} watchlist={watchlist} onToggleWatch={toggleWatch} />}
         {activePage === "pool-detail" && <PoolDetailPage pool={selectedPool} onBack={() => navigateTo("explorer")} watchlist={watchlist} onToggleWatch={toggleWatch} />}
         {activePage === "radar" && <LiquidityRadarPage period={period} setPeriod={setPeriod} />}
