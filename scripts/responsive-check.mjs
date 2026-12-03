@@ -131,18 +131,30 @@ try {
     if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
       await openSidebarPage(page, viewport, "Pool Explorer");
       await page.locator(".explorer-panel").waitFor({ state: "visible" });
+      if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
+        await page.screenshot({ path: "artifacts/pooltrace-explorer-" + viewport.name + ".png", fullPage: true });
+      }
       await page.getByRole("textbox", { name: "Search pools" }).fill("WIF");
       const filteredCount = await page.locator(".pool-table-row").count();
       if (filteredCount !== 1) throw new Error(viewport.name + ": pool search should return one WIF pool, got " + filteredCount + ".");
       await page.locator(".pool-identity").filter({ hasText: "WIF/SOL" }).click();
       await page.getByRole("heading", { name: "Pool Detail" }).waitFor({ state: "visible" });
+      if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
+        await page.screenshot({ path: "artifacts/pooltrace-pool-detail-" + viewport.name + ".png", fullPage: true });
+      }
       await page.locator(".detail-tabs button").filter({ hasText: "Liquidity Events" }).click();
       await page.locator(".tab-content-panel").waitFor({ state: "visible" });
       await openSidebarPage(page, viewport, "Liquidity Radar");
       await page.locator(".network-canvas .react-flow").waitFor({ state: "visible" });
       await page.locator(".dex-share-panel").waitFor({ state: "visible" });
+      if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
+        await page.screenshot({ path: "artifacts/pooltrace-radar-" + viewport.name + ".png", fullPage: true });
+      }
       await openSidebarPage(page, viewport, "Event Intelligence");
       await page.locator(".event-table-panel").waitFor({ state: "visible" });
+      if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
+        await page.screenshot({ path: "artifacts/pooltrace-events-" + viewport.name + ".png", fullPage: true });
+      }
       await page.locator(".event-tabs button").filter({ hasText: "Large Movements" }).click();
       await page.locator(".event-table-row").first().waitFor({ state: "visible" });
       await openSidebarPage(page, viewport, "Watchtower");
