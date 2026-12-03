@@ -165,7 +165,7 @@ button:focus-visible, a:focus-visible {
   align-items: center;
   gap: 14px;
   width: min(100% - 112px, 1370px);
-  min-height: 620px;
+  min-height: 680px;
   margin: 0 auto;
   padding: 30px 0 0;
 }
