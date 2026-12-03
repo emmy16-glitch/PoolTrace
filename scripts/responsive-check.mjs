@@ -5,6 +5,7 @@ import { mkdir } from "node:fs/promises";
 const baseUrl = "http://127.0.0.1:4173";
 const viewports = [
   { name: "desktop-1536", width: 1536, height: 1024, mobile: false },
+  { name: "desktop-1536-730", width: 1536, height: 730, mobile: false },
   { name: "desktop-1440", width: 1440, height: 900, mobile: false },
   { name: "laptop-1366", width: 1366, height: 768, mobile: false },
   { name: "laptop-1280", width: 1280, height: 800, mobile: false },
@@ -100,7 +101,7 @@ try {
     if (!viewport.mobile && !landing.desktopNavVisible) throw new Error(viewport.name + ": desktop landing navigation is missing.");
     await assertNoOverflow(page, viewport, "landing");
 
-    if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
+    if (viewport.name === "desktop-1536" || viewport.name === "desktop-1536-730" || viewport.name === "mobile-390") {
       await page.screenshot({ path: "artifacts/pooltrace-landing-" + viewport.name + ".png", fullPage: true });
     }
 
@@ -124,14 +125,14 @@ try {
     if (dashboard.walletCtaPresent) throw new Error(viewport.name + ": unexpected wallet CTA in preview dashboard.");
     await assertNoOverflow(page, viewport, "overview");
 
-    if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
+    if (viewport.name === "desktop-1536" || viewport.name === "desktop-1536-730" || viewport.name === "mobile-390") {
       await page.screenshot({ path: "artifacts/pooltrace-overview-" + viewport.name + ".png", fullPage: true });
     }
 
-    if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
+    if (viewport.name === "desktop-1536" || viewport.name === "desktop-1536-730" || viewport.name === "mobile-390") {
       await openSidebarPage(page, viewport, "Pool Explorer");
       await page.locator(".explorer-panel").waitFor({ state: "visible" });
-      if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
+      if (viewport.name === "desktop-1536" || viewport.name === "desktop-1536-730" || viewport.name === "mobile-390") {
         await page.screenshot({ path: "artifacts/pooltrace-explorer-" + viewport.name + ".png", fullPage: true });
       }
       await page.getByRole("textbox", { name: "Search pools" }).fill("WIF");
@@ -139,7 +140,7 @@ try {
       if (filteredCount !== 1) throw new Error(viewport.name + ": pool search should return one WIF pool, got " + filteredCount + ".");
       await page.locator(".pool-identity").filter({ hasText: "WIF/SOL" }).click();
       await page.getByRole("heading", { name: "Pool Detail" }).waitFor({ state: "visible" });
-      if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
+      if (viewport.name === "desktop-1536" || viewport.name === "desktop-1536-730" || viewport.name === "mobile-390") {
         await page.screenshot({ path: "artifacts/pooltrace-pool-detail-" + viewport.name + ".png", fullPage: true });
       }
       await page.locator(".detail-tabs button").filter({ hasText: "Liquidity Events" }).click();
@@ -147,12 +148,12 @@ try {
       await openSidebarPage(page, viewport, "Liquidity Radar");
       await page.locator(".network-canvas .react-flow").waitFor({ state: "visible" });
       await page.locator(".dex-share-panel").waitFor({ state: "visible" });
-      if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
+      if (viewport.name === "desktop-1536" || viewport.name === "desktop-1536-730" || viewport.name === "mobile-390") {
         await page.screenshot({ path: "artifacts/pooltrace-radar-" + viewport.name + ".png", fullPage: true });
       }
       await openSidebarPage(page, viewport, "Event Intelligence");
       await page.locator(".event-table-panel").waitFor({ state: "visible" });
-      if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
+      if (viewport.name === "desktop-1536" || viewport.name === "desktop-1536-730" || viewport.name === "mobile-390") {
         await page.screenshot({ path: "artifacts/pooltrace-events-" + viewport.name + ".png", fullPage: true });
       }
       await page.locator(".event-tabs button").filter({ hasText: "Large Movements" }).click();
@@ -168,7 +169,7 @@ try {
         throw new Error(viewport.name + ": settings toggle did not update.");
       }
       await assertNoOverflow(page, viewport, "workspace sections");
-      if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
+      if (viewport.name === "desktop-1536" || viewport.name === "desktop-1536-730" || viewport.name === "mobile-390") {
         await page.screenshot({ path: "artifacts/pooltrace-settings-" + viewport.name + ".png", fullPage: true });
       }
     }
