@@ -41,7 +41,7 @@ import {
   List,
   MagnifyingGlass,
   Plus,
-  Radar,
+  Target,
   ShareNetwork,
   ShieldCheck,
   SlidersHorizontal,
@@ -130,7 +130,7 @@ const DEX_DATA = [
 const NAV_ITEMS = [
   { id: "overview", label: "Overview", icon: House },
   { id: "explorer", label: "Pool Explorer", icon: MagnifyingGlass },
-  { id: "radar", label: "Liquidity Radar", icon: Radar },
+  { id: "radar", label: "Liquidity Radar", icon: Target },
   { id: "events", label: "Event Intelligence", icon: ChartLineUp },
   { id: "watchtower", label: "Watchtower", icon: BellRinging },
   { id: "watchlist", label: "Watchlist", icon: BookmarkSimple },
@@ -363,23 +363,7 @@ function OverviewPage({ onOpenPool, onNavigate }) {
         </article>
       </section>
 
-      <section className="overview-bottom-grid">
-        <article className="dashboard-panel top-pools-panel">
-          <PanelHeading title="Top Pools" subtitle="Highest liquidity pools on Solana" action="View all" onAction={() => onNavigate("explorer")} />
-          <PoolTable pools={POOLS.slice(0, 5)} onOpenPool={onOpenPool} compact />
-        </article>
 
-        <div className="overview-side-stack">
-          <article className="dashboard-panel recent-panel">
-            <PanelHeading title="Recent Events" subtitle="Latest significant liquidity events" action="View all" onAction={() => onNavigate("events")} />
-            <EventRows events={EVENTS.slice(0, 3)} />
-          </article>
-          <article className="dashboard-panel watchtower-panel">
-            <PanelHeading title="Watchtower Alerts" subtitle="Automated risk and anomaly detection" action="View all" onAction={() => onNavigate("watchtower")} />
-            <AlertRows alerts={ALERTS.slice(0, 2)} />
-          </article>
-        </div>
-      </section>
     </div>
   );
 }
