@@ -114,7 +114,7 @@ try {
       title: document.querySelector(".workspace-heading h1")?.textContent?.trim(),
       metricCards: document.querySelectorAll(".metric-card").length,
       navItems: document.querySelectorAll(".sidebar-link").length,
-      chartVisible: Boolean(document.querySelector(".overview-chart")?.getBoundingClientRect().height),
+      chartVisible: Boolean(document.querySelector(".overview-chart-stack")?.getBoundingClientRect().height),
       walletCtaPresent: /connect wallet/i.test(document.body.innerText)
     }));
 
