@@ -158,10 +158,10 @@ const networkNodes = [
 ];
 
 const networkEdges = [
-  { id: "e1", source: "sol", target: "meteora", animated: true, style: { stroke: "#a855f7", strokeWidth: 2.2 } },
-  { id: "e2", source: "sol", target: "raydium", animated: true, style: { stroke: "#8061ff", strokeWidth: 2.2 } },
-  { id: "e3", source: "sol", target: "pumpswap", animated: true, style: { stroke: "#14cfc1", strokeWidth: 2.2 } },
-  { id: "e4", source: "sol", target: "orca", animated: true, style: { stroke: "#14cfc1", strokeWidth: 2.2 } }
+  { id: "e1", source: "sol", target: "meteora", style: { stroke: "#a855f7", strokeWidth: 2.2 } },
+  { id: "e2", source: "sol", target: "raydium", style: { stroke: "#8061ff", strokeWidth: 2.2 } },
+  { id: "e3", source: "sol", target: "pumpswap", style: { stroke: "#14cfc1", strokeWidth: 2.2 } },
+  { id: "e4", source: "sol", target: "orca", style: { stroke: "#14cfc1", strokeWidth: 2.2 } }
 ];
 
 function RadarNode({ data }) {
@@ -342,7 +342,7 @@ function OverviewPage({ onOpenPool, period }) {
                   <CartesianGrid stroke="#252744" strokeDasharray="3 4" vertical={false} />
                   <YAxis domain={[1.1, 1.5]} axisLine={false} tickLine={false} tick={{ fill: "#8990ac", fontSize: 10 }} tickFormatter={(value) => "$" + value.toFixed(2) + "B"} />
                   <Tooltip content={<ChartTooltip />} />
-                  <Area type="monotone" dataKey="tvl" name="TVL" stroke="#b05cff" strokeWidth={2.3} fill="url(#overviewTvlFill)" activeDot={{ r: 4, fill: "#d6a8ff", stroke: "#fff" }} />
+                  <Area isAnimationActive={false} type="monotone" dataKey="tvl" name="TVL" stroke="#b05cff" strokeWidth={2.3} fill="url(#overviewTvlFill)" activeDot={{ r: 4, fill: "#d6a8ff", stroke: "#fff" }} />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -352,7 +352,7 @@ function OverviewPage({ onOpenPool, period }) {
                   <XAxis dataKey="time" axisLine={false} tickLine={false} tick={{ fill: "#8990ac", fontSize: 10 }} minTickGap={22} />
                   <YAxis domain={[-20, 60]} hide />
                   <Tooltip content={<ChartTooltip />} />
-                  <Bar dataKey="flow" name="Net Flow" barSize={9} radius={[3, 3, 0, 0]}>
+                  <Bar isAnimationActive={false} dataKey="flow" name="Net Flow" barSize={9} radius={[3, 3, 0, 0]}>
                     {chartData.map((entry, index) => <Cell key={index} fill={entry.flow >= 0 ? "#17c98a" : "#f15b78"} opacity={0.9} />)}
                   </Bar>
                 </BarChart>
@@ -383,10 +383,10 @@ function OverviewPage({ onOpenPool, period }) {
 function PoolExplorerPage({ onOpenPool, watchlist, onToggleWatch }) {
   const [query, setQuery] = useState("");
   const [dex, setDex] = useState("All");
-  const [minLiquidity, setMinLiquidity] = useState("All");
+  const [minLiquidity, setMinLiquidity] = useState("0.1");
   const [volume, setVolume] = useState("All");
   const [age, setAge] = useState("All");
-  const filteredPools = useMemo(() => POOLS.filter((pool) => {
+  const filteredPools = useMemo(() => POOLS.slice(0, 5).filter((pool) => {
     const matchesQuery = (pool.pair + " " + pool.dex).toLowerCase().includes(query.toLowerCase());
     const matchesDex = dex === "All" || pool.dex === dex;
     const numericLiquidity = Number(pool.liquidity.replace(/[$M]/g, ""));
@@ -471,9 +471,9 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
                   <defs><linearGradient id="detailFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#8b5cf6" stopOpacity={0.32} /><stop offset="100%" stopColor="#8b5cf6" stopOpacity={0.015} /></linearGradient></defs>
                   <CartesianGrid stroke="#242640" strokeDasharray="3 4" vertical={false} />
                   <XAxis dataKey="time" axisLine={false} tickLine={false} tick={{ fill: "#858ba7", fontSize: 10 }} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fill: "#858ba7", fontSize: 10 }} domain={["dataMin - 0.1", "dataMax + 0.1"]} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fill: "#858ba7", fontSize: 10 }} domain={["auto", "auto"]} tickFormatter={(value) => chartMetric === "Price" ? "$" + Number(value).toFixed(2) : Number(value).toFixed(0)} />
                   <Tooltip content={<ChartTooltip />} />
-                  <Area type="monotone" dataKey={metricKey} name={chartMetric} stroke="#b05cff" strokeWidth={2.2} fill="url(#detailFill)" activeDot={{ r: 4, fill: "#d6a8ff" }} />
+                  <Area isAnimationActive={false} type="monotone" dataKey={metricKey} name={chartMetric} stroke="#b05cff" strokeWidth={2.2} fill="url(#detailFill)" activeDot={{ r: 4, fill: "#d6a8ff" }} />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -556,7 +556,7 @@ function LiquidityRadarPage({ period, setPeriod }) {
               <div className="donut-chart-wrap">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
-                    <Pie data={DEX_DATA} dataKey="share" nameKey="name" innerRadius="65%" outerRadius="91%" paddingAngle={3} stroke="none">
+                    <Pie isAnimationActive={false} data={DEX_DATA} dataKey="share" nameKey="name" innerRadius="65%" outerRadius="91%" paddingAngle={3} stroke="none">
                       {DEX_DATA.map((item) => <Cell key={item.name} fill={item.color} />)}
                     </Pie>
                   </PieChart>
@@ -605,7 +605,7 @@ function EventIntelligencePage() {
           <div className="detail-tab-placeholder"><Sparkle size={28} /><strong>Liquidity intelligence is being prepared</strong><span>AI-generated summaries will appear when verified pool-event data is connected.</span></div>
         ) : (
           <div className="event-table">
-            <div className="event-table-head"><span>Time</span><span>Pool</span><span>Event</span><span>Amount (USD)</span><span>Sender (Short)</span><span>Transaction</span></div>
+            <div className="event-table-head"><span>Time</span><span>Pool</span><span>Event</span><span>Amount (USD)</span><span>Sender (Short)</span><span aria-hidden="true"></span></div>
             {filteredEvents.map((event) => (
               <div className="event-table-row" key={event.time + event.pair}>
                 <span className="muted-cell">{event.time}</span>
