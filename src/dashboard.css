@@ -1479,11 +1479,11 @@
 .candle-time-label {
   fill: #8e97b4;
   font-family: var(--font-accent), "DM Mono", monospace;
-  font-size: 10px;
+  font-size: 13px;
 }
 
 .candle-time-label {
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .liquidity-area-fill {
@@ -1576,6 +1576,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+.radar-toolbar {
+  justify-content: flex-end;
 }
 
 .toolbar-copy {
