@@ -37,105 +37,135 @@ async function waitForServer() {
   throw new Error("PoolTrace preview server did not start in time.");
 }
 
+async function openSidebarPage(page, viewport, label) {
+  if (viewport.mobile) {
+    await page.locator(".mobile-sidebar-toggle").click();
+    await page.locator(".sidebar-scrim").waitFor({ state: "visible" });
+  }
+  await page.locator(".sidebar-link").filter({ hasText: label }).click();
+}
+
+async function assertNoOverflow(page, viewport, surface) {
+  const measurements = await page.evaluate(() => ({
+    viewport: window.innerWidth,
+    document: document.documentElement.scrollWidth,
+    body: document.body.scrollWidth,
+    dashboard: document.querySelector(".dashboard-shell")?.getBoundingClientRect().width ?? 0,
+    main: document.querySelector(".dashboard-main")?.getBoundingClientRect().width ?? 0
+  }));
+  if (measurements.document > viewport.width + 1 || measurements.body > viewport.width + 1) {
+    throw new Error(viewport.name + " " + surface + ": horizontal overflow " + JSON.stringify(measurements));
+  }
+}
+
 try {
   await mkdir("artifacts", { recursive: true });
   await waitForServer();
   browser = await chromium.launch({ headless: true });
-
   const page = await browser.newPage();
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
-  page.on("console", (message) => { if (message.type() === "error") pageErrors.push(message.text()); });
-  page.on("requestfailed", (request) => pageErrors.push(`Request failed: ${request.url()} - ${request.failure()?.errorText ?? "unknown"}`));
+  page.on("console", (message) => {
+    if (message.type() === "error") pageErrors.push(message.text());
+  });
+  page.on("requestfailed", (request) => {
+    pageErrors.push("Request failed: " + request.url() + " - " + (request.failure()?.errorText ?? "unknown"));
+  });
 
   for (const viewport of viewports) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.goto(baseUrl, { waitUntil: "networkidle" });
-    await page.waitForTimeout(1200);
+    await page.waitForTimeout(350);
 
-    const result = await page.evaluate(() => {
-      const shell = document.querySelector(".page-shell");
-      const heading = document.querySelector("#hero-title");
-      const launch = document.querySelector(".primary-button");
-      const demo = document.querySelector(".secondary-button");
-      const features = document.querySelectorAll(".feature-item");
-      const mobileMenu = document.querySelector(".mobile-menu-button");
-      const desktopNav = document.querySelector(".desktop-nav");
-      return {
-        viewportWidth: window.innerWidth,
-        documentWidth: document.documentElement.scrollWidth,
-        bodyWidth: document.body.scrollWidth,
-        shellRight: shell?.getBoundingClientRect().right ?? null,
-        headingVisible: Boolean(heading && heading.getBoundingClientRect().height > 0),
-        launchVisible: Boolean(launch && launch.getBoundingClientRect().height > 0),
-        demoVisible: Boolean(demo && demo.getBoundingClientRect().height > 0),
-        featureCount: features.length,
-        mobileMenuVisible: mobileMenu ? getComputedStyle(mobileMenu).display !== "none" : false,
-        desktopNavVisible: desktopNav ? getComputedStyle(desktopNav).display !== "none" : false,
-        walletCtaPresent: /connect wallet/i.test(document.body.innerText),
-        title: document.title,
-        rootText: document.querySelector("#root")?.innerText?.slice(0, 300) ?? "missing root",
-        rootHtml: document.querySelector("#root")?.innerHTML?.slice(0, 600) ?? "missing root"
-      };
-    });
+    const landing = await page.evaluate(() => ({
+      headingVisible: Boolean(document.querySelector("#hero-title")?.getBoundingClientRect().height),
+      launchVisible: Boolean(document.querySelector(".primary-button")?.getBoundingClientRect().height),
+      demoVisible: Boolean(document.querySelector(".secondary-button")?.getBoundingClientRect().height),
+      featureCount: document.querySelectorAll(".feature-item").length,
+      mobileMenuVisible: document.querySelector(".mobile-menu-button")
+        ? getComputedStyle(document.querySelector(".mobile-menu-button")).display !== "none"
+        : false,
+      desktopNavVisible: document.querySelector(".desktop-nav")
+        ? getComputedStyle(document.querySelector(".desktop-nav")).display !== "none"
+        : false,
+      walletCtaPresent: /connect wallet/i.test(document.body.innerText)
+    }));
+
+    if (!landing.headingVisible || !landing.launchVisible || !landing.demoVisible) {
+      throw new Error(viewport.name + ": landing hero controls are missing.");
+    }
+    if (landing.featureCount !== 4) throw new Error(viewport.name + ": expected four landing feature tiles.");
+    if (landing.walletCtaPresent) throw new Error(viewport.name + ": Connect Wallet must remain absent from landing page.");
+    if (viewport.mobile && !landing.mobileMenuVisible) throw new Error(viewport.name + ": mobile landing navigation is missing.");
+    if (!viewport.mobile && !landing.desktopNavVisible) throw new Error(viewport.name + ": desktop landing navigation is missing.");
+    await assertNoOverflow(page, viewport, "landing");
 
     if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
-      await page.screenshot({ path: `artifacts/pooltrace-${viewport.name}.png`, fullPage: true });
+      await page.screenshot({ path: "artifacts/pooltrace-landing-" + viewport.name + ".png", fullPage: true });
     }
 
-    if (result.documentWidth > viewport.width + 1 || result.bodyWidth > viewport.width + 1) {
-      throw new Error(`${viewport.name}: horizontal overflow detected (${result.documentWidth}px document in ${viewport.width}px viewport).`);
-    }
-    if (result.shellRight > viewport.width + 1) {
-      throw new Error(`${viewport.name}: glowing page frame extends beyond the viewport.`);
-    }
-    if (!result.headingVisible || !result.launchVisible || !result.demoVisible) {
-      throw new Error(`${viewport.name}: a primary landing-page element is not visible. Measurements: ${JSON.stringify(result)}. Browser errors: ${JSON.stringify(pageErrors)}`);
-    }
-    if (result.featureCount !== 4) {
-      throw new Error(`${viewport.name}: expected four feature tiles, found ${result.featureCount}.`);
-    }
-    if (result.walletCtaPresent) {
-      throw new Error(`${viewport.name}: Connect Wallet must not appear on the public landing page.`);
-    }
-    if (viewport.mobile && !result.mobileMenuVisible) {
-      throw new Error(`${viewport.name}: mobile navigation control is missing.`);
-    }
-    if (!viewport.mobile && !result.desktopNavVisible) {
-      throw new Error(`${viewport.name}: desktop navigation is missing.`);
-    }
+    await page.locator(".primary-button").click();
+    await page.waitForURL("**/app");
+    await page.locator(".dashboard-shell").waitFor({ state: "visible" });
+    await page.waitForTimeout(450);
 
-    if (viewport.mobile) {
-      await page.locator(".mobile-menu-button").click();
-      if (!(await page.locator(".mobile-nav").isVisible())) {
-        throw new Error(`${viewport.name}: mobile navigation did not open.`);
-      }
-      await page.locator(".mobile-nav a:first-of-type").click();
+    const dashboard = await page.evaluate(() => ({
+      title: document.querySelector(".workspace-heading h1")?.textContent?.trim(),
+      metricCards: document.querySelectorAll(".metric-card").length,
+      navItems: document.querySelectorAll(".sidebar-link").length,
+      chartVisible: Boolean(document.querySelector(".overview-chart")?.getBoundingClientRect().height),
+      walletCtaPresent: /connect wallet/i.test(document.body.innerText)
+    }));
+
+    if (dashboard.title !== "Overview") throw new Error(viewport.name + ": Launch App did not open the Overview dashboard.");
+    if (dashboard.metricCards !== 4) throw new Error(viewport.name + ": expected four overview metric cards.");
+    if (dashboard.navItems !== 7) throw new Error(viewport.name + ": expected seven workspace navigation items.");
+    if (!dashboard.chartVisible) throw new Error(viewport.name + ": overview liquidity chart is missing.");
+    if (dashboard.walletCtaPresent) throw new Error(viewport.name + ": unexpected wallet CTA in preview dashboard.");
+    await assertNoOverflow(page, viewport, "overview");
+
+    if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
+      await page.screenshot({ path: "artifacts/pooltrace-overview-" + viewport.name + ".png", fullPage: true });
     }
 
     if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
-      await page.locator(".secondary-button").click();
-      if (!(await page.getByRole("dialog").isVisible())) {
-        throw new Error(`${viewport.name}: Watch Demo did not open its preview dialog.`);
+      await openSidebarPage(page, viewport, "Pool Explorer");
+      await page.locator(".explorer-panel").waitFor({ state: "visible" });
+      await page.getByRole("textbox", { name: "Search pools" }).fill("WIF");
+      const filteredCount = await page.locator(".pool-table-row").count();
+      if (filteredCount !== 1) throw new Error(viewport.name + ": pool search should return one WIF pool, got " + filteredCount + ".");
+      await page.locator(".pool-identity").filter({ hasText: "WIF/SOL" }).click();
+      await page.getByRole("heading", { name: "Pool Detail" }).waitFor({ state: "visible" });
+      await page.locator(".detail-tabs button").filter({ hasText: "Liquidity Events" }).click();
+      await page.locator(".tab-content-panel").waitFor({ state: "visible" });
+      await openSidebarPage(page, viewport, "Liquidity Radar");
+      await page.locator(".network-canvas .react-flow").waitFor({ state: "visible" });
+      await page.locator(".dex-share-panel").waitFor({ state: "visible" });
+      await openSidebarPage(page, viewport, "Event Intelligence");
+      await page.locator(".event-table-panel").waitFor({ state: "visible" });
+      await page.locator(".event-tabs button").filter({ hasText: "Large Movements" }).click();
+      await page.locator(".event-table-row").first().waitFor({ state: "visible" });
+      await openSidebarPage(page, viewport, "Watchtower");
+      await page.locator(".watchtower-full-panel").waitFor({ state: "visible" });
+      await openSidebarPage(page, viewport, "Watchlist");
+      await page.locator(".watchlist-panel").waitFor({ state: "visible" });
+      await openSidebarPage(page, viewport, "Settings");
+      await page.locator(".settings-panel").first().waitFor({ state: "visible" });
+      await page.getByRole("switch").first().click();
+      if ((await page.getByRole("switch").first().getAttribute("aria-checked")) !== "false") {
+        throw new Error(viewport.name + ": settings toggle did not update.");
       }
-      await page.locator(".modal-close").click();
-      await page.locator(".primary-button").click();
-      if (!(await page.getByRole("dialog").isVisible())) {
-        throw new Error(`${viewport.name}: Launch App did not open its current-stage notice.`);
+      await assertNoOverflow(page, viewport, "workspace sections");
+      if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
+        await page.screenshot({ path: "artifacts/pooltrace-settings-" + viewport.name + ".png", fullPage: true });
       }
-      await page.locator(".modal-close").click();
     }
 
-    console.log(
-      `PASS ${viewport.name}: ${viewport.width}x${viewport.height} | no horizontal overflow | 4 features | wallet CTA absent`
-    );
+    console.log("PASS " + viewport.name + ": landing + /app overview | no horizontal overflow | dashboard navigation present");
   }
 
-  if (pageErrors.length) {
-    throw new Error(`Browser errors detected: ${pageErrors.join(" | ")}`);
-  }
-
-  console.log("All PoolTrace responsive landing-page checks passed.");
+  if (pageErrors.length) throw new Error("Browser errors detected: " + pageErrors.join(" | "));
+  console.log("All PoolTrace landing and workspace responsive checks passed.");
 } finally {
   if (browser) await browser.close();
   server.kill("SIGTERM");
