@@ -541,7 +541,24 @@
 
 .chart-panel,
 .movements-panel {
-  min-height: 285px;
+  min-height: 0;
+  height: 100%;
+}
+
+.overview-top-grid {
+  min-height: clamp(285px, calc(100svh - 420px), 600px);
+}
+
+.chart-panel,
+.movements-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.movement-list {
+  flex: 1;
+  align-content: stretch;
+  justify-content: space-evenly;
 }
 
 .chart-legend {
@@ -580,8 +597,22 @@
   min-width: 0;
 }
 
-.overview-chart {
-  height: 203px;
+.overview-chart-stack {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 0;
+}
+
+.overview-area-chart {
+  min-height: 125px;
+  flex: 1 1 68%;
+}
+
+.overview-flow-chart {
+  min-height: 66px;
+  flex: 0 0 32%;
 }
 
 .chart-tooltip {
@@ -2079,9 +2110,18 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .overview-top-grid {
+    min-height: 0;
+  }
+
   .chart-panel,
   .movements-panel {
-    min-height: 270px;
+    min-height: 280px;
+    height: auto;
+  }
+
+  .overview-chart-stack {
+    min-height: 205px;
   }
 
   .radar-side-stack {
@@ -2258,8 +2298,12 @@
     min-height: 0;
   }
 
-  .overview-chart {
-    height: 210px;
+  .overview-top-grid {
+    min-height: 0;
+  }
+
+  .overview-chart-stack {
+    min-height: 215px;
   }
 
   .movement-row {
