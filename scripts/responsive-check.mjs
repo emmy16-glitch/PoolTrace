@@ -45,11 +45,13 @@ try {
   const page = await browser.newPage();
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
+  page.on("console", (message) => { if (message.type() === "error") pageErrors.push(message.text()); });
+  page.on("requestfailed", (request) => pageErrors.push(`Request failed: ${request.url()} - ${request.failure()?.errorText ?? "unknown"}`));
 
   for (const viewport of viewports) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.goto(baseUrl, { waitUntil: "networkidle" });
-    await page.locator("#hero-title").waitFor({ state: "visible", timeout: 10000 });
+    await page.waitForTimeout(1200);
 
     const result = await page.evaluate(() => {
       const shell = document.querySelector(".page-shell");
@@ -70,7 +72,10 @@ try {
         featureCount: features.length,
         mobileMenuVisible: mobileMenu ? getComputedStyle(mobileMenu).display !== "none" : false,
         desktopNavVisible: desktopNav ? getComputedStyle(desktopNav).display !== "none" : false,
-        walletCtaPresent: /connect wallet/i.test(document.body.innerText)
+        walletCtaPresent: /connect wallet/i.test(document.body.innerText),
+        title: document.title,
+        rootText: document.querySelector("#root")?.innerText?.slice(0, 300) ?? "missing root",
+        rootHtml: document.querySelector("#root")?.innerHTML?.slice(0, 600) ?? "missing root"
       };
     });
 
@@ -85,7 +90,7 @@ try {
       throw new Error(`${viewport.name}: glowing page frame extends beyond the viewport.`);
     }
     if (!result.headingVisible || !result.launchVisible || !result.demoVisible) {
-      throw new Error(`${viewport.name}: a primary landing-page element is not visible. Measurements: ${JSON.stringify(result)}`);
+      throw new Error(`${viewport.name}: a primary landing-page element is not visible. Measurements: ${JSON.stringify(result)}. Browser errors: ${JSON.stringify(pageErrors)}`);
     }
     if (result.featureCount !== 4) {
       throw new Error(`${viewport.name}: expected four feature tiles, found ${result.featureCount}.`);
