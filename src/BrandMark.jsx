@@ -1,3 +1,5 @@
+import React from "react";
+
 export function WaveLogo({ className = "wave-logo" }) {
   return (
     <svg className={className} viewBox="0 0 64 54" role="img" aria-label="PoolTrace">
