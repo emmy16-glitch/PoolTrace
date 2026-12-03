@@ -2562,15 +2562,16 @@
   }
 
   .radar-graph-node {
-    min-width: 122px;
-    gap: 6px;
-    padding: 7px;
+    min-width: 126px;
+    gap: 7px;
+    padding: 0;
   }
 
   .radar-node-symbol {
-    width: 26px;
-    height: 26px;
-    flex-basis: 26px;
+    width: 46px;
+    height: 46px;
+    flex-basis: 46px;
+    font-size: 17px;
   }
 
   .radar-node-copy strong {
@@ -2582,8 +2583,15 @@
   }
 
   .node-sol {
-    min-width: 84px;
-    padding: 9px;
+    min-width: 70px;
+    gap: 4px;
+    padding: 0;
+  }
+
+  .node-sol .radar-node-symbol {
+    width: 64px;
+    height: 64px;
+    flex-basis: 64px;
   }
 
   .dex-share-content {
@@ -2685,11 +2693,24 @@
   }
 
   .radar-graph-node {
-    min-width: 108px;
+    min-width: 112px;
+    gap: 5px;
+  }
+
+  .radar-node-symbol {
+    width: 40px;
+    height: 40px;
+    flex-basis: 40px;
   }
 
   .node-sol {
-    min-width: 78px;
+    min-width: 60px;
+  }
+
+  .node-sol .radar-node-symbol {
+    width: 56px;
+    height: 56px;
+    flex-basis: 56px;
   }
 
   .pool-price-block {
