@@ -49,6 +49,7 @@ try {
   for (const viewport of viewports) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.goto(baseUrl, { waitUntil: "networkidle" });
+    await page.locator("#hero-title").waitFor({ state: "visible", timeout: 10000 });
 
     const result = await page.evaluate(() => {
       const shell = document.querySelector(".page-shell");
@@ -73,6 +74,10 @@ try {
       };
     });
 
+    if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
+      await page.screenshot({ path: `artifacts/pooltrace-${viewport.name}.png`, fullPage: true });
+    }
+
     if (result.documentWidth > viewport.width + 1 || result.bodyWidth > viewport.width + 1) {
       throw new Error(`${viewport.name}: horizontal overflow detected (${result.documentWidth}px document in ${viewport.width}px viewport).`);
     }
@@ -80,7 +85,7 @@ try {
       throw new Error(`${viewport.name}: glowing page frame extends beyond the viewport.`);
     }
     if (!result.headingVisible || !result.launchVisible || !result.demoVisible) {
-      throw new Error(`${viewport.name}: a primary landing-page element is not visible.`);
+      throw new Error(`${viewport.name}: a primary landing-page element is not visible. Measurements: ${JSON.stringify(result)}`);
     }
     if (result.featureCount !== 4) {
       throw new Error(`${viewport.name}: expected four feature tiles, found ${result.featureCount}.`);
@@ -104,10 +109,6 @@ try {
     }
 
     if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
-      await page.screenshot({
-        path: `artifacts/pooltrace-${viewport.name}.png`,
-        fullPage: true
-      });
       await page.locator(".secondary-button").click();
       if (!(await page.getByRole("dialog").isVisible())) {
         throw new Error(`${viewport.name}: Watch Demo did not open its preview dialog.`);
