@@ -172,6 +172,7 @@ try {
       if (filteredCount !== 1) throw new Error(viewport.name + ": pool search should return one WIF pool, got " + filteredCount + ".");
       await page.locator(".pool-identity").filter({ hasText: "WIF/SOL" }).click();
       await page.getByRole("heading", { name: "Pool Detail" }).waitFor({ state: "visible" });
+      await page.locator(".detail-chart .recharts-area-curve").waitFor({ state: "visible" });
       const detailCurve = await page.evaluate(() => ({
         containerWidth: document.querySelector(".detail-chart")?.getBoundingClientRect().width ?? 0,
         curveWidth: document.querySelector(".detail-chart .recharts-area-curve")?.getBoundingClientRect().width ?? 0
