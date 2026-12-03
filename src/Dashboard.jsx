@@ -716,7 +716,7 @@ export default function Dashboard() {
       {mobileNavOpen && <button className="sidebar-scrim" type="button" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)} />}
       <aside className={"dashboard-sidebar " + (mobileNavOpen ? "sidebar-open" : "")}>
         <button className="dashboard-brand" type="button" onClick={() => window.location.assign("/")}>
-          <Waves size={29} weight="duotone" />
+          <WaveLogo className="dashboard-wave-logo" />
           <span>PoolTrace</span>
         </button>
         <nav className="sidebar-nav" aria-label="Workspace navigation">
