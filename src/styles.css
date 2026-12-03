@@ -1,8 +1,9 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400..900&display=swap");
-
 :root {
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--font-body), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: #f8f8ff;
+  --font-display: "Space Grotesk";
+  --font-accent: "DM Mono";
+  --font-body: "Inter";
   background: #03040b;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -72,8 +73,9 @@ button:focus-visible, a:focus-visible {
     radial-gradient(ellipse at 1% 99%, rgba(124, 42, 208, .12), transparent 28%),
     linear-gradient(112deg, #050611 0%, #060713 52%, #050611 100%);
   box-shadow:
-    0 0 9px rgba(155, 54, 255, .68),
-    0 0 27px rgba(113, 42, 211, .23),
+    0 0 8px rgba(155, 54, 255, .58),
+    0 0 25px rgba(113, 42, 211, .22),
+    0 0 48px rgba(32, 92, 255, .07),
     inset 0 0 32px rgba(125, 44, 220, .075);
 }
 
@@ -85,8 +87,9 @@ button:focus-visible, a:focus-visible {
   content: "";
   border-radius: inherit;
   background:
-    radial-gradient(ellipse at 55% 52%, rgba(21, 35, 90, .10), transparent 42%),
-    radial-gradient(ellipse at 50% 0%, rgba(139, 57, 255, .035), transparent 40%);
+    radial-gradient(ellipse at 73% 42%, rgba(27, 94, 190, .09), transparent 38%),
+    radial-gradient(ellipse at 50% 0%, rgba(139, 57, 255, .045), transparent 40%),
+    radial-gradient(ellipse at 0% 100%, rgba(10, 202, 211, .035), transparent 34%);
 }
 
 .topbar {
@@ -105,12 +108,13 @@ button:focus-visible, a:focus-visible {
   display: inline-flex;
   align-items: center;
   justify-self: start;
-  gap: 14px;
+  gap: 12px;
   color: var(--text);
   text-decoration: none;
-  font-size: 38px;
-  font-weight: 800;
-  letter-spacing: -.055em;
+  font-family: var(--font-display);
+  font-size: 35px;
+  font-weight: 700;
+  letter-spacing: -.065em;
   white-space: nowrap;
 }
 
@@ -124,7 +128,7 @@ button:focus-visible, a:focus-visible {
   stroke-width: 6.6;
   stroke-linecap: round;
   stroke-linejoin: round;
-  filter: drop-shadow(0 0 8px rgba(119, 60, 255, .32));
+  filter: drop-shadow(0 0 5px rgba(15, 222, 225, .42)) drop-shadow(0 0 12px rgba(119, 60, 255, .42));
 }
 
 .desktop-nav {
@@ -141,8 +145,9 @@ button:focus-visible, a:focus-visible {
   border: 0;
   background: none;
   color: rgba(246, 246, 255, .94);
-  font-size: 21px;
-  font-weight: 550;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -.01em;
   text-decoration: none;
   cursor: pointer;
   transition: color .2s ease, text-shadow .2s ease;
@@ -181,28 +186,30 @@ button:focus-visible, a:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 13px;
-  min-height: 59px;
-  padding: 8px 20px 8px 13px;
+  min-height: 45px;
+  padding: 7px 16px 7px 11px;
   border: 1px solid rgba(156, 61, 255, .8);
   border-radius: 22px;
   background: linear-gradient(100deg, rgba(39, 20, 76, .52), rgba(18, 16, 42, .6));
   box-shadow: 0 0 17px rgba(129, 47, 255, .14), inset 0 0 14px rgba(145, 53, 255, .06);
-  color: #f7f3ff;
-  font-size: 23px;
-  font-weight: 650;
-  letter-spacing: -.025em;
+  color: #e8e2ff;
+  font-family: var(--font-accent);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: .035em;
+  text-transform: uppercase;
 }
 
 .eyebrow-mark {
   display: grid;
-  width: 34px;
-  height: 34px;
+  width: 29px;
+  height: 29px;
   place-items: center;
 }
 
 .eyebrow-mark svg {
-  width: 30px;
-  height: 25px;
+  width: 27px;
+  height: 23px;
   overflow: visible;
   fill: url(#eyebrowGradient);
 }
@@ -216,9 +223,10 @@ button:focus-visible, a:focus-visible {
   align-items: baseline;
   margin: 28px 0 22px;
   color: #fbfbff;
-  font-size: clamp(76px, 8.4vw, 132px);
-  font-weight: 850;
-  letter-spacing: -.045em;
+  font-family: var(--font-display);
+  font-size: clamp(72px, 7.9vw, 122px);
+  font-weight: 700;
+  letter-spacing: -.075em;
   line-height: .96;
   white-space: nowrap;
 }
@@ -229,14 +237,16 @@ button:focus-visible, a:focus-visible {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  filter: drop-shadow(0 0 17px rgba(145, 67, 255, .25));
 }
 
 .hero-subtitle {
   margin: 0 0 24px;
   color: #f4f3fb;
-  font-size: clamp(28px, 3.05vw, 47px);
+  font-family: var(--font-display);
+  font-size: clamp(26px, 2.8vw, 40px);
   font-weight: 600;
-  letter-spacing: -.055em;
+  letter-spacing: -.045em;
   line-height: 1.16;
   white-space: nowrap;
 }
@@ -245,10 +255,10 @@ button:focus-visible, a:focus-visible {
   max-width: 625px;
   margin: 0;
   color: #c2c2d1;
-  font-size: clamp(19px, 1.82vw, 28px);
+  font-size: clamp(16px, 1.35vw, 20px);
   font-weight: 400;
-  letter-spacing: -.025em;
-  line-height: 1.48;
+  letter-spacing: -.012em;
+  line-height: 1.62;
 }
 
 .hero-actions {
@@ -264,12 +274,12 @@ button:focus-visible, a:focus-visible {
   align-items: center;
   justify-content: center;
   gap: 15px;
-  min-height: 86px;
-  padding: 0 48px;
+  min-height: 64px;
+  padding: 0 32px;
   border-radius: 999px;
-  font-size: 25px;
-  font-weight: 650;
-  letter-spacing: -.025em;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -.012em;
   cursor: pointer;
   transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease, background .2s ease;
 }
@@ -294,7 +304,7 @@ button:focus-visible, a:focus-visible {
 }
 
 .primary-button {
-  min-width: 304px;
+  min-width: 248px;
   border: 1px solid rgba(160, 100, 255, .5);
   background: linear-gradient(112deg, #8c38f3 0%, #6639e6 100%);
   color: white;
@@ -306,7 +316,7 @@ button:focus-visible, a:focus-visible {
 }
 
 .secondary-button {
-  min-width: 312px;
+  min-width: 258px;
   border: 1px solid rgba(130, 129, 177, .46);
   background: rgba(9, 10, 24, .72);
   color: #f6f5ff;
@@ -333,8 +343,8 @@ button:focus-visible, a:focus-visible {
 
 .orbital-art {
   width: min(100%, 700px);
-  filter: drop-shadow(0 0 24px rgba(28, 77, 255, .13));
-  animation: art-float 8s ease-in-out infinite;
+  filter: drop-shadow(0 0 20px rgba(28, 104, 255, .2)) drop-shadow(0 0 38px rgba(139, 57, 255, .11));
+  animation: art-float 8s ease-in-out infinite, art-breathe 7s ease-in-out infinite;
 }
 
 .orbital-art svg {
@@ -347,6 +357,11 @@ button:focus-visible, a:focus-visible {
 @keyframes art-float {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-9px); }
+}
+
+@keyframes art-breathe {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.08); }
 }
 
 .feature-grid {
@@ -373,45 +388,91 @@ button:focus-visible, a:focus-visible {
 }
 
 .feature-icon {
+  --feature-accent: #bd8aff;
+  --feature-glow: rgba(146, 81, 255, .24);
+  position: relative;
+  isolation: isolate;
   display: grid;
   width: 68px;
   height: 68px;
   flex: 0 0 68px;
   place-items: center;
-  border: 1px solid rgba(129, 58, 218, .36);
+  border: 1px solid rgba(147, 105, 226, .38);
   border-radius: 20px;
-  background: linear-gradient(145deg, rgba(37, 21, 77, .76), rgba(13, 14, 35, .86));
-  box-shadow: 0 0 20px rgba(124, 45, 228, .13), inset 0 0 14px rgba(140, 60, 255, .08);
-  transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+  background: linear-gradient(145deg, rgba(24, 27, 61, .94), rgba(12, 13, 34, .96));
+  box-shadow:
+    0 8px 22px rgba(0, 0, 0, .22),
+    0 0 18px var(--feature-glow),
+    inset 0 1px 0 rgba(255, 255, 255, .08),
+    inset 0 0 16px rgba(140, 60, 255, .07);
+  transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+}
+
+.feature-icon::before {
+  position: absolute;
+  z-index: -1;
+  inset: -11px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--feature-glow) 0%, transparent 70%);
+  content: "";
+  opacity: .72;
+  filter: blur(9px);
+  transition: opacity .22s ease, transform .22s ease;
 }
 
 .feature-icon svg {
-  width: 39px;
-  height: 39px;
+  width: 36px;
+  height: 36px;
   fill: none;
-  stroke: #b76aff;
-  stroke-width: 2.4;
+  stroke: var(--feature-accent);
+  stroke-width: 2.1;
   stroke-linecap: round;
   stroke-linejoin: round;
-  filter: drop-shadow(0 0 5px rgba(166, 75, 255, .4));
+  filter: drop-shadow(0 0 6px var(--feature-glow));
 }
 
+.feature-icon .feature-icon-dot {
+  fill: var(--feature-accent);
+  stroke: none;
+}
 
-.feature-icon-desktop { display: block; }
-.feature-icon-mobile { display: none; }
-.feature-icon-shared { display: block; }
+.feature-icon-radar {
+  --feature-accent: #70dcff;
+  --feature-glow: rgba(49, 167, 255, .28);
+}
 
-.feature-icon-radar svg { stroke: #62bfff; }
-.feature-icon-radar .feature-icon-mobile { stroke: #b36cff; }
-.feature-icon-explorer svg { stroke: #61c9ff; }
-.feature-icon-events svg { stroke: #bb70ff; }
-.feature-icon-watchtower svg { stroke: #bd6cff; }
-.feature-icon .icon-detail { opacity: .75; }
+.feature-icon-explorer {
+  --feature-accent: #83d6ff;
+  --feature-glow: rgba(54, 151, 255, .24);
+}
+
+.feature-icon-events {
+  --feature-accent: #c39aff;
+  --feature-glow: rgba(146, 81, 255, .27);
+}
+
+.feature-icon-watchtower {
+  --feature-accent: #d39aff;
+  --feature-glow: rgba(171, 73, 255, .26);
+}
 
 .feature-item:hover .feature-icon {
   transform: translateY(-3px);
-  border-color: rgba(171, 92, 255, .72);
-  box-shadow: 0 0 26px rgba(140, 55, 255, .28), inset 0 0 18px rgba(140, 60, 255, .12);
+  border-color: color-mix(in srgb, var(--feature-accent) 66%, white 8%);
+  box-shadow:
+    0 11px 28px rgba(0, 0, 0, .26),
+    0 0 26px var(--feature-glow),
+    inset 0 1px 0 rgba(255, 255, 255, .12),
+    inset 0 0 18px rgba(140, 60, 255, .1);
+}
+
+.feature-item:hover .feature-icon::before {
+  opacity: 1;
+  transform: scale(1.12);
+}
+
+.feature-item:focus-visible .feature-icon {
+  border-color: var(--feature-accent);
 }
 
 .feature-copy {
@@ -423,18 +484,19 @@ button:focus-visible, a:focus-visible {
 
 .feature-title {
   color: #f5f4fc;
-  font-size: clamp(16px, 1.38vw, 21px);
-  font-weight: 700;
-  letter-spacing: -.035em;
+  font-family: var(--font-display);
+  font-size: clamp(15px, 1.2vw, 18px);
+  font-weight: 600;
+  letter-spacing: -.025em;
   line-height: 1.2;
   white-space: nowrap;
 }
 
 .feature-description {
   color: #b8b8c9;
-  font-size: clamp(14px, 1.2vw, 18px);
+  font-size: clamp(12px, 1vw, 14px);
   font-weight: 450;
-  letter-spacing: -.025em;
+  letter-spacing: -.005em;
   line-height: 1.25;
   white-space: nowrap;
 }
@@ -488,17 +550,19 @@ button:focus-visible, a:focus-visible {
 
 .modal-kicker {
   color: #bd80ff;
-  font-size: 11px;
-  font-weight: 750;
-  letter-spacing: .18em;
+  font-family: var(--font-accent);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: .14em;
 }
 
 .info-modal h2 {
   margin: 15px 0 13px;
   color: #fff;
-  font-size: 30px;
-  font-weight: 750;
-  letter-spacing: -.055em;
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -.045em;
   line-height: 1.12;
 }
 
@@ -538,8 +602,9 @@ button:focus-visible, a:focus-visible {
 
 .demo-points b {
   color: #bd80ff;
-  font-size: 11px;
-  letter-spacing: .08em;
+  font-family: var(--font-accent);
+  font-size: 10px;
+  letter-spacing: .06em;
 }
 
 @keyframes modal-fade {
@@ -558,22 +623,22 @@ button:focus-visible, a:focus-visible {
   }
 
   .hero h1 {
-    font-size: clamp(68px, 7.2vw, 88px);
+    font-size: clamp(64px, 6.9vw, 84px);
   }
 
   .hero-subtitle {
-    font-size: clamp(27px, 3vw, 36px);
+    font-size: clamp(25px, 2.8vw, 34px);
     white-space: normal;
   }
 
   .hero-description {
-    font-size: 21px;
+    font-size: 19px;
   }
 
   .action-button {
-    min-height: 70px;
-    padding: 0 32px;
-    font-size: 20px;
+    min-height: 62px;
+    padding: 0 26px;
+    font-size: 17px;
   }
 
   .primary-button, .secondary-button {
@@ -700,7 +765,7 @@ button:focus-visible, a:focus-visible {
     gap: 9px;
     padding: 6px 14px 6px 9px;
     border-radius: 16px;
-    font-size: 17px;
+    font-size: 12px;
   }
 
   .eyebrow-mark {
@@ -715,13 +780,13 @@ button:focus-visible, a:focus-visible {
 
   .hero h1 {
     margin: 23px 0 12px;
-    font-size: clamp(62px, 9vw, 82px);
-    letter-spacing: -.075em;
+    font-size: clamp(58px, 8.7vw, 78px);
+    letter-spacing: -.07em;
   }
 
   .hero-subtitle {
     margin-bottom: 12px;
-    font-size: clamp(25px, 4vw, 34px);
+    font-size: clamp(23px, 3.8vw, 32px);
     white-space: normal;
   }
 
@@ -767,14 +832,21 @@ button:focus-visible, a:focus-visible {
     padding: 8px 0 36px;
   }
 
+  .feature-item:hover {
+    transform: translateY(-2px);
+    border-color: rgba(161, 115, 255, .52);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, .22), 0 0 18px rgba(132, 71, 255, .12);
+  }
+
   .feature-item {
     min-height: 90px;
     gap: 12px;
     padding: 13px;
-    border: 1px solid rgba(103, 65, 166, .32);
+    border: 1px solid rgba(103, 95, 176, .3);
     border-radius: 18px;
-    background: linear-gradient(145deg, rgba(24, 19, 50, .78), rgba(10, 12, 29, .82));
-    box-shadow: inset 0 0 18px rgba(132, 54, 255, .045);
+    background: linear-gradient(145deg, rgba(24, 25, 55, .86), rgba(10, 12, 29, .9));
+    box-shadow: 0 8px 22px rgba(0, 0, 0, .16), inset 0 1px 0 rgba(255, 255, 255, .035);
+    transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
   }
 
   .feature-icon {
@@ -783,9 +855,6 @@ button:focus-visible, a:focus-visible {
     flex-basis: 47px;
     border-radius: 14px;
   }
-
-  .feature-icon-desktop { display: none; }
-  .feature-icon-mobile { display: block; }
 
   .feature-icon svg {
     width: 29px;
@@ -814,8 +883,9 @@ button:focus-visible, a:focus-visible {
     border-radius: 25px;
     border-width: 1px;
     box-shadow:
-      0 0 8px rgba(155, 54, 255, .65),
-      0 0 20px rgba(113, 42, 211, .2),
+      0 0 7px rgba(155, 54, 255, .58),
+      0 0 19px rgba(113, 42, 211, .19),
+      0 0 34px rgba(32, 92, 255, .06),
       inset 0 0 22px rgba(125, 44, 220, .07);
   }
 
@@ -950,13 +1020,13 @@ button:focus-visible, a:focus-visible {
   }
 
   .feature-title {
-    font-size: clamp(10.5px, 2.9vw, 12px);
-    line-height: 1.18;
+    font-size: clamp(11.5px, 2.9vw, 13px);
+    line-height: 1.2;
   }
 
   .feature-description {
-    font-size: clamp(10px, 2.7vw, 11px);
-    line-height: 1.2;
+    font-size: clamp(10.5px, 2.7vw, 11.5px);
+    line-height: 1.25;
   }
 
   .info-modal {
@@ -1021,11 +1091,11 @@ button:focus-visible, a:focus-visible {
   }
 
   .feature-title {
-    font-size: 10.5px;
+    font-size: 11.5px;
   }
 
   .feature-description {
-    font-size: 9.5px;
+    font-size: 10.5px;
   }
 }
 
