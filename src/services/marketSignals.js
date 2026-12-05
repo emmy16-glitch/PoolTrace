@@ -53,7 +53,9 @@ export function buildMarketSignals(pools = []) {
             ? "Very high volume relative to reported liquidity"
             : "High volume relative to reported liquidity",
           detail: "24H trading volume is " + turnover.toFixed(2) + "× the reported pool liquidity.",
-          evidence: "24H volume / reported liquidity = " + turnover.toFixed(2) + "×",
+          evidence: "24H volume $" + volume.toLocaleString("en-US") +
+            " / reported liquidity $" + liquidity.toLocaleString("en-US") +
+            " = " + turnover.toFixed(2) + "×",
           rule: "24H volume / reported TVL ≥ " + MARKET_SIGNAL_THRESHOLDS.volumeToLiquidity.toFixed(2) + "×"
         });
       }
@@ -73,9 +75,11 @@ export function buildMarketSignals(pools = []) {
           severity: flowShare >= 0.5 ? "high" : "medium",
           title: "Strong net " + side + " trading flow",
           detail: "Reported net " + side + " flow is " + (flowShare * 100).toFixed(1) + "% of 24H volume.",
-          evidence: "Absolute net flow ≥ $" + MARKET_SIGNAL_THRESHOLDS.absoluteNetFlowUsd.toLocaleString("en-US") +
-            " and ≥ " + (MARKET_SIGNAL_THRESHOLDS.netFlowShare * 100) + "% of 24H volume",
-          rule: "Net flow ≥ $250K and ≥ 25% of reported 24H volume"
+          evidence: "Net flow " + (netFlow > 0 ? "+" : netFlow < 0 ? "-" : "") +
+            "$" + Math.abs(netFlow).toLocaleString("en-US") +
+            " / 24H volume $" + volume.toLocaleString("en-US"),
+          rule: "Absolute net flow ≥ $" + MARKET_SIGNAL_THRESHOLDS.absoluteNetFlowUsd.toLocaleString("en-US") +
+            " and ≥ " + (MARKET_SIGNAL_THRESHOLDS.netFlowShare * 100) + "% of reported 24H volume"
         });
       }
     }

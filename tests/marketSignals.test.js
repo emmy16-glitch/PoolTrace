@@ -23,6 +23,8 @@ test("creates evidence-backed price, turnover, net-flow and transaction-count si
   const signals = buildMarketSignals([pool()]);
   assert.deepEqual(new Set(signals.map((signal) => signal.category)), new Set(["price", "turnover", "flow", "activity"]));
   assert.ok(signals.every((signal) => signal.evidence && signal.rule && signal.pool.address));
+  assert.ok(signals.find((signal) => signal.category === "flow").evidence.includes("300,000"));
+  assert.ok(signals.find((signal) => signal.category === "turnover").evidence.includes("800,000"));
 });
 
 test("does not create signals from missing metrics or treat them as zero", () => {
