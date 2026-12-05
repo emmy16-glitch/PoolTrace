@@ -112,3 +112,6 @@ The hardening branch remains isolated and is not deployed or merged as part of t
 - [x] Test fixtures for the Liquidity Radar exist only in the Playwright test runner and are not bundled into production.
 - [ ] Verify live CoinGecko Analyst+ event access in the deployed preview.
 - [ ] Record a real-data end-to-end demo and complete final submission materials.
+
+- [x] Liquidity Radar exports a UTF-8 CSV evidence report with source attribution, pool/event metadata, sender, transaction hash, and Solscan URLs.
+- [x] CSV output escapes commas and quotes and preserves a header-only report for an empty event sample.
