@@ -30,7 +30,7 @@ import {
   House,
   List,
   MagnifyingGlass,
-  RefreshCw,
+  ArrowClockwise,
   ShareNetwork,
   Star,
   Waves,
@@ -93,6 +93,9 @@ function PairAvatar({ pair }) {
 }
 
 function ChangePill({ value }) {
+  if (value === null || value === undefined || value === "") {
+    return <span className="change-pill is-neutral">—</span>;
+  }
   const numeric = Number(value);
   const positive = Number.isFinite(numeric) && numeric >= 0;
   return (
@@ -148,7 +151,7 @@ function SourceStatus({ status, fetchedAt, onRefresh }) {
       {time && <span className="source-status-time">Updated {time}</span>}
       {status === "error" && (
         <button className="source-refresh" type="button" onClick={onRefresh}>
-          <RefreshCw size={13} /> Retry
+          <ArrowClockwise size={13} /> Retry
         </button>
       )}
     </div>
@@ -919,7 +922,7 @@ export default function Dashboard() {
           </div>
           <div className="workspace-controls">
             <div className="chain-select"><MiniSolanaMark className="chain-solana-mark" />Solana</div>
-            <button className="header-refresh" type="button" onClick={refreshPools} aria-label="Refresh live pool data"><RefreshCw size={16} /> Refresh</button>
+            <button className="header-refresh" type="button" onClick={refreshPools} aria-label="Refresh live pool data"><ArrowClockwise size={16} /> Refresh</button>
           </div>
         </header>
 
