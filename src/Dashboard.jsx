@@ -309,7 +309,10 @@ function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
       transactions: aggregate("transactions24h")
     };
   }, [pools]);
-  const topPools = useMemo(() => [...pools].sort((a, b) => (b.volumeUsd || 0) - (a.volumeUsd || 0)).slice(0, 8), [pools]);
+  const topPools = useMemo(() => pools
+    .filter((pool) => Number.isFinite(pool.volumeUsd))
+    .sort((a, b) => b.volumeUsd - a.volumeUsd)
+    .slice(0, 8), [pools]);
   const dexSummary = useMemo(() => getDexSummary(pools), [pools]);
 
   return (
@@ -339,31 +342,39 @@ function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
         <>
           <section className="overview-top-grid">
             <article className="dashboard-panel chart-panel">
-              <PanelHeading title="Highest 24H volume" subtitle="Pools returned by the live provider" />
-              <div className="live-chart-area">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={topPools} margin={{ top: 12, right: 12, left: 2, bottom: 4 }}>
-                    <CartesianGrid stroke="#252744" strokeDasharray="3 4" vertical={false} />
-                    <XAxis dataKey="pair" tick={{ fill: "#c9cce0", fontSize: 9 }} axisLine={false} tickLine={false} interval={0} />
-                    <YAxis tick={{ fill: "#8990ac", fontSize: 9 }} tickFormatter={formatUsd} axisLine={false} tickLine={false} width={78} />
-                    <Tooltip content={<ChartTooltip />} />
-                    <Bar isAnimationActive={false} dataKey="volumeUsd" name="24H volume" fill="#a855f7" radius={[5, 5, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+              <PanelHeading title="Highest 24H volume" subtitle="Pools with provider-reported volume in the current response" />
+              {topPools.length ? (
+                <div className="live-chart-area">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={topPools} margin={{ top: 12, right: 12, left: 2, bottom: 4 }}>
+                      <CartesianGrid stroke="#252744" strokeDasharray="3 4" vertical={false} />
+                      <XAxis dataKey="pair" tick={{ fill: "#c9cce0", fontSize: 9 }} axisLine={false} tickLine={false} interval={0} />
+                      <YAxis tick={{ fill: "#8990ac", fontSize: 9 }} tickFormatter={formatUsd} axisLine={false} tickLine={false} width={78} />
+                      <Tooltip content={<ChartTooltip />} />
+                      <Bar isAnimationActive={false} dataKey="volumeUsd" name="24H volume" fill="#a855f7" radius={[5, 5, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : (
+                <EmptyState title="Volume history unavailable" description="No loaded pool currently has a provider-reported 24H volume value." />
+              )}
             </article>
 
             <article className="dashboard-panel movements-panel">
-              <PanelHeading title="Top pools" subtitle="Open a pool to inspect its data" />
-              <div className="movement-list">
-                {topPools.slice(0, 5).map((pool) => (
-                  <button className="movement-row" type="button" key={pool.address} onClick={() => onOpenPool(pool)}>
-                    <span className="movement-token tone-violet">{pool.baseSymbol.slice(0, 1) || "?"}</span>
-                    <span className="movement-pair"><strong>{pool.pair}</strong><small>{pool.dex}</small></span>
-                    <strong className="movement-amount">{formatUsd(pool.volumeUsd)}</strong>
-                  </button>
-                ))}
-              </div>
+              <PanelHeading title="Top pools by volume" subtitle="Open a pool to inspect its data" />
+              {topPools.length ? (
+                <div className="movement-list">
+                  {topPools.slice(0, 5).map((pool) => (
+                    <button className="movement-row" type="button" key={pool.address} onClick={() => onOpenPool(pool)}>
+                      <span className="movement-token tone-violet">{pool.baseSymbol.slice(0, 1) || "?"}</span>
+                      <span className="movement-pair"><strong>{pool.pair}</strong><small>{pool.dex}</small></span>
+                      <strong className="movement-amount">{formatUsd(pool.volumeUsd)}</strong>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <EmptyState title="No ranked pools" description="Pools appear here when the provider reports 24H volume." />
+              )}
             </article>
           </section>
 
