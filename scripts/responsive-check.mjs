@@ -333,6 +333,9 @@ try {
         throw new Error(viewport.name + ": duplicate provider pages were not stopped.");
       }
       await assertNoOverflow(page, viewport, "pool explorer");
+      await page.locator(".explorer-panel .table-scroll").evaluate((element) => {
+        element.scrollLeft = 0;
+      });
       await page.locator(".pool-identity").filter({ hasText: "WIF/SOL" }).click();
       await page.getByRole("heading", { name: "WIF/SOL" }).waitFor({ state: "visible" });
       await page.locator(".live-detail-chart .recharts-area").waitFor({ state: "visible" });
