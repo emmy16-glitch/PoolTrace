@@ -1757,7 +1757,7 @@ function LiquidityRadarPage({ pools, onOpenPool }) {
                 subtitle="Same transaction sender removes in one pool, then adds in another within six hours."
               />
               {!intelligence.possibleReallocations.length ? (
-                <EmptyState title="No matching sender pattern in this sample" description="A pattern is shown only when the same transaction-sender address appears on a removal followed by an addition in a different pool." icon={ArrowsLeftRight} />
+                <EmptyState title="No matching sender pattern in this sample" description="A pattern is shown only when the same transaction-sender address appears on a removal followed by an addition in a different pool." icon={Waves} />
               ) : (
                 <div className="radar-insight-list">
                   {intelligence.possibleReallocations.map((pattern) => (
