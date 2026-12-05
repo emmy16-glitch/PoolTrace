@@ -551,7 +551,7 @@ function PoolExplorerPage({ pools, watchlist, onToggleWatch, onOpenPool }) {
           <label className="filter-select"><span>DEX</span><select value={dex} onChange={(event) => setDex(event.target.value)}><option value="All">All DEXes</option>{dexOptions.map((name) => <option key={name}>{name}</option>)}</select><CaretDown size={13} aria-hidden="true" /></label>
           <label className="filter-select"><span>Min. liquidity</span><select value={minimumLiquidity} onChange={(event) => setMinimumLiquidity(event.target.value)}><option value="0">Any</option><option value="100000">$100K+</option><option value="1000000">$1M+</option><option value="10000000">$10M+</option><option value="100000000">$100M+</option></select><CaretDown size={13} aria-hidden="true" /></label>
           <label className="filter-select"><span>Min. volume</span><select value={minimumVolume} onChange={(event) => setMinimumVolume(event.target.value)}><option value="0">Any</option><option value="100000">$100K+</option><option value="1000000">$1M+</option><option value="10000000">$10M+</option></select><CaretDown size={13} aria-hidden="true" /></label>
-          <label className="filter-select"><span>Sort by</span><select aria-label="Sort pools by" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="volume">24H volume</option><option value="liquidity">Liquidity</option><option value="change">Absolute price change</option><option value="age">Newest pools</option></select><CaretDown size={13} aria-hidden="true" /></label>
+          <label className="filter-select"><span>Sort by</span><select aria-label="Sort pools by" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="volume">24H volume</option><option value="liquidity">Liquidity</option><option value="change">Price change</option><option value="age">Newest pools</option></select><CaretDown size={13} aria-hidden="true" /></label>
         </form>
         <div className="explorer-summary">
           <span><Funnel size={14} aria-hidden="true" /> {searchResults !== null ? "Search results" : "Top pools"} · <strong>{filteredPools.length}</strong> shown</span>
@@ -1157,8 +1157,8 @@ function MarketSignalsPage({ pools, onOpenPool }) {
         <ul className="signal-rules">
           <li>Absolute 24H price change of at least {MARKET_SIGNAL_THRESHOLDS.priceMovePct}% (high severity at {MARKET_SIGNAL_THRESHOLDS.elevatedPriceMovePct}% or more).</li>
           <li>24H trading volume divided by reported TVL of at least {MARKET_SIGNAL_THRESHOLDS.volumeToLiquidity.toFixed(2)}× (high severity at {MARKET_SIGNAL_THRESHOLDS.elevatedVolumeToLiquidity.toFixed(2)}× or more).</li>
-          <li>Absolute net trading flow of at least $250,000 and at least 25% of reported 24H volume. Net trading flow is not LP liquidity flow.</li>
-          <li>Buy or sell transaction-count share of at least 75%, with 100 or more reported transactions. Count share does not measure trade size.</li>
+          <li>Absolute net trading flow of at least ${MARKET_SIGNAL_THRESHOLDS.absoluteNetFlowUsd.toLocaleString("en-US")} and at least {(MARKET_SIGNAL_THRESHOLDS.netFlowShare * 100).toFixed(0)}% of reported 24H volume. Net trading flow is not LP liquidity flow.</li>
+          <li>Buy or sell transaction-count share of at least {(MARKET_SIGNAL_THRESHOLDS.transactionShare * 100).toFixed(0)}%, with {MARKET_SIGNAL_THRESHOLDS.minimumTransactions} or more reported transactions. Count share does not measure trade size.</li>
           <li>Signals are skipped when the required provider metrics are missing or invalid. No composite risk score is calculated.</li>
         </ul>
       </article>

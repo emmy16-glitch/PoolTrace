@@ -80,17 +80,20 @@ export function buildMarketSignals(pools = []) {
       }
     }
 
-    if (finite(pool.buys24h) && finite(pool.sells24h)) {
+    if (finite(pool.buys24h) && pool.buys24h >= 0 &&
+        finite(pool.sells24h) && pool.sells24h >= 0) {
       const totalTransactions = pool.buys24h + pool.sells24h;
       if (totalTransactions >= MARKET_SIGNAL_THRESHOLDS.minimumTransactions) {
         const buyShare = pool.buys24h / totalTransactions;
         if (buyShare >= MARKET_SIGNAL_THRESHOLDS.transactionShare || buyShare <= 1 - MARKET_SIGNAL_THRESHOLDS.transactionShare) {
+          const dominantSide = buyShare >= 0.5 ? "buy" : "sell";
+          const dominantShare = Math.max(buyShare, 1 - buyShare);
           addSignal(signals, pool, {
             id: "transaction-skew",
             category: "activity",
             severity: "medium",
             title: "One-sided transaction-count distribution",
-            detail: (buyShare * 100).toFixed(1) + "% of reported 24H transactions are buys. This measures transaction count, not trade size.",
+            detail: (dominantShare * 100).toFixed(1) + "% of reported 24H transactions are " + dominantSide + "s. This measures transaction count, not trade size.",
             evidence: "Buys " + pool.buys24h.toLocaleString("en-US") +
               " · sells " + pool.sells24h.toLocaleString("en-US") +
               " · total " + totalTransactions.toLocaleString("en-US"),

@@ -68,7 +68,7 @@ async function resolveApiPlan(apiKey) {
   const probes = [paidProbe, demoProbe];
   const rateLimited = probes.find((probe) => probe.status === 429);
   if (rateLimited) return { error: "rate_limited", retryAfter: rateLimited.retryAfter || null };
-  if (probes.every((probe) => probe.networkError)) return { error: "unavailable" };
+  if (probes.some((probe) => probe.networkError)) return { error: "unavailable" };
   return { error: "invalid_key" };
 }
 

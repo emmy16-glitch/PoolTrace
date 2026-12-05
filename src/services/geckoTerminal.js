@@ -113,6 +113,13 @@ function mapPools(payload) {
     .filter((pool) => pool.address);
 }
 
+function createRequestSignal(signal) {
+  if (typeof AbortSignal === "undefined" || typeof AbortSignal.timeout !== "function") return signal;
+  const timeoutSignal = AbortSignal.timeout(12_000);
+  if (!signal) return timeoutSignal;
+  return typeof AbortSignal.any === "function" ? AbortSignal.any([signal, timeoutSignal]) : signal;
+}
+
 function retryDelayMs(response, attempt) {
   const retryAfter = response?.headers?.get("Retry-After");
   if (retryAfter) {
@@ -179,7 +186,7 @@ async function requestJson(path, { signal } = {}) {
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
     try {
       const response = await fetch(API_BASE + path, {
-        signal,
+        signal: createRequestSignal(signal),
         headers: {
           Accept: "application/json;version=" + API_VERSION
         }
@@ -223,7 +230,9 @@ async function requestJson(path, { signal } = {}) {
     }
   }
 
-  if (cached && Date.now() - cached.savedAt <= STALE_CACHE_TTL_MS) {
+  const canUseStaleCache = !Number.isFinite(lastError?.status) ||
+    lastError.status === 429 || lastError.status >= 500;
+  if (cached && canUseStaleCache && Date.now() - cached.savedAt <= STALE_CACHE_TTL_MS) {
     return {
       payload: cached.data,
       fetchedAt: new Date(cached.savedAt).toISOString(),
