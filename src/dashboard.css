@@ -3065,3 +3065,142 @@
   .overview-top-grid .movements-panel { min-height: 0; }
   .live-chart-area { height: 260px; }
 }
+
+
+/* Verified pool liquidity events */
+.liquidity-events-panel { min-width: 0; }
+.liquidity-events-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.liquidity-events-heading h3 {
+  margin: 0;
+  color: #f0edfb;
+  font-size: 14px;
+  font-weight: 650;
+}
+.liquidity-events-heading p {
+  margin: 5px 0 0;
+  color: #8992ae;
+  font-size: 10px;
+}
+.liquidity-freshness {
+  flex: 0 0 auto;
+  color: #79839f;
+  font-size: 9px;
+}
+.liquidity-events-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 12px 0 16px;
+  border-top: 1px solid rgba(106, 110, 152, .14);
+}
+.liquidity-events-toolbar .filter-select { min-width: 150px; }
+.liquidity-events-toolbar .outline-button { min-height: 38px; }
+.liquidity-event-list { display: grid; }
+.liquidity-event-row {
+  display: grid;
+  grid-template-columns: minmax(155px, 1.15fr) minmax(110px, .72fr) minmax(155px, 1.1fr) minmax(105px, .72fr) minmax(110px, .7fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 76px;
+  padding: 12px 4px;
+  border-bottom: 1px solid rgba(106, 110, 152, .14);
+}
+.liquidity-event-row:last-child { border-bottom: 0; }
+.liquidity-event-kind,
+.liquidity-event-value,
+.liquidity-event-assets,
+.liquidity-event-wallet {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+.liquidity-kind {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border: 1px solid rgba(137, 144, 172, .2);
+  border-radius: 7px;
+  color: #c0c7dc;
+  font-size: 9px;
+  font-weight: 650;
+}
+.liquidity-kind.kind-add {
+  border-color: rgba(39, 201, 161, .25);
+  background: rgba(39, 201, 161, .08);
+  color: #52d7b0;
+}
+.liquidity-kind.kind-remove {
+  border-color: rgba(237, 113, 133, .25);
+  background: rgba(237, 113, 133, .08);
+  color: #f08b9b;
+}
+.liquidity-event-kind small,
+.liquidity-event-value small,
+.liquidity-event-assets small,
+.liquidity-event-wallet small {
+  color: #818ba7;
+  font-size: 9px;
+  line-height: 1.35;
+}
+.liquidity-event-kind > small { white-space: nowrap; }
+.liquidity-event-value strong,
+.liquidity-event-assets strong {
+  color: #e8e8f4;
+  font-family: var(--font-accent), "DM Mono", monospace;
+  font-size: 10px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.liquidity-event-assets small { color: #a0a8c1; overflow-wrap: anywhere; }
+.liquidity-event-wallet a,
+.liquidity-event-transaction a {
+  width: fit-content;
+  color: #c6a0ff;
+  font-family: var(--font-accent), "DM Mono", monospace;
+  font-size: 9px;
+  text-decoration: none;
+}
+.liquidity-event-wallet a:hover,
+.liquidity-event-transaction a:hover { text-decoration: underline; }
+.liquidity-event-wallet span,
+.liquidity-event-transaction span { color: #7f89a5; font-size: 10px; }
+.liquidity-load-more {
+  display: flex;
+  justify-content: center;
+  padding: 16px 0 4px;
+}
+.liquidity-page-toolbar { align-items: flex-end; }
+.liquidity-page-toolbar .filter-select { min-width: 260px; }
+.liquidity-page-toolbar .toolbar-copy { margin-right: auto; }
+.liquidity-events-panel .empty-state { min-height: 190px; }
+@media (max-width: 1100px) {
+  .liquidity-event-row {
+    grid-template-columns: minmax(145px, 1fr) minmax(100px, .7fr) minmax(140px, 1fr) minmax(90px, .7fr);
+  }
+  .liquidity-event-transaction { grid-column: 4; }
+}
+@media (max-width: 700px) {
+  .liquidity-page-toolbar { align-items: stretch; flex-direction: column; }
+  .liquidity-page-toolbar .filter-select { width: 100%; }
+  .liquidity-events-toolbar { align-items: stretch; }
+  .liquidity-events-toolbar .filter-select { flex: 1 1 140px; }
+  .liquidity-events-toolbar .outline-button { flex: 1 1 100%; }
+  .liquidity-event-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 13px 10px;
+    padding: 14px 2px;
+  }
+  .liquidity-event-kind { grid-column: 1 / -1; }
+  .liquidity-event-transaction { grid-column: auto; }
+  .liquidity-freshness { font-size: 8px; }
+}
