@@ -110,7 +110,9 @@ function mapPools(payload) {
 
 async function requestJson(path, { signal } = {}) {
   const cached = responseCache.get(path);
-  if (cached && Date.now() - cached.savedAt < CACHE_TTL_MS) return cached.data;
+  if (cached && Date.now() - cached.savedAt < CACHE_TTL_MS) {
+    return { payload: cached.data, fetchedAt: new Date(cached.savedAt).toISOString(), cached: true };
+  }
 
   const response = await fetch(API_BASE + path, {
     signal,
@@ -132,8 +134,9 @@ async function requestJson(path, { signal } = {}) {
   }
 
   const data = await response.json();
-  responseCache.set(path, { data, savedAt: Date.now() });
-  return data;
+  const savedAt = Date.now();
+  responseCache.set(path, { data, savedAt });
+  return { payload: data, fetchedAt: new Date(savedAt).toISOString(), cached: false };
 }
 
 export async function fetchSolanaPools({ signal, page = 1, query = "" } = {}) {
@@ -143,10 +146,10 @@ export async function fetchSolanaPools({ signal, page = 1, query = "" } = {}) {
     : "/networks/" + NETWORK +
       "/pools?include=base_token,quote_token,dex&sort=h24_volume_usd_desc&page=" + page;
 
-  const payload = await requestJson(path, { signal });
+  const { payload, fetchedAt } = await requestJson(path, { signal });
   return {
     pools: mapPools(payload),
-    fetchedAt: new Date().toISOString(),
+    fetchedAt,
     source: "GeckoTerminal",
     network: NETWORK,
     page
@@ -161,10 +164,10 @@ export async function fetchSolanaPoolsByAddresses(addresses, { signal } = {}) {
 
   const path = "/networks/" + NETWORK + "/pools/multi/" + uniqueAddresses.join(",") +
     "?include=base_token,quote_token,dex";
-  const payload = await requestJson(path, { signal });
+  const { payload, fetchedAt } = await requestJson(path, { signal });
   return {
     pools: mapPools(payload),
-    fetchedAt: new Date().toISOString(),
+    fetchedAt,
     source: "GeckoTerminal",
     network: NETWORK
   };
@@ -174,7 +177,7 @@ export async function fetchSolanaPoolDetails(address, { signal } = {}) {
   if (!address) throw new Error("A pool address is required.");
   const path = "/networks/" + NETWORK + "/pools/" + encodeURIComponent(address) +
     "?include=base_token,quote_token,dex";
-  const payload = await requestJson(path, { signal });
+  const { payload } = await requestJson(path, { signal });
   const pool = mapPools({ data: payload.data ? [payload.data] : [], included: payload.included })[0];
   if (!pool) throw new Error("GeckoTerminal did not return this pool.");
   return pool;
@@ -190,7 +193,7 @@ export async function fetchPoolOhlcv(address, { timeframe = "hour", aggregate = 
   });
   const path = "/networks/" + NETWORK + "/pools/" + encodeURIComponent(address) +
     "/ohlcv/" + timeframe + "?" + params.toString();
-  const payload = await requestJson(path, { signal });
+  const { payload } = await requestJson(path, { signal });
   const rows = payload.data?.attributes?.ohlcv_list || [];
 
   return rows
@@ -222,7 +225,7 @@ export async function fetchPoolOhlcv(address, { timeframe = "hour", aggregate = 
 export async function fetchPoolTrades(address, { signal } = {}) {
   if (!address) throw new Error("A pool address is required.");
   const path = "/networks/" + NETWORK + "/pools/" + encodeURIComponent(address) + "/trades";
-  const payload = await requestJson(path, { signal });
+  const { payload } = await requestJson(path, { signal });
 
   return (payload.data || []).map((resource) => {
     const attributes = resource.attributes || {};
