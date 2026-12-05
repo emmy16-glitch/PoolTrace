@@ -191,9 +191,14 @@ try {
       metricCards: document.querySelectorAll(".metric-card").length,
       navItems: document.querySelectorAll(".sidebar-link").length,
       chartBars: document.querySelectorAll(".live-chart-area .recharts-bar-rectangle").length,
+      firstBar: (() => {
+        const rectangle = document.querySelector(".live-chart-area .recharts-bar-rectangle");
+        const bounds = rectangle?.getBoundingClientRect();
+        return bounds ? { width: bounds.width, height: bounds.height } : null;
+      })(),
       fakeText: /sample values|preview dataset|previous winners|ai insights/i.test(document.body.innerText)
     }));
-    if (overview.title !== "Overview" || overview.metricCards !== 4 || overview.navItems !== 7 || overview.chartBars < 1 || overview.fakeText) {
+    if (overview.title !== "Overview" || overview.metricCards !== 4 || overview.navItems !== 7 || overview.chartBars < 1 || !overview.firstBar || overview.firstBar.width < 2 || overview.firstBar.height < 2 || overview.fakeText) {
       throw new Error(viewport.name + ": live overview check failed " + JSON.stringify(overview));
     }
     await assertNoOverflow(page, viewport, "overview");
