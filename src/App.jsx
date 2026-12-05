@@ -11,14 +11,6 @@ function ArrowRight() {
   );
 }
 
-function PlayIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M8 5.8c0-1.1 1.2-1.8 2.2-1.2l9.2 5.6a2.1 2.1 0 0 1 0 3.6l-9.2 5.6C9.2 20 8 19.3 8 18.2V5.8Z" />
-    </svg>
-  );
-}
-
 function MenuIcon({ open }) {
   return open ? (
     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -132,27 +124,27 @@ function SolanaArtwork() {
 const features = [
   {
     id: "radar",
-    title: "Liquidity Radar",
-    description: "Real-time flows",
-    detail: "Follow liquidity entering and leaving Solana pools, with movements presented in a clear, time-aware feed."
+    title: "DEX Overview",
+    description: "Compare loaded DEX data",
+    detail: "Compare reported liquidity and 24-hour volume grouped by DEX, using only the pools returned by the live data provider."
   },
   {
     id: "explorer",
-    title: "Pool Explorer",
-    description: "Discover & filter",
-    detail: "Find pools across supported Solana DEXes and narrow the field by liquidity, volume, token pair, and activity."
+    title: "Live Pool Explorer",
+    description: "Search and filter pools",
+    detail: "Search Solana pools and compare provider-reported liquidity, 24-hour volume, price, price change, and pool age."
   },
   {
     id: "events",
-    title: "Event Intelligence",
-    description: "Track add/remove",
-    detail: "Inspect liquidity additions and removals as individual events, with the pool and transaction context beside them."
+    title: "Liquidity & Trade Activity",
+    description: "Swaps, additions and removals",
+    detail: "Inspect recent swaps and provider-reported liquidity add/remove events. Liquidity-event coverage currently includes PumpSwap and Meteora DAMM v2 pools only."
   },
   {
     id: "watchtower",
-    title: "Watchtower",
-    description: "Alerts & monitoring",
-    detail: "Keep an eye on selected pools and surface important liquidity changes without watching every chart."
+    title: "Market Signals",
+    description: "Transparent thresholds",
+    detail: "See simple signals calculated from live price movement, trading volume relative to TVL, and net buy volume. These are not security audits."
   }
 ];
 
@@ -189,7 +181,7 @@ function LandingPage() {
           <nav className="desktop-nav" aria-label="Main navigation">
             <a href="#features">Features</a>
             <a href="#features">Explore</a>
-            <button type="button" onClick={() => setModal("docs")}>Docs</button>
+            <a href="https://api.geckoterminal.com/docs/index.html" target="_blank" rel="noreferrer">Data source</a>
           </nav>
 
           <button
@@ -206,7 +198,7 @@ function LandingPage() {
             <nav className="mobile-nav" aria-label="Mobile navigation">
               <a href="#features" onClick={() => setMenuOpen(false)}>Features</a>
               <a href="#features" onClick={() => setMenuOpen(false)}>Explore</a>
-              <button type="button" onClick={() => { setMenuOpen(false); setModal("docs"); }}>Docs</button>
+              <a href="https://api.geckoterminal.com/docs/index.html" target="_blank" rel="noreferrer">Data source</a>
             </nav>
           )}
         </header>
@@ -223,9 +215,9 @@ function LandingPage() {
                 <span>Pool</span><span className="gradient-word">Trace</span>
               </h1>
 
-              <p className="hero-subtitle">Solana Liquidity Intelligence</p>
+              <p className="hero-subtitle">Solana Pool & Trade Data</p>
               <p className="hero-description">
-                Track liquidity, detect movements, and understand risk across Solana DEXes.
+                Explore live Solana pools, compare reported liquidity, inspect historical prices, and review recent trades.
               </p>
 
               <div className="hero-actions">
@@ -233,10 +225,10 @@ function LandingPage() {
                   <span>Launch App</span>
                   <ArrowRight />
                 </button>
-                <button className="action-button secondary-button" type="button" onClick={() => setModal("demo")}>
-                  <PlayIcon />
-                  <span>Watch Demo</span>
-                </button>
+                <a className="action-button secondary-button" href="https://api.geckoterminal.com/docs/index.html" target="_blank" rel="noreferrer">
+                  <span>Data source</span>
+                  <ArrowRight />
+                </a>
               </div>
             </div>
 
@@ -275,27 +267,6 @@ function LandingPage() {
             <button className="modal-close" type="button" aria-label="Close dialog" onClick={closeModal}>
               <MenuIcon open />
             </button>
-            {modal === "demo" && (
-              <>
-                <span className="modal-kicker">PRODUCT PREVIEW</span>
-                <h2 id="modal-title">See liquidity, not just price.</h2>
-                <p>PoolTrace is designed to bring four views together: live liquidity flows, pool discovery, add/remove event history, and watchlist monitoring.</p>
-                <div className="demo-points">
-                  <span><b>01</b> Discover pools across Solana DEXes</span>
-                  <span><b>02</b> Trace liquidity additions and removals</span>
-                  <span><b>03</b> Monitor pools for important changes</span>
-                </div>
-                <button className="modal-action" type="button" onClick={closeModal}>Close preview</button>
-              </>
-            )}
-            {modal === "docs" && (
-              <>
-                <span className="modal-kicker">POOLTRACE DOCS</span>
-                <h2 id="modal-title">Documentation is being prepared.</h2>
-                <p>Developer documentation will cover supported DEX sources, data freshness, liquidity-event definitions, and the PoolTrace API once the data layer is implemented.</p>
-                <button className="modal-action" type="button" onClick={closeModal}>Got it</button>
-              </>
-            )}
             {modal === "feature" && selectedFeature && (
               <>
                 <span className="modal-kicker">POOLTRACE FEATURE</span>

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Area,
   AreaChart,
@@ -6,8 +6,6 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
-  ComposedChart,
-  Line,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -25,203 +23,109 @@ import {
   CaretDown,
   ChartLineUp,
   Check,
-  Copy,
   Database,
   Funnel,
   GearSix,
   House,
   List,
   MagnifyingGlass,
+  ArrowClockwise,
   ShareNetwork,
-  ShieldCheck,
-  Sparkle,
   Star,
   Waves,
   WarningCircle,
   X
 } from "@phosphor-icons/react";
-import { ReactFlow, Background, Controls, Handle, Position } from "@xyflow/react";
-import "@xyflow/react/dist/style.css";
 import "./dashboard.css";
 import { WaveLogo, MiniSolanaMark } from "./BrandMark.jsx";
-
-const POOLS = [
-  { pair: "SOL/USDC", dex: "Meteora", liquidity: "$421.3M", volume: "$1.98B", flow: "+$18.4M", age: "1.2y", risk: "Low", price: "$182.42", change: "+4.8%", token: "SOL" },
-  { pair: "WIF/SOL", dex: "Raydium", liquidity: "$83.7M", volume: "$542.1M", flow: "+$7.21M", age: "196d", risk: "Low", price: "$3.27", change: "+8.7%", token: "WIF" },
-  { pair: "BONK/SOL", dex: "PumpSwap", liquidity: "$62.4M", volume: "$391.7M", flow: "-$5.96M", age: "98d", risk: "Medium", price: "$0.000024", change: "-2.4%", token: "BONK" },
-  { pair: "POPCAT/SOL", dex: "Meteora", liquidity: "$48.9M", volume: "$268.4M", flow: "+$4.29M", age: "143d", risk: "Low", price: "$0.62", change: "+5.1%", token: "POPCAT" },
-  { pair: "JUP/SOL", dex: "Orca", liquidity: "$47.5M", volume: "$212.6M", flow: "+$3.18M", age: "2.1y", risk: "Low", price: "$0.91", change: "+2.2%", token: "JUP" },
-  { pair: "PYTH/SOL", dex: "Orca", liquidity: "$39.8M", volume: "$184.2M", flow: "-$2.12M", age: "1.4y", risk: "Medium", price: "$0.31", change: "-1.8%", token: "PYTH" },
-  { pair: "JTO/SOL", dex: "Raydium", liquidity: "$36.2M", volume: "$155.8M", flow: "+$2.84M", age: "1.1y", risk: "Medium", price: "$2.48", change: "+3.6%", token: "JTO" }
-];
-
-const TREND_DATA = [
-  { time: "00:00", tvl: 1.19, flow: 8 },
-  { time: "02:00", tvl: 1.21, flow: 14 },
-  { time: "04:00", tvl: 1.20, flow: -4 },
-  { time: "06:00", tvl: 1.25, flow: 18 },
-  { time: "08:00", tvl: 1.28, flow: 21 },
-  { time: "10:00", tvl: 1.27, flow: -7 },
-  { time: "12:00", tvl: 1.32, flow: 27 },
-  { time: "14:00", tvl: 1.35, flow: 34 },
-  { time: "16:00", tvl: 1.33, flow: -5 },
-  { time: "18:00", tvl: 1.37, flow: 41 },
-  { time: "20:00", tvl: 1.39, flow: -3 },
-  { time: "22:00", tvl: 1.42, flow: 52 }
-];
-const PERIOD_TREND_DATA = {
-  "24H": TREND_DATA,
-  "7D": TREND_DATA.map((point, index) => ({
-    ...point,
-    time: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][index % 7],
-    tvl: Number((point.tvl + [0, .02, .01, .04, .03, .06, .08, .07, .1, .12, .13, .16][index]).toFixed(2))
-  })),
-  "30D": TREND_DATA.map((point, index) => ({
-    ...point,
-    time: "Day " + (index * 2 + 1),
-    tvl: Number((point.tvl + [0, .04, .03, .07, .08, .09, .12, .14, .16, .18, .2, .22][index]).toFixed(2))
-  }))
-};
-
-
-const PRICE_DATA = [
-  { time: "00:00", open: 2.82, high: 2.90, low: 2.78, close: 2.88, price: 2.88, liquidity: 54, volume: 18 },
-  { time: "02:00", open: 2.88, high: 2.96, low: 2.84, close: 2.91, price: 2.91, liquidity: 56, volume: 24 },
-  { time: "04:00", open: 2.91, high: 2.94, low: 2.85, close: 2.88, price: 2.88, liquidity: 55, volume: 17 },
-  { time: "06:00", open: 2.88, high: 3.04, low: 2.86, close: 3.02, price: 3.02, liquidity: 59, volume: 31 },
-  { time: "08:00", open: 3.02, high: 3.15, low: 2.98, close: 3.12, price: 3.12, liquidity: 61, volume: 29 },
-  { time: "10:00", open: 3.12, high: 3.16, low: 3.04, close: 3.08, price: 3.08, liquidity: 60, volume: 23 },
-  { time: "12:00", open: 3.08, high: 3.22, low: 3.06, close: 3.19, price: 3.19, liquidity: 65, volume: 35 },
-  { time: "14:00", open: 3.19, high: 3.29, low: 3.15, close: 3.25, price: 3.25, liquidity: 68, volume: 39 },
-  { time: "16:00", open: 3.25, high: 3.27, low: 3.16, close: 3.21, price: 3.21, liquidity: 67, volume: 27 },
-  { time: "18:00", open: 3.21, high: 3.36, low: 3.18, close: 3.33, price: 3.33, liquidity: 71, volume: 42 },
-  { time: "20:00", open: 3.33, high: 3.43, low: 3.28, close: 3.39, price: 3.39, liquidity: 74, volume: 46 },
-  { time: "22:00", open: 3.39, high: 3.42, low: 3.24, close: 3.27, price: 3.27, liquidity: 76, volume: 38 }
-];
-
-const MOVEMENTS = [
-  { pair: "WIF / SOL", dex: "Meteora", amount: "+$12.4M", positive: true, tone: "violet" },
-  { pair: "BONK / SOL", dex: "Raydium", amount: "+$8.91M", positive: true, tone: "orange" },
-  { pair: "POPCAT / SOL", dex: "PumpSwap", amount: "-$6.27M", positive: false, tone: "pink" },
-  { pair: "JUP / SOL", dex: "Orca", amount: "+$4.83M", positive: true, tone: "blue" },
-  { pair: "PYTH / SOL", dex: "Meteora", amount: "-$3.12M", positive: false, tone: "green" }
-];
-
-const EVENTS = [
-  { time: "2m ago", pair: "WIF / SOL", dex: "Meteora", type: "Add Liquidity", amount: "+$1,240,000", sender: "4FzY...kP3w", positive: true },
-  { time: "7m ago", pair: "BONK / SOL", dex: "Raydium", type: "Remove Liquidity", amount: "-$650,000", sender: "9Trm...vQ2d", positive: false },
-  { time: "11m ago", pair: "POPCAT / SOL", dex: "PumpSwap", type: "Add Liquidity", amount: "+$420,000", sender: "8yKc...28mT", positive: true },
-  { time: "18m ago", pair: "JUP / SOL", dex: "Orca", type: "Remove Liquidity", amount: "-$1,120,000", sender: "6NtW...pL8q", positive: false },
-  { time: "26m ago", pair: "PYTH / SOL", dex: "Meteora", type: "Add Liquidity", amount: "+$760,000", sender: "3HV...dF7n", positive: true }
-];
-
-const ALERTS = [
-  { title: "Large LP removal", pair: "JTO / SOL", detail: "$12.4M removed · 11.8% of pool TVL", severity: "High", time: "5m ago" },
-  { title: "Abnormal inflow", pair: "MEME / SOL", detail: "$9.7M added · 63.4% above baseline", severity: "Medium", time: "14m ago" },
-  { title: "Liquidity concentration", pair: "WIF / SOL", detail: "Top 3 LPs now hold 42% of liquidity", severity: "Medium", time: "28m ago" }
-];
-
-const DEX_DATA = [
-  { name: "Meteora", share: 38.7, value: "$549.5M", color: "#35d5c4" },
-  { name: "Raydium", share: 24.1, value: "$342.2M", color: "#8b5cf6" },
-  { name: "Orca", share: 14.2, value: "$201.6M", color: "#22b8f0" },
-  { name: "PumpSwap", share: 12.6, value: "$178.9M", color: "#a855f7" },
-  { name: "Others", share: 10.4, value: "$147.7M", color: "#59647e" }
-];
+import {
+  fetchPoolOhlcv,
+  fetchPoolTrades,
+  fetchPoolLiquidityEvents,
+  formatTokenAmount,
+  isLiquidityEventsSupported,
+  fetchSolanaPools,
+  fetchSolanaPoolsByAddresses,
+  formatAge,
+  formatPercent,
+  formatPrice,
+  formatUsd
+} from "./services/geckoTerminal.js";
 
 const NAV_ITEMS = [
   { id: "overview", label: "Overview", icon: House },
   { id: "explorer", label: "Pool Explorer", icon: MagnifyingGlass },
-  { id: "radar", label: "Liquidity Radar", icon: Waves },
-  { id: "events", label: "Event Intelligence", icon: ChartLineUp },
-  { id: "watchtower", label: "Watchtower", icon: BellRinging },
+  { id: "radar", label: "DEX Overview", icon: Waves },
+  { id: "trades", label: "Trade Activity", icon: ChartLineUp },
+  { id: "liquidity", label: "Liquidity Events", icon: Waves },
+  { id: "watchtower", label: "Market Signals", icon: BellRinging },
   { id: "watchlist", label: "Watchlist", icon: BookmarkSimple },
   { id: "settings", label: "Settings", icon: GearSix }
 ];
 
 const PAGE_COPY = {
-  overview: ["Overview", "Solana liquidity overview"],
-  explorer: ["Pool Explorer", "Discover and analyze Solana liquidity pools"],
-  radar: ["Liquidity Radar", "Visualize liquidity flows and pool relationships across Solana DEXes"],
-  events: ["Event Intelligence", "Track liquidity adds/removals and detect unusual activity"],
-  watchtower: ["Watchtower", "Monitor significant liquidity changes and risk signals"],
-  watchlist: ["Watchlist", "Keep your most important Solana pools close"],
-  settings: ["Settings", "Manage your PoolTrace workspace preferences"]
+  overview: ["Overview", "Live Solana pool activity from GeckoTerminal"],
+  explorer: ["Pool Explorer", "Search and compare live Solana liquidity pools"],
+  radar: ["DEX Overview", "Compare liquidity and volume across DEXes in the loaded pool data"],
+  trades: ["Trade Activity", "Inspect recent trades for a selected Solana pool"],
+  liquidity: ["Liquidity Events", "Provider-reported liquidity additions and removals for supported Solana pools"],
+  watchtower: ["Market Signals", "Transparent signals calculated from live pool metrics"],
+  watchlist: ["Watchlist", "Your saved pools, refreshed from the data provider"],
+  settings: ["Settings", "Data source and workspace preferences"]
 };
 
-const networkNodes = [
-  { id: "sol", type: "radarNode", position: { x: 290, y: 176 }, data: { label: "SOL", detail: "Network hub", kind: "sol" } },
-  { id: "meteora", type: "radarNode", position: { x: 492, y: 62 }, data: { label: "Meteora", detail: "38.7% · $549.5M", kind: "meteora" } },
-  { id: "raydium", type: "radarNode", position: { x: 48, y: 62 }, data: { label: "Raydium", detail: "24.1% · $342.2M", kind: "raydium" } },
-  { id: "pumpswap", type: "radarNode", position: { x: 48, y: 310 }, data: { label: "PumpSwap", detail: "12.6% · $178.9M", kind: "pumpswap" } },
-  { id: "orca", type: "radarNode", position: { x: 492, y: 310 }, data: { label: "Orca", detail: "14.2% · $201.6M", kind: "orca" } }
-];
+const CHART_COLORS = ["#a855f7", "#27c9b4", "#3b82f6", "#e6a23c", "#e66b9a", "#7782a8"];
 
-const networkEdges = [
-  { id: "e1", source: "sol", target: "meteora", style: { stroke: "#a855f7", strokeWidth: 2.2 } },
-  { id: "e2", source: "sol", target: "raydium", style: { stroke: "#8061ff", strokeWidth: 2.2 } },
-  { id: "e3", source: "sol", target: "pumpswap", style: { stroke: "#14cfc1", strokeWidth: 2.2 } },
-  { id: "e4", source: "sol", target: "orca", style: { stroke: "#14cfc1", strokeWidth: 2.2 } }
-];
-
-function RadarNode({ data }) {
-  const isSol = data.kind === "sol";
-  const symbol = {
-    meteora: "M",
-    raydium: "R",
-    pumpswap: "P",
-    orca: "O"
-  }[data.kind] || data.label.slice(0, 1);
-
-  return (
-    <div className={"radar-graph-node node-" + data.kind}>
-      <Handle type="target" position={Position.Top} />
-      <span className="radar-node-symbol">
-        {isSol ? <MiniSolanaMark className="radar-solana-mark" /> : <span>{symbol}</span>}
-      </span>
-      <span className="radar-node-copy">
-        <strong>{data.label}</strong>
-        <small>{data.detail}</small>
-      </span>
-      <Handle type="source" position={Position.Bottom} />
-    </div>
-  );
+function readStoredValue(key, fallback) {
+  try {
+    const stored = window.localStorage.getItem(key);
+    return stored === null ? fallback : JSON.parse(stored);
+  } catch {
+    return fallback;
+  }
 }
 
-const nodeTypes = { radarNode: RadarNode };
+function readWatchlist() {
+  const saved = readStoredValue("pooltrace.watchlist", []);
+  if (!Array.isArray(saved)) return [];
+  return saved
+    .filter((address) => typeof address === "string" && address.length >= 32 && address.length <= 50 && !address.includes("/"))
+    .slice(0, 20);
+}
 
 function PairAvatar({ pair }) {
-  const [base = "S", quote = "S"] = pair.split("/");
+  const [base = "?", quote = "?"] = (pair || "?/?").split("/");
   return (
     <span className="pair-avatar" aria-hidden="true">
-      <span className={"token token-" + base.toLowerCase().replace(/[^a-z]/g, "")}>{base.slice(0, 1)}</span>
-      <span className={"token token-" + quote.toLowerCase().replace(/[^a-z]/g, "")}>{quote.slice(0, 1)}</span>
+      <span className="token">{base.slice(0, 1)}</span>
+      <span className="token">{quote.slice(0, 1)}</span>
     </span>
   );
 }
 
-function ChangePill({ value, positive = true }) {
+function ChangePill({ value }) {
+  if (value === null || value === undefined || value === "") {
+    return <span className="change-pill is-neutral">—</span>;
+  }
+  const numeric = Number(value);
+  const positive = Number.isFinite(numeric) && numeric >= 0;
   return (
     <span className={"change-pill " + (positive ? "is-positive" : "is-negative")}>
       {positive ? <ArrowUpRight size={13} weight="bold" /> : <ArrowDownRight size={13} weight="bold" />}
-      {value}
+      {formatPercent(value)}
     </span>
   );
 }
 
-function RiskPill({ risk }) {
-  return <span className={"risk-pill risk-" + risk.toLowerCase()}><ShieldCheck size={13} weight="bold" />{risk}</span>;
-}
-
-function MetricCard({ icon: Icon, label, value, change, tone = "cyan" }) {
+function MetricCard({ icon: Icon, label, value, note, tone = "cyan" }) {
   return (
     <article className={"metric-card metric-" + tone}>
-      <span className="metric-icon"><Icon size={22} weight="duotone" /></span>
+      <span className="metric-icon"><Icon size={21} weight="duotone" /></span>
       <div className="metric-copy">
         <span className="metric-label">{label}</span>
         <strong>{value}</strong>
+        <small className="metric-note">{note}</small>
       </div>
-      <span className="metric-change">{change}</span>
     </article>
   );
 }
@@ -233,47 +137,97 @@ function PanelHeading({ title, subtitle, action, onAction }) {
         <h2>{title}</h2>
         {subtitle && <p>{subtitle}</p>}
       </div>
-      {action && <button className="text-action" type="button" onClick={onAction}>{action}<ArrowRight size={14} /></button>}
+      {action && (
+        <button className="text-action" type="button" onClick={onAction}>
+          {action}<ArrowRight size={14} />
+        </button>
+      )}
     </div>
   );
 }
 
-function ChartTooltip({ active, payload, label }) {
+function SourceStatus({ status, fetchedAt, onRefresh }) {
+  const time = fetchedAt
+    ? new Date(fetchedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+    : null;
+
+  return (
+    <div className={"source-status status-" + status} role="status">
+      <span className="source-status-dot" />
+      <span>
+        {status === "loading" && "Connecting to GeckoTerminal"}
+        {status === "ready" && "Live data from GeckoTerminal"}
+        {status === "error" && "Live data request failed"}
+      </span>
+      {time && <span className="source-status-time">Response received {time}</span>}
+      {status === "error" && (
+        <button className="source-refresh" type="button" onClick={onRefresh}>
+          <ArrowClockwise size={13} /> Retry
+        </button>
+      )}
+    </div>
+  );
+}
+
+function ChartTooltip({ active, payload, label, valueType = "usd" }) {
   if (!active || !payload?.length) return null;
   return (
     <div className="chart-tooltip">
       <span>{label}</span>
       {payload.map((item) => (
         <strong key={item.dataKey} style={{ color: item.color || "#d8c2ff" }}>
-          {item.name}: {item.dataKey === "tvl" ? "$" + item.value.toFixed(2) + "B" : item.value}
+          {item.name}: {valueType === "usd" ? formatUsd(item.value) : formatPrice(item.value)}
         </strong>
       ))}
     </div>
   );
 }
 
-function PoolTable({ pools, onOpenPool, compact = false, onToggleWatch, watchlist = [] }) {
+function EmptyState({ title, description, icon: Icon = Database, action, onAction }) {
+  return (
+    <div className="empty-state">
+      <Icon size={25} />
+      <strong>{title}</strong>
+      {description && <span>{description}</span>}
+      {action && <button className="outline-button" type="button" onClick={onAction}>{action}</button>}
+    </div>
+  );
+}
+
+function PoolTable({ pools, onOpenPool, watchlist = [], onToggleWatch }) {
+  if (!pools.length) {
+    return <EmptyState title="No pools to display" description="Try another search or remove some filters." icon={MagnifyingGlass} />;
+  }
+
   return (
     <div className="table-scroll">
-      <div className={"pool-table " + (compact ? "pool-table-compact" : "") + (onToggleWatch ? " has-watch" : "")}>
+      <div className={"pool-table " + (onToggleWatch ? "has-watch" : "")}>
         <div className="pool-table-head">
-          <span>Pool</span><span>DEX</span><span>Liquidity (TVL)</span><span>24H Volume</span><span>Net Flow (24H)</span><span>Age</span><span>Risk</span>{onToggleWatch && <span aria-hidden="true" />}
+          <span>Pool</span><span>DEX</span><span>Liquidity</span><span>24H Volume</span><span>Price</span><span>24H Change</span><span>Age</span>
+          {onToggleWatch && <span aria-hidden="true" />}
         </div>
         {pools.map((pool) => (
-          <div className="pool-table-row" key={pool.pair}>
+          <div className="pool-table-row" key={pool.address}>
             <button className="pool-cell pool-identity" type="button" onClick={() => onOpenPool(pool)}>
               <PairAvatar pair={pool.pair} />
-              <span><strong>{pool.pair}</strong><small>{pool.dex} pool</small></span>
+              <span><strong>{pool.pair}</strong><small>{pool.address.slice(0, 5)}…{pool.address.slice(-5)}</small></span>
             </button>
             <span className="pool-cell dex-name">{pool.dex}</span>
-            <span className="pool-cell">{pool.liquidity}</span>
-            <span className="pool-cell">{pool.volume}</span>
-            <span className={"pool-cell flow-value " + (pool.flow.startsWith("+") ? "positive" : "negative")}>{pool.flow}</span>
-            <span className="pool-cell age-value">{pool.age}</span>
-            <span className="pool-cell"><RiskPill risk={pool.risk} /></span>
+            <span className="pool-cell">{formatUsd(pool.liquidityUsd)}</span>
+            <span className="pool-cell">{formatUsd(pool.volumeUsd)}</span>
+            <span className="pool-cell">{formatPrice(pool.priceUsd)}</span>
+            <span className="pool-cell"><ChangePill value={pool.priceChange24h} /></span>
+            <span className="pool-cell age-value">{formatAge(pool.poolCreatedAt)}</span>
             {onToggleWatch && (
-              <button className={"row-watch " + (watchlist.includes(pool.pair) ? "is-saved" : "")} type="button" aria-label={(watchlist.includes(pool.pair) ? "Remove " : "Add ") + pool.pair + " to watchlist"} onClick={() => onToggleWatch(pool.pair)}>
-                <Star size={15} weight={watchlist.includes(pool.pair) ? "fill" : "regular"} />
+              <button
+                className={"row-watch " + (watchlist.includes(pool.address) ? "is-saved" : "")}
+                type="button"
+                aria-label={(watchlist.includes(pool.address) ? "Remove " : "Add ") + pool.pair + " to watchlist"}
+                title={!watchlist.includes(pool.address) && watchlist.length >= 20 ? "Watchlist limit: 20 pools" : undefined}
+                disabled={!watchlist.includes(pool.address) && watchlist.length >= 20}
+                onClick={() => onToggleWatch(pool.address)}
+              >
+                <Star size={15} weight={watchlist.includes(pool.address) ? "fill" : "regular"} />
               </button>
             )}
           </div>
@@ -283,282 +237,503 @@ function PoolTable({ pools, onOpenPool, compact = false, onToggleWatch, watchlis
   );
 }
 
-function EventRows({ events = EVENTS }) {
-  return (
-    <div className="event-list">
-      {events.map((event) => (
-        <div className="event-row" key={event.time + event.pair}>
-          <span className={"event-direction " + (event.positive ? "positive" : "negative")}>
-            {event.positive ? <ArrowUpRight size={17} weight="bold" /> : <ArrowDownRight size={17} weight="bold" />}
-          </span>
-          <span className="event-amount">{event.amount}</span>
-          <span className="event-description">{event.type} · {event.pair}</span>
-          <span className="event-time">{event.time}</span>
-        </div>
-      ))}
-    </div>
-  );
+function getDexSummary(pools) {
+  const groups = new Map();
+  pools.forEach((pool) => {
+    const current = groups.get(pool.dex) || { name: pool.dex, liquidityUsd: 0, volumeUsd: 0, poolCount: 0 };
+    current.liquidityUsd += pool.liquidityUsd || 0;
+    current.volumeUsd += pool.volumeUsd || 0;
+    current.poolCount += 1;
+    groups.set(pool.dex, current);
+  });
+  const summary = [...groups.values()].sort((a, b) => b.liquidityUsd - a.liquidityUsd);
+  const totalLiquidity = summary.reduce((sum, dex) => sum + dex.liquidityUsd, 0);
+  return summary.map((dex) => ({
+    ...dex,
+    share: totalLiquidity > 0 ? (dex.liquidityUsd / totalLiquidity) * 100 : 0
+  }));
 }
 
-function AlertRows({ alerts = ALERTS }) {
-  return (
-    <div className="alert-list">
-      {alerts.map((alert) => (
-        <div className="alert-row" key={alert.title + alert.pair}>
-          <span className={"alert-symbol severity-" + alert.severity.toLowerCase()}>
-            {alert.severity === "High" ? <WarningCircle size={19} weight="duotone" /> : <BellRinging size={18} weight="duotone" />}
-          </span>
-          <span className="alert-copy">
-            <strong>{alert.title}</strong>
-            <small>{alert.detail}</small>
-          </span>
-          <span className={"severity-pill severity-pill-" + alert.severity.toLowerCase()}>{alert.severity}</span>
-          <small className="alert-time">{alert.time}</small>
-        </div>
-      ))}
-    </div>
-  );
-}
+function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
+  const totals = useMemo(() => pools.reduce((sum, pool) => ({
+    liquidity: sum.liquidity + (pool.liquidityUsd || 0),
+    volume: sum.volume + (pool.volumeUsd || 0),
+    transactions: sum.transactions + (pool.transactions24h || 0)
+  }), { liquidity: 0, volume: 0, transactions: 0 }), [pools]);
+  const topPools = useMemo(() => [...pools].sort((a, b) => (b.volumeUsd || 0) - (a.volumeUsd || 0)).slice(0, 8), [pools]);
+  const dexSummary = useMemo(() => getDexSummary(pools), [pools]);
 
-function OverviewPage({ onOpenPool, period }) {
-  const chartData = PERIOD_TREND_DATA[period] || TREND_DATA;
   return (
     <div className="page-content overview-page">
-      <section className="metric-grid" aria-label="Solana liquidity metrics">
-        <MetricCard icon={Waves} label="Total Liquidity" value="$1.42B" change="+4.7%" tone="cyan" />
-        <MetricCard icon={ChartLineUp} label="24H Volume" value="$5.98B" change="+12.6%" tone="violet" />
-        <MetricCard icon={ArrowUpRight} label="Net Liquidity Flow" value="+$64.3M" change="24H" tone="green" />
-        <MetricCard icon={Database} label="Active Pools" value="238,412" change="+2.1%" tone="blue" />
+      <SourceStatus status={status} fetchedAt={fetchedAt} onRefresh={onRefresh} />
+      <section className="metric-grid" aria-label="Live Solana pool metrics">
+        <MetricCard icon={Waves} label="Loaded pool liquidity" value={status === "loading" && !pools.length ? "—" : formatUsd(totals.liquidity)} note={pools.length + " pools"} tone="cyan" />
+        <MetricCard icon={ChartLineUp} label="Loaded pool 24H volume" value={status === "loading" && !pools.length ? "—" : formatUsd(totals.volume)} note="Rolling 24 hours" tone="violet" />
+        <MetricCard icon={ArrowUpRight} label="24H transactions" value={status === "loading" && !pools.length ? "—" : totals.transactions.toLocaleString()} note="Reported by provider" tone="green" />
+        <MetricCard icon={Database} label="Pools returned" value={status === "loading" && !pools.length ? "—" : pools.length.toLocaleString()} note="Current API page" tone="blue" />
       </section>
 
-      <section className="overview-top-grid">
-        <article className="dashboard-panel chart-panel">
-          <PanelHeading title="Liquidity Trend" subtitle={"Total value locked across Solana DEXes · " + period} />
-          <div className="chart-legend">
-            <span><i className="legend-dot legend-purple" />Liquidity (TVL)</span>
-            <span><i className="legend-dot legend-green" />Net Flow</span>
-          </div>
-          <div className="chart-area overview-chart-stack">
-            <div className="overview-area-chart">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={chartData} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="overviewTvlFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#a855f7" stopOpacity={0.38} />
-                      <stop offset="100%" stopColor="#7c3aed" stopOpacity={0.015} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid stroke="#252744" strokeDasharray="3 4" vertical={false} />
-                  <YAxis domain={[1.1, 1.5]} axisLine={false} tickLine={false} tick={{ fill: "#8990ac", fontSize: 10 }} tickFormatter={(value) => "$" + value.toFixed(2) + "B"} />
-                  <Tooltip content={<ChartTooltip />} />
-                  <Area isAnimationActive={false} type="monotone" dataKey="tvl" name="TVL" stroke="#b05cff" strokeWidth={2.3} fill="url(#overviewTvlFill)" activeDot={{ r: 4, fill: "#d6a8ff", stroke: "#fff" }} />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-            <div className="overview-flow-chart">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartData} margin={{ top: 0, right: 4, left: -18, bottom: 0 }}>
-                  <XAxis dataKey="time" axisLine={false} tickLine={false} tick={{ fill: "#8990ac", fontSize: 10 }} minTickGap={22} />
-                  <YAxis domain={[-20, 60]} hide />
-                  <Tooltip content={<ChartTooltip />} />
-                  <Bar isAnimationActive={false} dataKey="flow" name="Net Flow" barSize={9} radius={[3, 3, 0, 0]}>
-                    {chartData.map((entry, index) => <Cell key={index} fill={entry.flow >= 0 ? "#17c98a" : "#f15b78"} opacity={0.9} />)}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
+      {!pools.length ? (
+        <article className="dashboard-panel">
+          <EmptyState
+            title={status === "loading" ? "Loading live Solana pools" : "Live pool data is unavailable"}
+            description={status === "error" ? "The provider did not return pool data. Nothing has been substituted with sample values." : "Pool metrics will appear when the data provider responds."}
+            action={status === "error" ? "Try again" : null}
+            onAction={onRefresh}
+          />
         </article>
-
-        <article className="dashboard-panel movements-panel">
-          <PanelHeading title="Top Liquidity Movements (24H)" subtitle="Largest net pool movements" />
-          <div className="movement-list">
-            {MOVEMENTS.map((movement) => (
-              <div className="movement-row" key={movement.pair}>
-                <span className={"movement-token tone-" + movement.tone}>{movement.pair.split(" ")[0].slice(0, 1)}</span>
-                <span className="movement-pair"><strong>{movement.pair}</strong><small>{movement.dex}</small></span>
-                <strong className={"movement-amount " + (movement.positive ? "positive" : "negative")}>{movement.amount}</strong>
+      ) : (
+        <>
+          <section className="overview-top-grid">
+            <article className="dashboard-panel chart-panel">
+              <PanelHeading title="Highest 24H volume" subtitle="Pools returned by the live provider" />
+              <div className="live-chart-area">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={topPools} margin={{ top: 12, right: 12, left: 2, bottom: 4 }}>
+                    <CartesianGrid stroke="#252744" strokeDasharray="3 4" vertical={false} />
+                    <XAxis dataKey="pair" tick={{ fill: "#c9cce0", fontSize: 9 }} axisLine={false} tickLine={false} interval={0} />
+                    <YAxis tick={{ fill: "#8990ac", fontSize: 9 }} tickFormatter={formatUsd} axisLine={false} tickLine={false} width={78} />
+                    <Tooltip content={<ChartTooltip />} />
+                    <Bar isAnimationActive={false} dataKey="volumeUsd" name="24H volume" fill="#a855f7" radius={[5, 5, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
               </div>
-            ))}
-          </div>
-        </article>
-      </section>
+            </article>
 
+            <article className="dashboard-panel movements-panel">
+              <PanelHeading title="Top pools" subtitle="Open a pool to inspect its data" />
+              <div className="movement-list">
+                {topPools.slice(0, 5).map((pool) => (
+                  <button className="movement-row" type="button" key={pool.address} onClick={() => onOpenPool(pool)}>
+                    <span className="movement-token tone-violet">{pool.baseSymbol.slice(0, 1) || "?"}</span>
+                    <span className="movement-pair"><strong>{pool.pair}</strong><small>{pool.dex}</small></span>
+                    <strong className="movement-amount">{formatUsd(pool.volumeUsd)}</strong>
+                  </button>
+                ))}
+              </div>
+            </article>
+          </section>
 
+          <article className="dashboard-panel dex-summary-panel">
+            <PanelHeading title="Liquidity by DEX" subtitle="Calculated from the same loaded pool set; not a network-wide total" />
+            <div className="dex-summary-grid">
+              {dexSummary.map((dex, index) => (
+                <div className="dex-summary-row" key={dex.name}>
+                  <span className="dex-summary-name"><i style={{ background: CHART_COLORS[index % CHART_COLORS.length] }} />{dex.name}</span>
+                  <span className="dex-summary-track"><i style={{ width: dex.share + "%", background: CHART_COLORS[index % CHART_COLORS.length] }} /></span>
+                  <strong>{formatUsd(dex.liquidityUsd)}</strong>
+                  <small>{dex.share.toFixed(1)}% · {dex.poolCount} pools</small>
+                </div>
+              ))}
+            </div>
+          </article>
+        </>
+      )}
+      <div className="source-note"><Database size={13} /> Values are aggregated only from the pools returned on the current GeckoTerminal API page.</div>
     </div>
   );
 }
 
-function PoolExplorerPage({ onOpenPool, watchlist, onToggleWatch }) {
+function PoolExplorerPage({ pools, watchlist, onToggleWatch, onOpenPool }) {
   const [query, setQuery] = useState("");
+  const [searchResults, setSearchResults] = useState(null);
+  const [searchStatus, setSearchStatus] = useState("idle");
   const [dex, setDex] = useState("All");
-  const [minLiquidity, setMinLiquidity] = useState("0.1");
-  const [volume, setVolume] = useState("All");
-  const [age, setAge] = useState("All");
-  const filteredPools = useMemo(() => POOLS.slice(0, 5).filter((pool) => {
-    const matchesQuery = (pool.pair + " " + pool.dex).toLowerCase().includes(query.toLowerCase());
+  const [minimumLiquidity, setMinimumLiquidity] = useState("0");
+  const [minimumVolume, setMinimumVolume] = useState("0");
+
+  const sourcePools = searchResults || pools;
+  const dexOptions = useMemo(() => [...new Set(pools.map((pool) => pool.dex))].sort(), [pools]);
+  const filteredPools = useMemo(() => sourcePools.filter((pool) => {
     const matchesDex = dex === "All" || pool.dex === dex;
-    const numericLiquidity = Number(pool.liquidity.replace(/[$M]/g, ""));
-    const matchesLiquidity = minLiquidity === "All" || numericLiquidity >= Number(minLiquidity);
-    const matchesVolume = volume === "All" || (pool.volume.endsWith("B") ? Number(pool.volume.replace(/[$B]/g, "")) * 1000 : Number(pool.volume.replace(/[$M]/g, ""))) >= Number(volume);
-    const matchesAge = age === "All" || (age === "1y+" ? pool.age.includes("y") : !pool.age.includes("y"));
-    return matchesQuery && matchesDex && matchesLiquidity && matchesVolume && matchesAge;
-  }), [query, dex, minLiquidity, volume, age]);
+    const matchesLiquidity = (pool.liquidityUsd || 0) >= Number(minimumLiquidity);
+    const matchesVolume = (pool.volumeUsd || 0) >= Number(minimumVolume);
+    return matchesDex && matchesLiquidity && matchesVolume;
+  }), [sourcePools, dex, minimumLiquidity, minimumVolume]);
+
+  const handleSearch = async (event) => {
+    event.preventDefault();
+    const searchTerm = query.trim();
+    if (!searchTerm) {
+      setSearchResults(null);
+      setSearchStatus("idle");
+      return;
+    }
+
+    const controller = new AbortController();
+    setSearchStatus("loading");
+    try {
+      const result = await fetchSolanaPools({ query: searchTerm, signal: controller.signal });
+      setSearchResults(result.pools);
+      setSearchStatus("ready");
+    } catch (error) {
+      if (error.name !== "AbortError") setSearchStatus("error");
+    }
+  };
+
+  const resetFilters = () => {
+    setQuery("");
+    setSearchResults(null);
+    setSearchStatus("idle");
+    setDex("All");
+    setMinimumLiquidity("0");
+    setMinimumVolume("0");
+  };
 
   return (
     <div className="page-content">
-      <section className="dashboard-panel explorer-panel">
-        <div className="explorer-toolbar">
+      <article className="dashboard-panel explorer-panel">
+        <form className="explorer-toolbar" onSubmit={handleSearch}>
           <label className="search-field">
-            <MagnifyingGlass size={18} />
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search token, pool address, or symbol..." aria-label="Search pools" />
-            {query && <button type="button" aria-label="Clear search" onClick={() => setQuery("")}><X size={15} /></button>}
+            <MagnifyingGlass size={17} />
+            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search Solana pools or token symbols" aria-label="Search pools" />
           </label>
-          <label className="filter-select"><span>DEX</span><select value={dex} onChange={(event) => setDex(event.target.value)}><option>All</option><option>Meteora</option><option>Raydium</option><option>Orca</option><option>PumpSwap</option></select><CaretDown size={13} /></label>
-          <label className="filter-select"><span>Liquidity</span><select value={minLiquidity} onChange={(event) => setMinLiquidity(event.target.value)}><option value="All">All</option><option value="0.1">$100K+</option><option value="50">$50M+</option><option value="100">$100M+</option></select><CaretDown size={13} /></label>
-          <label className="filter-select"><span>Volume</span><select value={volume} onChange={(event) => setVolume(event.target.value)}><option value="All">All</option><option value="200">$200M+</option><option value="500">$500M+</option></select><CaretDown size={13} /></label>
-          <label className="filter-select"><span>Age</span><select value={age} onChange={(event) => setAge(event.target.value)}><option>All</option><option value="1y+">1 year+</option><option value="new">Under 1 year</option></select><CaretDown size={13} /></label>
-        </div>
+          <button className="outline-button" type="submit" disabled={searchStatus === "loading"}>
+            {searchStatus === "loading" ? "Searching…" : "Search"}
+          </button>
+          <label className="filter-select"><span>DEX</span><select value={dex} onChange={(event) => setDex(event.target.value)}><option value="All">All DEXes</option>{dexOptions.map((name) => <option key={name}>{name}</option>)}</select><CaretDown size={13} /></label>
+          <label className="filter-select"><span>Min. liquidity</span><select value={minimumLiquidity} onChange={(event) => setMinimumLiquidity(event.target.value)}><option value="0">Any</option><option value="100000">$100K+</option><option value="1000000">$1M+</option><option value="10000000">$10M+</option><option value="100000000">$100M+</option></select><CaretDown size={13} /></label>
+          <label className="filter-select"><span>Min. volume</span><select value={minimumVolume} onChange={(event) => setMinimumVolume(event.target.value)}><option value="0">Any</option><option value="100000">$100K+</option><option value="1000000">$1M+</option><option value="10000000">$10M+</option></select><CaretDown size={13} /></label>
+        </form>
         <div className="explorer-summary">
-          <span><Funnel size={14} /> Showing <strong>{filteredPools.length}</strong> pools</span>
-          <button type="button" onClick={() => { setQuery(""); setDex("All"); setMinLiquidity("All"); setVolume("All"); setAge("All"); }}>Reset filters</button>
+          <span><Funnel size={14} /> {searchResults ? "Search results" : "Top pools"} · <strong>{filteredPools.length}</strong> shown</span>
+          <button type="button" onClick={resetFilters}>Reset</button>
         </div>
-        <PoolTable pools={filteredPools} onOpenPool={onOpenPool} watchlist={watchlist} onToggleWatch={onToggleWatch} />
-        {filteredPools.length === 0 && <div className="empty-state"><MagnifyingGlass size={24} /><strong>No pools match these filters</strong><span>Try a different token, DEX, or liquidity threshold.</span></div>}
-      </section>
-      <div className="source-note"><Database size={13} /> Preview dataset · Sample values for interface testing</div>
+        {searchStatus === "error" && <p className="inline-error">Pool search failed. The loaded top-pool list is still available.</p>}
+        {searchStatus === "ready" && searchResults?.length === 0 && <EmptyState title="No matching Solana pools" description="Try a different token symbol or pool name." icon={MagnifyingGlass} />}
+        {searchStatus === "loading" ? <EmptyState title="Searching live pools" description="Waiting for GeckoTerminal search results." /> : (
+          <PoolTable pools={filteredPools} onOpenPool={onOpenPool} watchlist={watchlist} onToggleWatch={onToggleWatch} />
+        )}
+      </article>
+      <div className="source-note"><Database size={13} /> Search uses GeckoTerminal's Solana pool search endpoint. Filters apply to the returned results.</div>
     </div>
   );
 }
 
-function PriceLiquidityChart({ data, metric, period }) {
-  const visibleData = period === "1H"
-    ? data.slice(-4)
-    : period === "4H"
-      ? data.slice(-6)
-      : data.map((point, index) => ({
-          ...point,
-          time: period === "7D"
-            ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][index % 7]
-            : period === "30D"
-              ? "Day " + (index * 2 + 1)
-              : point.time
-        }));
+function TradeTable({ pool, compact = false }) {
+  const [trades, setTrades] = useState([]);
+  const [status, setStatus] = useState("loading");
+  const [largeOnly, setLargeOnly] = useState(false);
 
-  const width = 1000;
-  const height = 380;
-  const left = 70;
-  const right = 930;
-  const top = 24;
-  const bottom = 314;
-  const priceMin = 2.8;
-  const priceMax = 3.6;
-  const liquidityMin = 50;
-  const liquidityMax = 90;
-  const x = (index) => left + (visibleData.length <= 1 ? 0 : index / (visibleData.length - 1)) * (right - left);
-  const priceY = (value) => bottom - ((value - priceMin) / (priceMax - priceMin)) * (bottom - top);
-  const liquidityY = (value) => bottom - ((value - liquidityMin) / (liquidityMax - liquidityMin)) * (bottom - top);
-  const liquidityPath = visibleData.map((point, index) => (index ? "L" : "M") + x(index) + " " + liquidityY(point.liquidity)).join(" ");
-  const liquidityArea = liquidityPath + " L " + right + " " + bottom + " L " + left + " " + bottom + " Z";
-  const volumeMax = Math.max(...visibleData.map((point) => point.volume), 1);
-  const candleWidth = Math.max(12, Math.min(24, (right - left) / visibleData.length * .36));
-  const priceTicks = [3.6, 3.4, 3.2, 3.0, 2.8];
-  const liquidityTicks = [90, 80, 70, 60, 50];
+  useEffect(() => {
+    if (!pool?.address) {
+      setTrades([]);
+      setStatus("empty");
+      return undefined;
+    }
+    const controller = new AbortController();
+    setStatus("loading");
+    fetchPoolTrades(pool.address, { signal: controller.signal })
+      .then((result) => {
+        setTrades(result);
+        setStatus(result.length ? "ready" : "empty");
+      })
+      .catch((error) => {
+        if (error.name !== "AbortError") setStatus("error");
+      });
+    return () => controller.abort();
+  }, [pool?.address]);
+
+  const visibleTrades = useMemo(
+    () => trades.filter((trade) => !largeOnly || (trade.volumeUsd || 0) >= 10_000),
+    [trades, largeOnly]
+  );
+
+  if (status === "loading") return <EmptyState title="Loading pool trades" description="Fetching recent trade records from GeckoTerminal." />;
+  if (status === "error") return <EmptyState title="Trade data unavailable" description="The provider did not return trades for this pool." />;
+  if (!trades.length) return <EmptyState title="No recent trades returned" description="There are no trade records in the provider response for this pool." />;
 
   return (
-    <svg className="candlestick-svg" viewBox={"0 0 " + width + " " + height} preserveAspectRatio="none" role="img" aria-label={metric + " chart for the selected liquidity pool"}>
-      <defs>
-        <linearGradient id="detailLiquidityFill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#8b35ef" stopOpacity=".36" />
-          <stop offset="100%" stopColor="#8b35ef" stopOpacity=".025" />
-        </linearGradient>
-        <linearGradient id="detailLiquidityLine" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#813cff" />
-          <stop offset="100%" stopColor="#c14bff" />
-        </linearGradient>
-      </defs>
+    <div className="trade-table-wrap">
+      {!compact && (
+        <div className="trade-table-toolbar">
+          <span>{trades.length} recent trades returned</span>
+          <label className="trade-filter"><input type="checkbox" checked={largeOnly} onChange={(event) => setLargeOnly(event.target.checked)} /> Trades of $10K or more</label>
+        </div>
+      )}
+      <div className="trade-table">
+        <div className="trade-table-head"><span>Time</span><span>Side</span><span>Volume (USD)</span><span>Wallet</span><span>Transaction</span></div>
+        {visibleTrades.map((trade) => (
+          <div className="trade-table-row" key={trade.id}>
+            <span className="muted-cell">{trade.time}</span>
+            <span className={"trade-side " + (trade.side === "buy" ? "positive" : "negative")}>{trade.side}</span>
+            <strong>{formatUsd(trade.volumeUsd)}</strong>
+            <span className="sender-cell" title={trade.wallet}>{trade.wallet ? trade.wallet.slice(0, 5) + "…" + trade.wallet.slice(-5) : "—"}</span>
+            {trade.txHash ? <a href={"https://solscan.io/tx/" + trade.txHash} target="_blank" rel="noreferrer">View transaction ↗</a> : <span>—</span>}
+          </div>
+        ))}
+        {!visibleTrades.length && <EmptyState title="No trades match this filter" description="Turn off the large-trade filter to see the full returned list." />}
+      </div>
+    </div>
+  );
+}
 
-      {priceTicks.map((tick) => {
-        const y = priceY(tick);
-        return (
-          <g key={"grid-" + tick}>
-            <line x1={left} y1={y} x2={right} y2={y} className="candle-grid-line" />
-            <text x={left - 13} y={y + 4} textAnchor="end" className="candle-axis-label">{"$" + tick.toFixed(2)}</text>
-          </g>
-        );
-      })}
 
-      {metric === "Price" && (
+function shortAddress(address) {
+  if (!address) return "—";
+  return address.length > 12 ? address.slice(0, 5) + "…" + address.slice(-5) : address;
+}
+
+function LiquidityEventRow({ event, pool }) {
+  const isAdd = event.kind === "add";
+  const isRemove = event.kind === "remove";
+  const kindLabel = isAdd ? "Liquidity added" : isRemove ? "Liquidity removed" : "Liquidity event";
+  const baseSymbol = event.baseTokenAddress === pool.quoteTokenAddress
+    ? pool.quoteSymbol || "Quote"
+    : pool.baseSymbol || "Base";
+  const quoteSymbol = event.quoteTokenAddress === pool.baseTokenAddress
+    ? pool.baseSymbol || "Base"
+    : pool.quoteSymbol || "Quote";
+
+  return (
+    <div className="liquidity-event-row">
+      <div className="liquidity-event-kind">
+        <span className={"liquidity-kind kind-" + event.kind}>
+          {isAdd ? <ArrowUpRight size={14} /> : isRemove ? <ArrowDownRight size={14} /> : null}
+          {kindLabel}
+        </span>
+        <small>{event.time}{event.blockNumber !== null ? " · Block " + event.blockNumber.toLocaleString() : ""}</small>
+      </div>
+      <div className="liquidity-event-value">
+        <strong>{formatUsd(event.volumeUsd)}</strong>
+        <small>Combined USD value</small>
+      </div>
+      <div className="liquidity-event-assets">
+        <strong>{formatTokenAmount(event.baseTokenAmount)} {baseSymbol}</strong>
+        <small>{formatTokenAmount(event.quoteTokenAmount)} {quoteSymbol}</small>
+      </div>
+      <div className="liquidity-event-wallet">
+        <small>Initiated by</small>
+        {event.sender ? (
+          <a href={"https://solscan.io/account/" + encodeURIComponent(event.sender)} target="_blank" rel="noreferrer" title={event.sender}>
+            {shortAddress(event.sender)}
+          </a>
+        ) : <span>—</span>}
+      </div>
+      <div className="liquidity-event-transaction">
+        {event.txHash ? (
+          <a href={"https://solscan.io/tx/" + encodeURIComponent(event.txHash)} target="_blank" rel="noreferrer">
+            View transaction ↗
+          </a>
+        ) : <span>—</span>}
+      </div>
+    </div>
+  );
+}
+
+function LiquidityEventsPanel({ pool }) {
+  const [kind, setKind] = useState("all");
+  const [minimumUsd, setMinimumUsd] = useState("0");
+  const [events, setEvents] = useState([]);
+  const [nextCursor, setNextCursor] = useState(null);
+  const [status, setStatus] = useState("loading");
+  const [error, setError] = useState(null);
+  const [paginationError, setPaginationError] = useState("");
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [fetchedAt, setFetchedAt] = useState(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const supported = isLiquidityEventsSupported(pool);
+
+  useEffect(() => {
+    if (!supported) {
+      setEvents([]);
+      setNextCursor(null);
+      setError(null);
+      setStatus("unsupported");
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    setEvents([]);
+    setNextCursor(null);
+    setError(null);
+    setPaginationError("");
+    setStatus("loading");
+
+    fetchPoolLiquidityEvents(pool.address, {
+      kind: kind === "all" ? undefined : kind,
+      minimumUsd: Number(minimumUsd),
+      perPage: 20,
+      signal: controller.signal
+    }).then((result) => {
+      setEvents(result.events);
+      setNextCursor(result.nextCursor);
+      setFetchedAt(result.fetchedAt);
+      setStatus(result.events.length ? "ready" : "empty");
+    }).catch((requestError) => {
+      if (requestError.name !== "AbortError") {
+        setError(requestError);
+        setStatus("error");
+      }
+    });
+
+    return () => controller.abort();
+  }, [pool.address, supported, kind, minimumUsd, refreshKey]);
+
+  const loadMore = async () => {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    setPaginationError("");
+    try {
+      const result = await fetchPoolLiquidityEvents(pool.address, {
+        kind: kind === "all" ? undefined : kind,
+        minimumUsd: Number(minimumUsd),
+        cursor: nextCursor,
+        perPage: 20
+      });
+      setEvents((current) => {
+        const knownIds = new Set(current.map((event) => event.id));
+        return [...current, ...result.events.filter((event) => !knownIds.has(event.id))];
+      });
+      setNextCursor(result.nextCursor);
+      setFetchedAt(result.fetchedAt);
+    } catch (requestError) {
+      setPaginationError(requestError.message || "The next page could not be loaded.");
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  return (
+    <article className="dashboard-panel liquidity-events-panel">
+      <div className="liquidity-events-heading">
+        <div>
+          <h3>{pool.pair} liquidity events</h3>
+          <p>{pool.dex} · add and remove liquidity records</p>
+        </div>
+        {fetchedAt && <span className="liquidity-freshness">Fetched {new Date(fetchedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>}
+      </div>
+
+      {!supported ? (
+        <EmptyState
+          title="Liquidity events aren't available for this DEX"
+          description="The current CoinGecko Solana liquidity-events endpoint supports PumpSwap and Meteora DAMM v2. Swap trades are not substituted for liquidity-provider events."
+          icon={Database}
+        />
+      ) : (
         <>
-          <path d={liquidityArea} className="liquidity-area-fill" />
-          <path d={liquidityPath} className="liquidity-area-line" />
-          {visibleData.map((point, index) => {
-            const candleX = x(index);
-            const rising = point.close >= point.open;
-            const color = rising ? "#20d8b0" : "#f05b78";
-            const bodyTop = Math.min(priceY(point.open), priceY(point.close));
-            const bodyHeight = Math.max(5, Math.abs(priceY(point.open) - priceY(point.close)));
-            return (
-              <g key={"candle-" + point.time}>
-                <line x1={candleX} y1={priceY(point.high)} x2={candleX} y2={priceY(point.low)} stroke={color} strokeWidth="2.2" strokeLinecap="round" />
-                <rect x={candleX - candleWidth / 2} y={bodyTop} width={candleWidth} height={bodyHeight} rx="2" fill={color} stroke={color} strokeWidth="1" className="candle-body" />
-                <circle cx={candleX} cy={priceY(point.close)} r="2.5" fill={color} opacity=".85" />
-              </g>
-            );
-          })}
+          <div className="liquidity-events-toolbar">
+            <label className="filter-select">
+              <span>Event type</span>
+              <select value={kind} disabled={loadingMore} onChange={(event) => setKind(event.target.value)}>
+                <option value="all">Adds and removes</option>
+                <option value="add">Liquidity added</option>
+                <option value="remove">Liquidity removed</option>
+              </select>
+              <CaretDown size={13} />
+            </label>
+            <label className="filter-select">
+              <span>Minimum USD value</span>
+              <select value={minimumUsd} disabled={loadingMore} onChange={(event) => setMinimumUsd(event.target.value)}>
+                <option value="0">Any value</option>
+                <option value="1000">$1,000+</option>
+                <option value="10000">$10,000+</option>
+                <option value="100000">$100,000+</option>
+              </select>
+              <CaretDown size={13} />
+            </label>
+            <button className="outline-button" type="button" disabled={loadingMore} onClick={() => setRefreshKey((value) => value + 1)}>
+              <ArrowClockwise size={14} /> Refresh events
+            </button>
+          </div>
+
+          {status === "loading" && <EmptyState title="Loading liquidity events" description="Requesting provider-reported add/remove records from CoinGecko Pro." />}
+          {status === "error" && (
+            <EmptyState
+              title={error?.code === "PROVIDER_NOT_CONFIGURED" ? "Liquidity event provider not configured" : "Liquidity events could not be loaded"}
+              description={error?.code === "PROVIDER_NOT_CONFIGURED"
+                ? "This deployment needs the server-side COINGECKO_API_KEY environment variable. The key is never sent to the browser."
+                : error?.message || "The provider did not return event data."}
+              action="Try again"
+              onAction={() => setRefreshKey((value) => value + 1)}
+              icon={WarningCircle}
+            />
+          )}
+          {status === "empty" && (
+            <EmptyState
+              title="No liquidity events returned"
+              description="The provider returned a valid empty result for this pool and filter. This is not treated as an error."
+              icon={Waves}
+            />
+          )}
+          {status === "ready" && (
+            <>
+              <div className="liquidity-event-list">
+                {events.map((event) => <LiquidityEventRow key={event.id} event={event} pool={pool} />)}
+              </div>
+              {paginationError && <p className="inline-error">{paginationError} Refresh the event list to restart pagination.</p>}
+              {nextCursor && (
+                <div className="liquidity-load-more">
+                  <button className="outline-button" type="button" onClick={loadMore} disabled={loadingMore}>
+                    {loadingMore ? "Loading…" : "Load more events"}
+                    {!loadingMore && <ArrowDownRight size={14} />}
+                  </button>
+                </div>
+              )}
+            </>
+          )}
         </>
       )}
-
-      {metric === "Liquidity" && (
-        <>
-          <path d={liquidityArea} className="liquidity-area-fill" />
-          <path d={liquidityPath} className="liquidity-area-line" />
-        </>
-      )}
-
-      {metric === "Volume" && visibleData.map((point, index) => {
-        const barHeight = (point.volume / volumeMax) * (bottom - top) * .72;
-        return <rect key={"volume-" + point.time} x={x(index) - candleWidth / 2} y={bottom - barHeight} width={candleWidth} height={barHeight} rx="3" className="detail-volume-bar" />;
-      })}
-
-      {metric === "Price" && liquidityTicks.map((tick) => (
-        <text key={"liquidity-" + tick} x={right + 14} y={liquidityY(tick) + 4} textAnchor="start" className="candle-axis-label">{tick + "M"}</text>
-      ))}
-
-      {visibleData.map((point, index) => (
-        index % 2 === 0 || index === visibleData.length - 1
-          ? <text key={"time-" + point.time + "-" + index} x={x(index)} y={height - 17} textAnchor="middle" className="candle-time-label">{point.time}</text>
-          : null
-      ))}
-    </svg>
+      <div className="source-note"><Database size={13} /> CoinGecko Pro liquidity events · available history starts May 2026 · token amounts are positive; event type indicates add or remove.</div>
+    </article>
   );
 }
 
 function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
   const [activeTab, setActiveTab] = useState("Overview");
   const [chartMetric, setChartMetric] = useState("Price");
-  const [chartPeriod, setChartPeriod] = useState("1D");
-  const isSaved = watchlist.includes(pool.pair);
-  const metricKey = chartMetric === "Price" ? "price" : chartMetric === "Liquidity" ? "liquidity" : "volume";
+  const [chartPeriod, setChartPeriod] = useState("24H");
+  const [detail, setDetail] = useState(pool);
+  const [candles, setCandles] = useState([]);
+  const [chartStatus, setChartStatus] = useState("loading");
+  const isSaved = watchlist.includes(pool.address);
+
+  useEffect(() => {
+    setDetail(pool);
+    setActiveTab("Overview");
+  }, [pool.address]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const options = chartPeriod === "24H"
+      ? { timeframe: "hour", aggregate: 1, limit: 24 }
+      : chartPeriod === "7D"
+        ? { timeframe: "hour", aggregate: 4, limit: 42 }
+        : { timeframe: "day", aggregate: 1, limit: 30 };
+    setChartStatus("loading");
+    fetchPoolOhlcv(pool.address, { ...options, signal: controller.signal })
+      .then((result) => {
+        setCandles(result);
+        setChartStatus(result.length ? "ready" : "empty");
+      })
+      .catch((error) => {
+        if (error.name !== "AbortError") setChartStatus("error");
+      });
+    return () => controller.abort();
+  }, [pool.address, chartPeriod]);
+
+  const chartData = useMemo(() => candles.filter((candle) =>
+    chartMetric === "Price" ? candle.close !== null : candle.volumeUsd !== null
+  ), [candles, chartMetric]);
 
   return (
     <div className="page-content pool-detail-page">
       <div className="pool-detail-heading">
         <div className="pool-detail-title">
           <button className="back-button" type="button" onClick={onBack} aria-label="Back to pool explorer"><ArrowLeft size={18} /></button>
-          <PairAvatar pair={pool.pair} />
-          <div><h2>{pool.pair}</h2><span className="detail-dex"><i />{pool.dex} · Solana</span></div>
-          <button className={"star-button " + (isSaved ? "is-saved" : "")} type="button" onClick={() => onToggleWatch(pool.pair)} aria-label={isSaved ? "Remove from watchlist" : "Add to watchlist"}><Star size={18} weight={isSaved ? "fill" : "regular"} /></button>
+          <PairAvatar pair={detail.pair} />
+          <div><h2>{detail.pair}</h2><span className="detail-dex"><i />{detail.dex} · Solana</span></div>
+          <button className={"star-button " + (isSaved ? "is-saved" : "")} type="button" onClick={() => onToggleWatch(pool.address)} aria-label={isSaved ? "Remove from watchlist" : "Add to watchlist"}><Star size={18} weight={isSaved ? "fill" : "regular"} /></button>
         </div>
-        <div className="pool-price-block"><span>Price</span><strong>{pool.price}</strong><ChangePill value={pool.change + " (24H)"} positive={!pool.change.startsWith("-")} /></div>
+        <div className="pool-price-block"><span>Base token price</span><strong>{formatPrice(detail.priceUsd)}</strong><ChangePill value={detail.priceChange24h} /></div>
         <div className="detail-actions">
-          <button className={"outline-button " + (isSaved ? "saved-button" : "")} type="button" onClick={() => onToggleWatch(pool.pair)}>{isSaved ? <Check size={15} /> : <Star size={15} />} {isSaved ? "In Watchlist" : "Add to Watchlist"}</button>
-          <button className="outline-button" type="button" onClick={() => navigator.clipboard?.writeText(window.location.href)}><ShareNetwork size={15} /> Share</button>
+          <button className={"outline-button " + (isSaved ? "saved-button" : "")} type="button" onClick={() => onToggleWatch(pool.address)}>{isSaved ? <Check size={15} /> : <Star size={15} />} {isSaved ? "Saved" : "Save pool"}</button>
+          <button className="outline-button" type="button" onClick={() => navigator.clipboard?.writeText(window.location.href)}><ShareNetwork size={15} /> Copy page link</button>
         </div>
       </div>
 
       <nav className="detail-tabs" aria-label="Pool detail sections">
-        {["Overview", "Liquidity Events", "Trades", "Holders", "Analysis"].map((tab) => (
+        {["Overview", "Trades", "Liquidity Events"].map((tab) => (
           <button key={tab} className={activeTab === tab ? "active" : ""} type="button" onClick={() => setActiveTab(tab)}>{tab}</button>
         ))}
       </nav>
@@ -567,223 +742,360 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
         <div className="detail-content-grid">
           <article className="dashboard-panel detail-chart-panel">
             <div className="detail-chart-toolbar">
-              <div><h3>Price & Liquidity</h3><p>Pool price candles with liquidity depth · preview data</p></div>
+              <div><h3>{chartMetric === "Price" ? "Historical price" : "Historical trading volume"}</h3><p>OHLCV history returned by GeckoTerminal · USD</p></div>
               <div className="chart-control-group">
                 <div className="segmented-control">
-                  {["Price", "Liquidity", "Volume"].map((metric) => <button key={metric} className={chartMetric === metric ? "active" : ""} type="button" onClick={() => setChartMetric(metric)}>{metric}</button>)}
+                  {["Price", "Volume"].map((metric) => <button key={metric} className={chartMetric === metric ? "active" : ""} type="button" onClick={() => setChartMetric(metric)}>{metric}</button>)}
                 </div>
                 <div className="segmented-control compact-segments">
-                  {["1H", "4H", "1D", "7D", "30D"].map((period) => <button key={period} className={chartPeriod === period ? "active" : ""} type="button" onClick={() => setChartPeriod(period)}>{period}</button>)}
+                  {["24H", "7D", "30D"].map((period) => <button key={period} className={chartPeriod === period ? "active" : ""} type="button" onClick={() => setChartPeriod(period)}>{period}</button>)}
                 </div>
               </div>
             </div>
-            <div className="chart-area detail-chart">
-              <PriceLiquidityChart data={PRICE_DATA} metric={chartMetric} period={chartPeriod} />
+            <div className="chart-area detail-chart live-detail-chart">
+              {chartStatus === "loading" ? <EmptyState title="Loading historical data" description="Fetching real OHLCV candles." /> :
+                chartStatus === "error" ? <EmptyState title="Historical data unavailable" description="The provider could not return OHLCV data for this pool." /> :
+                  chartStatus === "empty" ? <EmptyState title="No candles returned" description="This pool has no historical candles for the selected period." /> :
+                    <ResponsiveContainer width="100%" height="100%">
+                      {chartMetric === "Price" ? (
+                        <AreaChart data={chartData} margin={{ top: 10, right: 12, left: 4, bottom: 4 }}>
+                          <defs><linearGradient id="poolPriceFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#a855f7" stopOpacity={0.34} /><stop offset="100%" stopColor="#a855f7" stopOpacity={0.02} /></linearGradient></defs>
+                          <CartesianGrid stroke="#252744" strokeDasharray="3 4" vertical={false} />
+                          <XAxis dataKey="time" tick={{ fill: "#8990ac", fontSize: 9 }} tickLine={false} axisLine={false} minTickGap={28} />
+                          <YAxis tick={{ fill: "#8990ac", fontSize: 9 }} tickLine={false} axisLine={false} tickFormatter={formatPrice} width={78} domain={["auto", "auto"]} />
+                          <Tooltip content={<ChartTooltip valueType="price" />} />
+                          <Area type="monotone" dataKey="close" name="Close" stroke="#bd83ff" strokeWidth={2} fill="url(#poolPriceFill)" dot={false} />
+                        </AreaChart>
+                      ) : (
+                        <BarChart data={chartData} margin={{ top: 10, right: 12, left: 4, bottom: 4 }}>
+                          <CartesianGrid stroke="#252744" strokeDasharray="3 4" vertical={false} />
+                          <XAxis dataKey="time" tick={{ fill: "#8990ac", fontSize: 9 }} tickLine={false} axisLine={false} minTickGap={28} />
+                          <YAxis tick={{ fill: "#8990ac", fontSize: 9 }} tickLine={false} axisLine={false} tickFormatter={formatUsd} width={78} />
+                          <Tooltip content={<ChartTooltip />} />
+                          <Bar dataKey="volumeUsd" name="Volume" fill="#27c9b4" radius={[3, 3, 0, 0]} />
+                        </BarChart>
+                      )}
+                    </ResponsiveContainer>
+              }
             </div>
           </article>
           <div className="detail-side-stack">
             <article className="dashboard-panel detail-stats-panel">
-              <PanelHeading title="Pool statistics" />
+              <PanelHeading title="Live pool statistics" />
               <div className="detail-stat-list">
-                <div><span>Liquidity (TVL)</span><strong>{pool.liquidity}</strong></div>
-                <div><span>24H Volume</span><strong>{pool.volume}</strong></div>
-                <div><span>Net Liquidity Flow</span><strong className={pool.flow.startsWith("+") ? "positive" : "negative"}>{pool.flow}</strong></div>
-                <div><span>Pool age</span><strong>{pool.age}</strong></div>
-                <div><span>Risk assessment</span><RiskPill risk={pool.risk} /></div>
+                <div><span>Liquidity (TVL)</span><strong>{formatUsd(detail.liquidityUsd)}</strong></div>
+                <div><span>24H volume</span><strong>{formatUsd(detail.volumeUsd)}</strong></div>
+                <div><span>24H transactions</span><strong>{detail.transactions24h?.toLocaleString() ?? "—"}</strong></div>
+                <div><span>Net buy volume</span><strong>{formatUsd(detail.netBuyVolumeUsd)}</strong></div>
+                <div><span>Pool age</span><strong>{formatAge(detail.poolCreatedAt)}</strong></div>
+                <div><span>Pool address</span><strong className="address-value">{detail.address}</strong></div>
               </div>
-            </article>
-            <article className="dashboard-panel detail-events-panel">
-              <PanelHeading title="Recent liquidity events" />
-              <EventRows events={EVENTS.slice(0, 3)} />
             </article>
           </div>
         </div>
-      ) : (
+      ) : activeTab === "Trades" ? (
         <article className="dashboard-panel tab-content-panel">
-          <PanelHeading title={activeTab} subtitle={"Recent " + activeTab.toLowerCase() + " for " + pool.pair} />
-          {activeTab === "Liquidity Events" ? <EventRows /> : (
-            <div className="detail-tab-placeholder">
-              <ChartLineUp size={28} />
-              <strong>{activeTab} analytics</strong>
-              <span>This panel is ready for verified on-chain {activeTab.toLowerCase()} data.</span>
-            </div>
-          )}
+          <PanelHeading title="Recent trades" subtitle={detail.pair + " · provider-reported trades from the past 24 hours"} />
+          <TradeTable pool={detail} />
         </article>
+      ) : (
+        <LiquidityEventsPanel pool={detail} />
       )}
-      <div className="source-note"><Database size={13} /> Preview dataset · Sample values for interface testing</div>
+      {activeTab === "Overview" && <div className="source-note"><Database size={13} /> Historical price and volume are provider OHLCV data. Historical TVL is not supplied by this chart endpoint.</div>}
     </div>
   );
 }
 
-function LiquidityRadarPage({ period }) {
-  const [selectedDex, setSelectedDex] = useState("All DEXes");
-  const visibleNodes = selectedDex === "All DEXes" ? networkNodes : networkNodes.filter((node) => node.id === "sol" || node.data.label === selectedDex);
-  const visibleNodeIds = new Set(visibleNodes.map((node) => node.id));
-  const visibleEdges = networkEdges.filter((edge) => visibleNodeIds.has(edge.source) && visibleNodeIds.has(edge.target));
-  return (
-    <div className="page-content radar-page">
-      <div className="page-toolbar radar-toolbar">
-        <label className="filter-select"><span>Network</span><select value={selectedDex} onChange={(event) => setSelectedDex(event.target.value)}><option>All DEXes</option><option>Meteora</option><option>Raydium</option><option>Orca</option><option>PumpSwap</option></select><CaretDown size={13} /></label>
-      </div>
-      <div className="radar-layout">
-        <article className="dashboard-panel network-panel">
-          <PanelHeading title="Liquidity network" subtitle="Pool and DEX relationships · select a node to inspect" />
-          <div className="network-canvas">
-            <ReactFlow
-              nodes={visibleNodes}
-              edges={visibleEdges}
-              nodeTypes={nodeTypes}
-              fitView
-              fitViewOptions={{ padding: 0.18 }}
-              minZoom={0.45}
-              maxZoom={1.3}
-              nodesDraggable={false}
-              nodesConnectable={false}
-              elementsSelectable={false}
-              zoomOnScroll={false}
-              panOnDrag
-              proOptions={{ hideAttribution: true }}
-            >
-              <Background color="#242447" gap={22} size={1} />
-              <Controls showInteractive={false} />
-            </ReactFlow>
-          </div>
-        </article>
-        <div className="radar-side-stack">
-          <article className="dashboard-panel dex-share-panel">
-            <PanelHeading title="DEX Liquidity Share" subtitle="Distribution by total value locked" />
-            <div className="dex-share-content">
-              <div className="donut-chart-wrap">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie isAnimationActive={false} data={DEX_DATA} dataKey="share" nameKey="name" innerRadius="65%" outerRadius="91%" paddingAngle={3} stroke="none">
-                      {DEX_DATA.map((item) => <Cell key={item.name} fill={item.color} />)}
-                    </Pie>
-                  </PieChart>
-                </ResponsiveContainer>
-                <div className="donut-center"><strong>$1.42B</strong><span>Total TVL</span></div>
-              </div>
-              <div className="dex-legend">
-                {DEX_DATA.map((dex) => <div key={dex.name}><span><i style={{ background: dex.color }} />{dex.name}</span><strong>{dex.share}%</strong></div>)}
-              </div>
-            </div>
-          </article>
-          <article className="dashboard-panel net-flow-panel">
-            <PanelHeading title={"Net Liquidity Flow (" + period + ")"} subtitle="Net capital movement across pools" />
-            <div className="net-flow-total"><strong>+$64.3M</strong><ChangePill value="+8.4%" /></div>
-            <div className="mini-bars">
-              {[18, 28, 24, 42, 34, 51, 39, 62, 46, 76, 58, 91, 72, 55, 81, 48, 68, 38, 59, 29].map((height, index) => <i key={index} style={{ height: height + "%" }} />)}
-            </div>
-          </article>
-        </div>
-      </div>
-      <div className="source-note"><Database size={13} /> Preview dataset · Sample values for interface testing</div>
-    </div>
-  );
-}
+function DexOverviewPage({ pools }) {
+  const dexSummary = useMemo(() => getDexSummary(pools), [pools]);
+  const totalLiquidity = dexSummary.reduce((sum, dex) => sum + dex.liquidityUsd, 0);
+  const totalVolume = dexSummary.reduce((sum, dex) => sum + dex.volumeUsd, 0);
 
-function EventIntelligencePage() {
-  const [eventType, setEventType] = useState("Liquidity Events");
-  const [dex, setDex] = useState("All DEXes");
-  const [window, setWindow] = useState("24H");
-  const typeFilteredEvents = eventType === "Large Movements" ? EVENTS.filter((event) => Math.abs(Number(event.amount.replace(/[$,+-]/g, "").replace(/,/g, ""))) >= 650000) : eventType === "Cross-Pool Activity" ? EVENTS.slice(0, 3) : EVENTS;
-  const filteredEvents = typeFilteredEvents.filter((event) => dex === "All DEXes" || event.dex === dex);
+  if (!pools.length) {
+    return <div className="page-content"><article className="dashboard-panel"><EmptyState title="DEX breakdown unavailable" description="The breakdown will appear when live pool data is available." /></article></div>;
+  }
+
   return (
     <div className="page-content">
-      <div className="event-toolbar">
-        <div className="event-tabs">
-          {["Liquidity Events", "Large Movements", "Cross-Pool Activity", "AI Insights"].map((tab) => <button key={tab} className={eventType === tab ? "active" : ""} type="button" onClick={() => setEventType(tab)}>{tab}{tab === "AI Insights" && <span>Beta</span>}</button>)}
-        </div>
-        <div className="page-toolbar">
-          <label className="filter-select"><span>DEX</span><select value={dex} onChange={(event) => setDex(event.target.value)}><option>All DEXes</option><option>Meteora</option><option>Raydium</option><option>Orca</option><option>PumpSwap</option></select><CaretDown size={13} /></label>
-          <label className="filter-select"><span>Window</span><select value={window} onChange={(event) => setWindow(event.target.value)}><option>24H</option><option>7D</option><option>30D</option></select><CaretDown size={13} /></label>
-        </div>
+      <section className="metric-grid">
+        <MetricCard icon={Waves} label="Loaded pool liquidity" value={formatUsd(totalLiquidity)} note={pools.length + " pools"} />
+        <MetricCard icon={ChartLineUp} label="Loaded 24H volume" value={formatUsd(totalVolume)} note="Rolling 24 hours" tone="violet" />
+        <MetricCard icon={Database} label="DEXes represented" value={dexSummary.length.toString()} note="Current API page" tone="green" />
+        <MetricCard icon={Funnel} label="Largest DEX by TVL" value={dexSummary[0]?.name || "—"} note={formatUsd(dexSummary[0]?.liquidityUsd)} tone="blue" />
+      </section>
+      <div className="radar-layout live-dex-layout">
+        <article className="dashboard-panel dex-share-panel">
+          <PanelHeading title="Liquidity share by DEX" subtitle="Share of liquidity across pools currently loaded" />
+          <div className="live-dex-chart">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={dexSummary} dataKey="liquidityUsd" nameKey="name" innerRadius="58%" outerRadius="84%" paddingAngle={2} stroke="none">
+                  {dexSummary.map((dex, index) => <Cell key={dex.name} fill={CHART_COLORS[index % CHART_COLORS.length]} />)}
+                </Pie>
+                <Tooltip formatter={(value) => formatUsd(value)} />
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="live-dex-center"><strong>{formatUsd(totalLiquidity)}</strong><span>Loaded TVL</span></div>
+          </div>
+        </article>
+        <article className="dashboard-panel dex-breakdown-panel">
+          <PanelHeading title="DEX breakdown" subtitle="Actual provider values grouped by DEX" />
+          <div className="dex-summary-grid">
+            {dexSummary.map((dex, index) => (
+              <div className="dex-summary-row" key={dex.name}>
+                <span className="dex-summary-name"><i style={{ background: CHART_COLORS[index % CHART_COLORS.length] }} />{dex.name}</span>
+                <span className="dex-summary-track"><i style={{ width: dex.share + "%", background: CHART_COLORS[index % CHART_COLORS.length] }} /></span>
+                <strong>{formatUsd(dex.liquidityUsd)}</strong>
+                <small>{dex.share.toFixed(1)}% · {dex.poolCount} pools · {formatUsd(dex.volumeUsd)} volume</small>
+              </div>
+            ))}
+          </div>
+        </article>
       </div>
-      <article className="dashboard-panel event-table-panel">
-        <PanelHeading title={eventType} subtitle={"Latest " + eventType.toLowerCase() + " across Solana pools"} />
-        {eventType === "AI Insights" ? (
-          <div className="detail-tab-placeholder"><Sparkle size={28} /><strong>Liquidity intelligence is being prepared</strong><span>AI-generated summaries will appear when verified pool-event data is connected.</span></div>
+      <div className="source-note"><Database size={13} /> DEX totals cover only the current top-pools API response, not all pools on Solana.</div>
+    </div>
+  );
+}
+
+function TradeActivityPage({ pools }) {
+  const [selectedAddress, setSelectedAddress] = useState("");
+  const selectedPool = pools.find((pool) => pool.address === selectedAddress) || null;
+
+  useEffect(() => {
+    if (!selectedAddress && pools.length) setSelectedAddress(pools[0].address);
+    if (selectedAddress && !pools.some((pool) => pool.address === selectedAddress)) {
+      setSelectedAddress(pools[0]?.address || "");
+    }
+  }, [pools, selectedAddress]);
+
+  if (!pools.length) {
+    return <div className="page-content"><article className="dashboard-panel"><EmptyState title="Trade activity unavailable" description="Load live Solana pools before selecting a pool's trade feed." /></article></div>;
+  }
+
+  return (
+    <div className="page-content">
+      <div className="page-toolbar trade-page-toolbar">
+        <div className="toolbar-copy"><strong>Pool trade feed</strong><span>Trades are scoped to one selected pool.</span></div>
+        <label className="filter-select"><span>Pool</span><select value={selectedAddress} onChange={(event) => setSelectedAddress(event.target.value)}>{pools.map((pool) => <option key={pool.address} value={pool.address}>{pool.pair} · {pool.dex}</option>)}</select><CaretDown size={13} /></label>
+      </div>
+      {selectedPool ? (
+        <article className="dashboard-panel event-table-panel">
+          <PanelHeading title={selectedPool.pair} subtitle={selectedPool.dex + " · provider-reported trades from the past 24 hours"} />
+          <TradeTable pool={selectedPool} />
+        </article>
+      ) : <article className="dashboard-panel"><EmptyState title="Select a pool" description="Choose a pool to request its recent trades." /></article>}
+      <div className="source-note"><Database size={13} /> This feed contains swaps/trades, not liquidity-provider add/remove events.</div>
+    </div>
+  );
+}
+
+function MarketSignalsPage({ pools, onOpenPool }) {
+  const signals = useMemo(() => {
+    const results = [];
+    pools.forEach((pool) => {
+      const change = pool.priceChange24h;
+      const volumeRatio = pool.liquidityUsd > 0 ? pool.volumeUsd / pool.liquidityUsd : null;
+      if (change !== null && Math.abs(change) >= 10) {
+        results.push({
+          id: pool.address + "-price",
+          pool,
+          title: "Large 24H price movement",
+          detail: "Base-token price changed " + formatPercent(change) + " over 24 hours.",
+          rule: "Absolute 24H price change ≥ 10%"
+        });
+      }
+      if (volumeRatio !== null && volumeRatio >= 0.5) {
+        results.push({
+          id: pool.address + "-volume",
+          pool,
+          title: "High trading volume relative to TVL",
+          detail: "24H volume is " + volumeRatio.toFixed(2) + "× the reported pool liquidity.",
+          rule: "24H volume / TVL ≥ 0.50×"
+        });
+      }
+      if (pool.netBuyVolumeUsd !== null && Math.abs(pool.netBuyVolumeUsd) >= 250_000) {
+        results.push({
+          id: pool.address + "-net-buy",
+          pool,
+          title: pool.netBuyVolumeUsd >= 0 ? "Strong net buy volume" : "Strong net sell volume",
+          detail: formatUsd(Math.abs(pool.netBuyVolumeUsd)) + " net " + (pool.netBuyVolumeUsd >= 0 ? "buy" : "sell") + " volume reported over 24 hours.",
+          rule: "Absolute 24H net buy volume ≥ $250K"
+        });
+      }
+    });
+    return results.sort((a, b) => (b.pool.volumeUsd || 0) - (a.pool.volumeUsd || 0));
+  }, [pools]);
+
+  return (
+    <div className="page-content">
+      <article className="dashboard-panel signals-panel">
+        <PanelHeading title="Current market signals" subtitle="Signals are calculated from the latest loaded pool metrics; they are not security or exploit detections." />
+        {!pools.length ? (
+          <EmptyState title="No live data to evaluate" description="Signals will appear only after the provider returns pool metrics." />
+        ) : !signals.length ? (
+          <EmptyState title="No signals matched the current rules" description="The loaded pools did not cross any of the thresholds listed below." icon={Check} />
         ) : (
-          <div className="event-table">
-            <div className="event-table-head"><span>Time</span><span>Pool</span><span>Event</span><span>Amount (USD)</span><span>Sender (Short)</span><span aria-hidden="true"></span></div>
-            {filteredEvents.map((event) => (
-              <div className="event-table-row" key={event.time + event.pair}>
-                <span className="muted-cell">{event.time}</span>
-                <span className="table-pair"><PairAvatar pair={event.pair.replace(" ", "")} /><strong>{event.pair}</strong></span>
-                <span><i className={"event-type-pill " + (event.positive ? "add" : "remove")}>{event.type}</i></span>
-                <strong className={event.positive ? "positive" : "negative"}>{event.amount}</strong>
-                <span className="sender-cell">{event.sender}</span>
-                <button className="icon-button" type="button" aria-label={"Copy transaction sender " + event.sender} onClick={() => navigator.clipboard?.writeText(event.sender)}><Copy size={15} /></button>
+          <div className="signal-list">
+            {signals.map((signal) => (
+              <div className="signal-row" key={signal.id}>
+                <span className="signal-mark"><WarningCircle size={17} /></span>
+                <span className="signal-copy"><strong>{signal.title}</strong><small>{signal.pool.pair} · {signal.pool.dex}</small><span>{signal.detail}</span></span>
+                <button className="text-action" type="button" onClick={() => onOpenPool(signal.pool)}>View pool <ArrowRight size={14} /></button>
               </div>
             ))}
           </div>
         )}
       </article>
-      <div className="source-note"><Database size={13} /> Preview dataset · {dex} · {window} · Sample values for interface testing</div>
+      <article className="dashboard-panel signal-rules-panel">
+        <PanelHeading title="Signal rules" subtitle="These are transparent thresholds, not an opaque risk score." />
+        <ul className="signal-rules">
+          <li>Absolute 24H price change of at least 10%.</li>
+          <li>24H trading volume divided by reported TVL of at least 0.50×.</li>
+          <li>Absolute 24H net buy volume of at least $250,000, when the provider supplies that field.</li>
+        </ul>
+      </article>
     </div>
   );
 }
 
-function WatchtowerPage() {
-  const [severity, setSeverity] = useState("All");
-  const visibleAlerts = ALERTS.filter((alert) => severity === "All" || alert.severity === severity);
-  return (
-    <div className="page-content">
-      <div className="page-toolbar">
-        <div className="toolbar-copy"><strong>Risk monitoring</strong><span>Signals from significant liquidity activity</span></div>
-        <label className="filter-select"><span>Severity</span><select value={severity} onChange={(event) => setSeverity(event.target.value)}><option>All</option><option>High</option><option>Medium</option></select><CaretDown size={13} /></label>
+
+function LiquidityEventsPage({ pools, onOpenPool }) {
+  const supportedPools = useMemo(() => pools.filter(isLiquidityEventsSupported), [pools]);
+  const [selectedAddress, setSelectedAddress] = useState("");
+
+  useEffect(() => {
+    if (!supportedPools.length) {
+      setSelectedAddress("");
+      return;
+    }
+    if (!supportedPools.some((pool) => pool.address === selectedAddress)) {
+      setSelectedAddress(supportedPools[0].address);
+    }
+  }, [supportedPools, selectedAddress]);
+
+  const selectedPool = supportedPools.find((pool) => pool.address === selectedAddress) || null;
+
+  if (!pools.length) {
+    return (
+      <div className="page-content">
+        <article className="dashboard-panel">
+          <EmptyState title="No live pools to inspect" description="Load the live Solana pool list before requesting liquidity events." />
+        </article>
       </div>
-      <article className="dashboard-panel watchtower-full-panel">
-        <PanelHeading title="Active alerts" subtitle={visibleAlerts.length + " alerts in this preview"} />
-        <AlertRows alerts={visibleAlerts} />
-      </article>
-      <div className="source-note"><Database size={13} /> Preview dataset · Alert rules are illustrative until live monitoring is connected</div>
+    );
+  }
+
+  if (!supportedPools.length) {
+    return (
+      <div className="page-content">
+        <article className="dashboard-panel">
+          <EmptyState
+            title="No supported pools in the loaded list"
+            description="The current CoinGecko liquidity-events endpoint supports PumpSwap and Meteora DAMM v2 pools. No pools from those DEXes are present in the current top-pools response."
+            icon={Waves}
+          />
+        </article>
+      </div>
+    );
+  }
+
+  return (
+    <div className="page-content liquidity-page">
+      <div className="page-toolbar liquidity-page-toolbar">
+        <div className="toolbar-copy">
+          <strong>Pool liquidity activity</strong>
+          <span>{supportedPools.length} supported pools in the current loaded list</span>
+        </div>
+        <label className="filter-select">
+          <span>Pool</span>
+          <select value={selectedAddress} onChange={(event) => setSelectedAddress(event.target.value)}>
+            {supportedPools.map((pool) => (
+              <option key={pool.address} value={pool.address}>{pool.pair} · {pool.dex}</option>
+            ))}
+          </select>
+          <CaretDown size={13} />
+        </label>
+        {selectedPool && (
+          <button className="outline-button" type="button" onClick={() => onOpenPool(selectedPool)}>
+            Open pool <ArrowRight size={14} />
+          </button>
+        )}
+      </div>
+      {selectedPool && <LiquidityEventsPanel key={selectedPool.address} pool={selectedPool} />}
     </div>
   );
 }
 
 function WatchlistPage({ watchlist, onToggleWatch, onOpenPool }) {
-  const savedPools = POOLS.filter((pool) => watchlist.includes(pool.pair));
+  const [savedPools, setSavedPools] = useState([]);
+  const [status, setStatus] = useState("loading");
+
+  useEffect(() => {
+    if (!watchlist.length) {
+      setSavedPools([]);
+      setStatus("empty");
+      return undefined;
+    }
+    const controller = new AbortController();
+    setStatus("loading");
+    fetchSolanaPoolsByAddresses(watchlist, { signal: controller.signal })
+      .then((result) => {
+        setSavedPools(result.pools);
+        setStatus(result.pools.length ? "ready" : "empty");
+      })
+      .catch((error) => {
+        if (error.name !== "AbortError") setStatus("error");
+      });
+    return () => controller.abort();
+  }, [watchlist.join(",")]);
+
   return (
     <div className="page-content">
       <article className="dashboard-panel watchlist-panel">
-        <PanelHeading title="Saved pools" subtitle="Pools you want to keep an eye on" />
-        {savedPools.length ? <PoolTable pools={savedPools} onOpenPool={onOpenPool} watchlist={watchlist} onToggleWatch={onToggleWatch} /> : (
-          <div className="empty-state"><BookmarkSimple size={26} /><strong>Your watchlist is empty</strong><span>Open Pool Explorer and save pools with the star icon.</span></div>
-        )}
+        <PanelHeading title="Saved pools" subtitle={watchlist.length + " saved pool addresses"} />
+        {!watchlist.length ? <EmptyState title="Your watchlist is empty" description="Save pools from Pool Explorer using the star icon." icon={BookmarkSimple} /> :
+          status === "loading" ? <EmptyState title="Refreshing saved pools" description="Fetching current pool values from GeckoTerminal." /> :
+            status === "error" ? <EmptyState title="Could not refresh your watchlist" description="Your saved pool addresses are still stored in this browser. Try again later." /> :
+              <PoolTable pools={savedPools} onOpenPool={onOpenPool} watchlist={watchlist} onToggleWatch={onToggleWatch} />}
       </article>
+      <div className="source-note"><Database size={13} /> Watchlist addresses are stored in this browser; displayed pool values are fetched again from GeckoTerminal.</div>
     </div>
   );
 }
 
-function SettingsPage() {
-  const [preferences, setPreferences] = useState({ largeMoves: true, removals: true, weeklyDigest: false, compactTables: false });
-  const update = (key) => setPreferences((current) => ({ ...current, [key]: !current[key] }));
-  const options = [
-    ["largeMoves", "Large liquidity movements", "Show a notification when a pool moves beyond its normal range."],
-    ["removals", "Significant liquidity removals", "Highlight unusually large LP withdrawals."],
-    ["weeklyDigest", "Weekly liquidity digest", "Prepare a weekly summary of saved pools and activity."],
-    ["compactTables", "Compact data tables", "Use tighter row spacing in pool and event tables."]
-  ];
+function SettingsPage({ autoRefresh, onToggleAutoRefresh, watchlistCount, onClearWatchlist, fetchedAt }) {
   return (
     <div className="page-content settings-page">
       <article className="dashboard-panel settings-panel">
-        <PanelHeading title="Alert preferences" subtitle="Choose which activity you want PoolTrace to highlight" />
+        <PanelHeading title="Data refresh" subtitle="Control how this browser updates the live pool list." />
         <div className="settings-options">
-          {options.map(([key, title, description]) => (
-            <label className="setting-row" key={key}>
-              <span><strong>{title}</strong><small>{description}</small></span>
-              <button type="button" role="switch" aria-checked={preferences[key]} className={"toggle-switch " + (preferences[key] ? "on" : "")} onClick={() => update(key)}><i /></button>
-            </label>
-          ))}
+          <label className="setting-row">
+            <span><strong>Automatic pool refresh</strong><small>Refresh the Solana top-pool list every 60 seconds. GeckoTerminal's public API is rate limited, so detail and search requests are not polled automatically.</small></span>
+            <button type="button" role="switch" aria-checked={autoRefresh} className={"toggle-switch " + (autoRefresh ? "on" : "")} onClick={onToggleAutoRefresh}><i /></button>
+          </label>
         </div>
       </article>
       <article className="dashboard-panel settings-panel">
-        <PanelHeading title="Workspace" subtitle="Current preview configuration" />
+        <PanelHeading title="Data providers" subtitle="Sources, access requirements and coverage of the current workspace." />
         <div className="detail-stat-list">
-          <div><span>Network</span><strong>Solana Mainnet (preview)</strong></div>
-          <div><span>Data mode</span><strong>Sample dataset</strong></div>
-          <div><span>Interface version</span><strong>PoolTrace beta</strong></div>
+          <div><span>Pool and trade data</span><strong>GeckoTerminal API v2</strong></div>
+          <div><span>Liquidity-event data</span><strong>CoinGecko Pro API</strong></div>
+          <div><span>Liquidity-event plan</span><strong>Analyst or higher</strong></div>
+          <div><span>Supported event DEXes</span><strong>PumpSwap · Meteora DAMM v2</strong></div>
+          <div><span>Available event history</span><strong>From May 2026</strong></div>
+          <div><span>Liquidity API key</span><strong>Server-side only</strong></div>
+          <div><span>Last pool-list refresh</span><strong>{fetchedAt ? new Date(fetchedAt).toLocaleString() : "Not yet available"}</strong></div>
+          <div><span>Saved pools</span><strong>{watchlistCount}</strong></div>
+        </div>
+        <p className="settings-footnote">Liquidity events require the server environment variable COINGECKO_API_KEY. Never expose this key through a VITE_ variable or frontend code. Pools on other DEXes remain unsupported until a verified event source is added. Historical TVL snapshots are not currently provided.</p>
+        <a className="text-action settings-doc-link" href="https://api.geckoterminal.com/docs/index.html" target="_blank" rel="noreferrer">GeckoTerminal API documentation ↗</a>
+        <a className="text-action settings-doc-link" href="https://status.coingecko.com/info_notices/406437" target="_blank" rel="noreferrer">CoinGecko liquidity-events announcement ↗</a>
+      </article>
+      <article className="dashboard-panel settings-panel">
+        <PanelHeading title="Watchlist management" subtitle="Remove all saved pool addresses from this browser." />
+        <div className="settings-danger-row">
+          <span><strong>Clear watchlist</strong><small>Up to 20 pool addresses are saved in this browser. Clearing them does not affect pools or wallets on-chain.</small></span>
+          <button className="outline-button danger-button" type="button" onClick={onClearWatchlist} disabled={!watchlistCount}>Clear saved pools</button>
         </div>
       </article>
     </div>
@@ -792,22 +1104,51 @@ function SettingsPage() {
 
 export default function Dashboard() {
   const [activePage, setActivePage] = useState("overview");
-  const [period, setPeriod] = useState("24H");
-  const [chainOpen, setChainOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [selectedPool, setSelectedPool] = useState(POOLS[1]);
-  const [watchlist, setWatchlist] = useState(["SOL/USDC", "WIF/SOL"]);
-  const [toast, setToast] = useState("");
-  const [chain, setChain] = useState("Solana");
+  const [selectedPool, setSelectedPool] = useState(null);
+  const [watchlist, setWatchlist] = useState(() => readWatchlist());
+  const [autoRefresh, setAutoRefresh] = useState(() => readStoredValue("pooltrace.autoRefresh", true));
+  const [pools, setPools] = useState([]);
+  const [dataStatus, setDataStatus] = useState("loading");
+  const [fetchedAt, setFetchedAt] = useState(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    window.localStorage.setItem("pooltrace.watchlist", JSON.stringify(watchlist));
+  }, [watchlist]);
+
+  useEffect(() => {
+    window.localStorage.setItem("pooltrace.autoRefresh", JSON.stringify(autoRefresh));
+  }, [autoRefresh]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setDataStatus("loading");
+    fetchSolanaPools({ signal: controller.signal })
+      .then((result) => {
+        setPools(result.pools);
+        setFetchedAt(result.fetchedAt);
+        setDataStatus("ready");
+      })
+      .catch((error) => {
+        if (error.name !== "AbortError") setDataStatus("error");
+      });
+    return () => controller.abort();
+  }, [refreshKey]);
+
+  useEffect(() => {
+    if (!autoRefresh) return undefined;
+    const timer = window.setInterval(() => setRefreshKey((key) => key + 1), 60_000);
+    return () => window.clearInterval(timer);
+  }, [autoRefresh]);
 
   const title = activePage === "pool-detail" ? "Pool Detail" : PAGE_COPY[activePage][0];
-  const subtitle = activePage === "pool-detail" ? "Pool analytics and liquidity activity" : PAGE_COPY[activePage][1];
+  const subtitle = activePage === "pool-detail" ? "Live pool metrics and provider OHLCV history" : PAGE_COPY[activePage][1];
   const activeNav = activePage === "pool-detail" ? "explorer" : activePage;
 
   const navigateTo = (page) => {
     setActivePage(page);
     setMobileNavOpen(false);
-    setChainOpen(false);
   };
 
   const openPool = (pool) => {
@@ -816,15 +1157,15 @@ export default function Dashboard() {
     setMobileNavOpen(false);
   };
 
-  const toggleWatch = (pair) => {
-    setWatchlist((current) => current.includes(pair) ? current.filter((item) => item !== pair) : [...current, pair]);
+  const toggleWatch = (address) => {
+    setWatchlist((current) => {
+      if (current.includes(address)) return current.filter((item) => item !== address);
+      if (current.length >= 20) return current;
+      return [...current, address];
+    });
   };
 
-  const showToast = (message) => {
-    setToast(message);
-    window.clearTimeout(showToast.timeout);
-    showToast.timeout = window.setTimeout(() => setToast(""), 2200);
-  };
+  const refreshPools = () => setRefreshKey((key) => key + 1);
 
   return (
     <div className="dashboard-shell">
@@ -841,13 +1182,12 @@ export default function Dashboard() {
               <button key={item.id} type="button" className={"sidebar-link " + (activeNav === item.id ? "active" : "")} onClick={() => navigateTo(item.id)}>
                 <Icon size={18} weight={activeNav === item.id ? "fill" : "regular"} />
                 <span>{item.label}</span>
-                {item.id === "watchtower" && <i className="nav-alert-dot" />}
               </button>
             );
           })}
         </nav>
         <div className="sidebar-bottom">
-          <div className="sidebar-network"><span className="network-status-dot" /><span><strong>PREVIEW MODE</strong><small>Sample market data</small></span></div>
+          <div className="sidebar-network"><span className="network-status-dot" /><span><strong>{dataStatus === "ready" ? "LIVE DATA" : dataStatus === "error" ? "DATA OFFLINE" : "CONNECTING"}</strong><small>GeckoTerminal · Solana</small></span></div>
           <button className="sidebar-back-link" type="button" onClick={() => window.location.assign("/")}>Back to landing page <ArrowRight size={14} /></button>
         </div>
       </aside>
@@ -856,35 +1196,24 @@ export default function Dashboard() {
         <header className="workspace-header">
           <div className="workspace-heading-wrap">
             <button className="mobile-sidebar-toggle" type="button" aria-label="Open workspace navigation" onClick={() => setMobileNavOpen(true)}><List size={21} /></button>
-            <div className="workspace-heading">
-              <h1>{title}</h1>
-              <p>{subtitle}</p>
-            </div>
+            <div className="workspace-heading"><h1>{title}</h1><p>{subtitle}</p></div>
           </div>
           <div className="workspace-controls">
-            {activePage !== "pool-detail" && (
-              <div className="period-switch" aria-label="Time period">
-                {["24H", "7D", "30D"].map((value) => <button key={value} type="button" className={period === value ? "active" : ""} onClick={() => setPeriod(value)}>{value}</button>)}
-              </div>
-            )}
-            <div className="chain-select-wrap">
-              <button className="chain-select" type="button" aria-expanded={chainOpen} onClick={() => setChainOpen((value) => !value)}><MiniSolanaMark className="chain-solana-mark" />{chain}<CaretDown size={13} /></button>
-              {chainOpen && <div className="chain-menu">{["Solana", "All networks"].map((item) => <button key={item} type="button" onClick={() => { setChain(item); setChainOpen(false); }}>{item}{chain === item && <Check size={14} />}</button>)}</div>}
-            </div>
+            <div className="chain-select"><MiniSolanaMark className="chain-solana-mark" />Solana</div>
+            <button className="header-refresh" type="button" onClick={refreshPools} aria-label="Refresh live pool data"><ArrowClockwise size={16} /> Refresh</button>
           </div>
         </header>
 
-        {activePage === "overview" && <OverviewPage onOpenPool={openPool} period={period} />}
-        {activePage === "explorer" && <PoolExplorerPage onOpenPool={openPool} watchlist={watchlist} onToggleWatch={toggleWatch} />}
-        {activePage === "pool-detail" && <PoolDetailPage pool={selectedPool} onBack={() => navigateTo("explorer")} watchlist={watchlist} onToggleWatch={toggleWatch} />}
-        {activePage === "radar" && <LiquidityRadarPage period={period} />}
-        {activePage === "events" && <EventIntelligencePage />}
-        {activePage === "watchtower" && <WatchtowerPage />}
+        {activePage === "overview" && <OverviewPage pools={pools} status={dataStatus} fetchedAt={fetchedAt} onRefresh={refreshPools} onOpenPool={openPool} />}
+        {activePage === "explorer" && <PoolExplorerPage pools={pools} watchlist={watchlist} onToggleWatch={toggleWatch} onOpenPool={openPool} />}
+        {activePage === "pool-detail" && selectedPool && <PoolDetailPage pool={selectedPool} onBack={() => navigateTo("explorer")} watchlist={watchlist} onToggleWatch={toggleWatch} />}
+        {activePage === "radar" && <DexOverviewPage pools={pools} />}
+        {activePage === "trades" && <TradeActivityPage pools={pools} />}
+        {activePage === "liquidity" && <LiquidityEventsPage pools={pools} onOpenPool={openPool} />}
+        {activePage === "watchtower" && <MarketSignalsPage pools={pools} onOpenPool={openPool} />}
         {activePage === "watchlist" && <WatchlistPage watchlist={watchlist} onToggleWatch={toggleWatch} onOpenPool={openPool} />}
-        {activePage === "settings" && <SettingsPage />}
+        {activePage === "settings" && <SettingsPage autoRefresh={autoRefresh} onToggleAutoRefresh={() => setAutoRefresh((value) => !value)} watchlistCount={watchlist.length} onClearWatchlist={() => setWatchlist([])} fetchedAt={fetchedAt} />}
       </main>
-
-      {toast && <div className="dashboard-toast"><Check size={16} />{toast}</div>}
     </div>
   );
 }

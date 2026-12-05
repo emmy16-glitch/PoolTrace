@@ -20,6 +20,8 @@ jobs:
         run: npm install
       - name: Build landing page
         run: npm run build
+      - name: Test liquidity events API and DEX mapping
+        run: npm run test:api
       - name: Install Chromium for responsive checks
         run: npx playwright install --with-deps chromium
       - name: Test desktop, tablet, and mobile layouts

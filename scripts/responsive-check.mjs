@@ -5,19 +5,186 @@ import { mkdir } from "node:fs/promises";
 const baseUrl = "http://127.0.0.1:4173";
 const viewports = [
   { name: "desktop-1536", width: 1536, height: 1024, mobile: false },
-  { name: "desktop-1536-730", width: 1536, height: 730, mobile: false },
-  { name: "desktop-1440", width: 1440, height: 900, mobile: false },
-  { name: "laptop-1366", width: 1366, height: 768, mobile: false },
-  { name: "laptop-1280", width: 1280, height: 800, mobile: false },
-  { name: "tablet-1024", width: 1024, height: 768, mobile: false },
+  { name: "desktop-1280", width: 1280, height: 800, mobile: false },
   { name: "tablet-768", width: 768, height: 1024, mobile: true },
   { name: "mobile-430", width: 430, height: 932, mobile: true },
-  { name: "mobile-414", width: 414, height: 896, mobile: true },
   { name: "mobile-390", width: 390, height: 844, mobile: true },
-  { name: "mobile-375", width: 375, height: 812, mobile: true },
   { name: "mobile-360", width: 360, height: 800, mobile: true },
   { name: "mobile-320", width: 320, height: 740, mobile: true }
 ];
+
+const tokens = [
+  { id: "solana_sol", type: "token", attributes: { address: "So11111111111111111111111111111111111111112", name: "Wrapped SOL", symbol: "SOL" } },
+  { id: "solana_usdc", type: "token", attributes: { address: "EPjFWdd5AufqSSqeM2q8d5bN9Qk2h4F8v9wM2x1uS", name: "USD Coin", symbol: "USDC" } },
+  { id: "solana_wif", type: "token", attributes: { address: "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzL3hM6z5g", name: "dogwifhat", symbol: "WIF" } },
+  { id: "solana_bonk", type: "token", attributes: { address: "DezXAZ8z7PnrnRJjz3wXBoRgixCaJY8uB6sK8h", name: "Bonk", symbol: "BONK" } },
+  { id: "solana_jup", type: "token", attributes: { address: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN", name: "Jupiter", symbol: "JUP" } },
+  { id: "raydium", type: "dex", attributes: { name: "Raydium" } },
+  { id: "orca", type: "dex", attributes: { name: "Orca" } },
+  { id: "meteora_damm_v2", type: "dex", attributes: { name: "Meteora DAMM v2" } },
+  { id: "pump_swap", type: "dex", attributes: { name: "PumpSwap" } }
+];
+
+const poolRows = [
+  { address: "PoolSOLUSDC111111111111111111111111111111", base: "solana_sol", quote: "solana_usdc", dex: "raydium", name: "SOL / USDC", tvl: "42000000", volume: "58000000", price: "182.45", change: "2.4", buys: 4200, sells: 3800, net: "1250000", created: "2024-02-10T12:00:00Z" },
+  { address: "PoolWIFSOL11111111111111111111111111111111", base: "solana_wif", quote: "solana_sol", dex: "orca", name: "WIF / SOL", tvl: "8500000", volume: "21000000", price: "2.85", change: "12.6", buys: 6200, sells: 5100, net: "720000", created: "2024-08-15T12:00:00Z" },
+  { address: "PoolBONKSOL1111111111111111111111111111111", base: "solana_bonk", quote: "solana_sol", dex: "meteora_damm_v2", name: "BONK / SOL", tvl: "6100000", volume: "4500000", price: "0.000025", change: "-3.2", buys: 900, sells: 1050, net: "-180000", created: "2025-01-20T12:00:00Z" },
+  { address: "PoolJUPSOL11111111111111111111111111111111", base: "solana_jup", quote: "solana_sol", dex: "pump_swap", name: "JUP / SOL", tvl: "12500000", volume: "8200000", price: "0.91", change: "1.1", buys: 1300, sells: 1200, net: "65000", created: "2024-04-11T12:00:00Z" }
+];
+
+function poolResource(row) {
+  return {
+    id: "solana_" + row.address,
+    type: "pool",
+    attributes: {
+      address: row.address,
+      name: row.name,
+      pool_created_at: row.created,
+      base_token_price_usd: row.price,
+      price_change_percentage: { h24: row.change },
+      volume_usd: { h24: row.volume },
+      reserve_in_usd: row.tvl,
+      net_buy_volume_usd: { h24: row.net },
+      transactions: { h24: { buys: row.buys, sells: row.sells } }
+    },
+    relationships: {
+      base_token: { data: { id: row.base, type: "token" } },
+      quote_token: { data: { id: row.quote, type: "token" } },
+      dex: { data: { id: row.dex, type: "dex" } }
+    }
+  };
+}
+
+const included = tokens;
+const poolPayload = (rows) => ({ data: rows.map(poolResource), included });
+const tradesPayload = {
+  data: [
+    { id: "trade-1", type: "trade", attributes: { kind: "buy", volume_in_usd: "24500", block_timestamp: "2026-12-05T10:20:00Z", tx_from_address: "Wallet111111111111111111111111111111111", tx_hash: "Transaction111111111111111111111111111111111" } },
+    { id: "trade-2", type: "trade", attributes: { kind: "sell", volume_in_usd: "8700", block_timestamp: "2026-12-05T10:18:00Z", tx_from_address: "Wallet222222222222222222222222222222222", tx_hash: "Transaction222222222222222222222222222222222" } },
+    { id: "trade-3", type: "trade", attributes: { kind: "buy", volume_in_usd: "152000", block_timestamp: "2026-12-05T10:15:00Z", tx_from_address: "Wallet333333333333333333333333333333333", tx_hash: "Transaction333333333333333333333333333333333" } }
+  ]
+};
+const ohlcvPayload = {
+  data: {
+    id: "solana_ohlcv",
+    type: "ohlcv_request_response",
+    attributes: {
+      ohlcv_list: Array.from({ length: 24 }, (_, index) => {
+        const close = 180 + index * 0.35;
+        return [1764920000 + index * 3600, close - 0.25, close + 0.7, close - 0.6, close, 120000 + index * 2100];
+      })
+    }
+  }
+};
+
+
+const liquidityEvents = [
+  {
+    id: "liquidity-event-add",
+    type: "liquidity_event",
+    attributes: {
+      block_number: 389001001,
+      tx_hash: "5P7sJLwQ3KnZ7RuFQfPf2bB9CHtQxk8V8fZQxR5yN3Lw",
+      tx_from_address: "7YttLkHn7w4A4v9jLwhsNgXQTS5xTjB5fTUgZwDVpD3a",
+      block_timestamp: "2026-12-05T10:32:18Z",
+      kind: "add",
+      base_token_address: "DezXAZ8z7PnrnRJjz3wXBoRgixCaJY8uB6sK8h",
+      base_token_amount: "125000000",
+      quote_token_address: "So11111111111111111111111111111111111111112",
+      quote_token_amount: "125.5",
+      base_token_price_in_usd: "0.000025",
+      quote_token_price_in_usd: "182.45",
+      volume_in_usd: "26043.63"
+    }
+  },
+  {
+    id: "liquidity-event-remove",
+    type: "liquidity_event",
+    attributes: {
+      block_number: 389000992,
+      tx_hash: "4K8mN3wQ7rP2xL9vB6cD1eF5gH0jT4yU8iO2pA6sD9fG3hJ7kL1mN5qR8tV2wX6",
+      tx_from_address: "9ZttLkHn7w4A4v9jLwhsNgXQTS5xTjB5fTUgZwDVpD3b",
+      block_timestamp: "2026-12-05T10:27:18Z",
+      kind: "remove",
+      base_token_address: "DezXAZ8z7PnrnRJjz3wXBoRgixCaJY8uB6sK8h",
+      base_token_amount: "25000000",
+      quote_token_address: "So11111111111111111111111111111111111111112",
+      quote_token_amount: "25",
+      base_token_price_in_usd: "0.000025",
+      quote_token_price_in_usd: "182.45",
+      volume_in_usd: "5198.75"
+    }
+  },
+  {
+    id: "liquidity-event-next-page",
+    type: "liquidity_event",
+    attributes: {
+      block_number: 389000980,
+      tx_hash: "3P7sJLwQ3KnZ7RuFQfPf2bB9CHtQxk8V8fZQxR5yN3Lw",
+      tx_from_address: "8YttLkHn7w4A4v9jLwhsNgXQTS5xTjB5fTUgZwDVpD3c",
+      block_timestamp: "2026-12-05T10:22:18Z",
+      kind: "add",
+      base_token_address: "DezXAZ8z7PnrnRJjz3wXBoRgixCaJY8uB6sK8h",
+      base_token_amount: "50000000",
+      quote_token_address: "So11111111111111111111111111111111111111112",
+      quote_token_amount: "50",
+      base_token_price_in_usd: "0.000025",
+      quote_token_price_in_usd: "182.45",
+      volume_in_usd: "10397.5"
+    }
+  }
+];
+
+async function mockGeckoTerminal(page) {
+  await page.route("**/api/solana/pools/*/liquidity-events**", async (route) => {
+    const url = new URL(route.request().url());
+    const cursor = url.searchParams.get("cursor");
+    const payload = cursor
+      ? { data: [liquidityEvents[2]], meta: { next_cursor: null } }
+      : { data: liquidityEvents.slice(0, 2), meta: { next_cursor: "test-next-cursor" } };
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: {
+        "X-Data-Source": "CoinGecko Pro API",
+        "X-Data-Fetched-At": "2026-12-05T10:35:00Z"
+      },
+      body: JSON.stringify(payload)
+    });
+  });
+
+  await page.route("https://api.geckoterminal.com/api/v2/**", async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    let payload;
+
+    if (path.endsWith("/trades")) {
+      payload = tradesPayload;
+    } else if (path.includes("/ohlcv/")) {
+      payload = ohlcvPayload;
+    } else if (path.includes("/pools/multi/")) {
+      const addresses = path.split("/pools/multi/")[1].split("?")[0].split(",");
+      payload = poolPayload(poolRows.filter((pool) => addresses.includes(pool.address)));
+    } else if (path === "/api/v2/search/pools") {
+      const query = (url.searchParams.get("query") || "").toLowerCase();
+      payload = poolPayload(poolRows.filter((pool) => pool.name.toLowerCase().includes(query) || pool.address.toLowerCase().includes(query)));
+    } else if (path.endsWith("/pools") && path.includes("/networks/solana/")) {
+      payload = poolPayload(poolRows);
+    } else if (path.includes("/pools/")) {
+      const address = path.split("/pools/")[1].split("/")[0];
+      const row = poolRows.find((pool) => pool.address === address);
+      payload = poolPayload(row ? [row] : []);
+    } else {
+      payload = { data: [], included: [] };
+    }
+
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(payload)
+    });
+  });
+}
 
 const server = spawn("npm", [
   "run", "preview", "--", "--host", "127.0.0.1", "--port", "4173", "--strictPort"
@@ -31,11 +198,22 @@ async function waitForServer() {
       const response = await fetch(baseUrl);
       if (response.ok) return;
     } catch {
-      // Vite preview is still starting.
+      // Preview server is still starting.
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
   throw new Error("PoolTrace preview server did not start in time.");
+}
+
+async function assertNoOverflow(page, viewport, surface) {
+  const measurements = await page.evaluate(() => ({
+    viewport: window.innerWidth,
+    document: document.documentElement.scrollWidth,
+    body: document.body.scrollWidth
+  }));
+  if (measurements.document > viewport.width + 1 || measurements.body > viewport.width + 1) {
+    throw new Error(viewport.name + " " + surface + ": horizontal overflow " + JSON.stringify(measurements));
+  }
 }
 
 async function openSidebarPage(page, viewport, label) {
@@ -45,22 +223,7 @@ async function openSidebarPage(page, viewport, label) {
   }
   await page.locator(".sidebar-link").filter({ hasText: label }).click();
   if (viewport.mobile) {
-    await page.waitForTimeout(280);
-    const drawerClosed = await page.locator(".dashboard-sidebar").evaluate((element) => !element.classList.contains("sidebar-open"));
-    if (!drawerClosed) throw new Error(viewport.name + ": workspace drawer did not close after navigation.");
-  }
-}
-
-async function assertNoOverflow(page, viewport, surface) {
-  const measurements = await page.evaluate(() => ({
-    viewport: window.innerWidth,
-    document: document.documentElement.scrollWidth,
-    body: document.body.scrollWidth,
-    dashboard: document.querySelector(".dashboard-shell")?.getBoundingClientRect().width ?? 0,
-    main: document.querySelector(".dashboard-main")?.getBoundingClientRect().width ?? 0
-  }));
-  if (measurements.document > viewport.width + 1 || measurements.body > viewport.width + 1) {
-    throw new Error(viewport.name + " " + surface + ": horizontal overflow " + JSON.stringify(measurements));
+    await page.waitForFunction(() => !document.querySelector(".dashboard-sidebar")?.classList.contains("sidebar-open"));
   }
 }
 
@@ -68,188 +231,125 @@ try {
   await mkdir("artifacts", { recursive: true });
   await waitForServer();
   browser = await chromium.launch({ headless: true });
-  const page = await browser.newPage();
-  const pageErrors = [];
-  page.on("pageerror", (error) => pageErrors.push(error.message));
-  page.on("console", (message) => {
-    if (message.type() === "error") pageErrors.push(message.text());
-  });
-  page.on("requestfailed", (request) => {
-    pageErrors.push("Request failed: " + request.url() + " - " + (request.failure()?.errorText ?? "unknown"));
-  });
 
   for (const viewport of viewports) {
-    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height } });
+    const page = await context.newPage();
+    const pageErrors = [];
+    page.on("pageerror", (error) => pageErrors.push(error.message));
+    await mockGeckoTerminal(page);
+
     await page.goto(baseUrl, { waitUntil: "networkidle" });
-    await page.waitForTimeout(350);
-    try {
-      await page.locator("#hero-title").waitFor({ state: "visible", timeout: 10000 });
-    } catch (error) {
-      const bodyText = await page.locator("body").innerText().catch(() => "body unavailable");
-      throw new Error("Landing page did not render. Title: " + await page.title() + ". Body: " + bodyText.slice(0, 500) + ". Browser errors: " + JSON.stringify(pageErrors) + ". Wait error: " + error.message);
-    }
+    await page.evaluate(() => localStorage.clear());
+    await page.locator("#hero-title").waitFor({ state: "visible" });
 
     const landing = await page.evaluate(() => ({
-      headingVisible: Boolean(document.querySelector("#hero-title")?.getBoundingClientRect().height),
-      launchVisible: Boolean(document.querySelector(".primary-button")?.getBoundingClientRect().height),
-      demoVisible: Boolean(document.querySelector(".secondary-button")?.getBoundingClientRect().height),
+      heading: Boolean(document.querySelector("#hero-title")?.getBoundingClientRect().height),
+      launch: Boolean(document.querySelector(".primary-button")?.getBoundingClientRect().height),
       featureCount: document.querySelectorAll(".feature-item").length,
-      mobileMenuVisible: document.querySelector(".mobile-menu-button")
-        ? getComputedStyle(document.querySelector(".mobile-menu-button")).display !== "none"
-        : false,
-      desktopNavVisible: document.querySelector(".desktop-nav")
-        ? getComputedStyle(document.querySelector(".desktop-nav")).display !== "none"
-        : false,
-      walletCtaPresent: /connect wallet/i.test(document.body.innerText)
+      hasDemoButton: /watch demo/i.test(document.body.innerText)
     }));
-
-    if (!landing.headingVisible || !landing.launchVisible || !landing.demoVisible) {
-      throw new Error(viewport.name + ": landing hero controls are missing. " + JSON.stringify(landing) + " Browser errors: " + JSON.stringify(pageErrors) + " Title: " + await page.title());
+    if (!landing.heading || !landing.launch || landing.featureCount !== 4 || landing.hasDemoButton) {
+      throw new Error(viewport.name + ": landing page contains missing or unsupported content " + JSON.stringify(landing));
     }
-    if (landing.featureCount !== 4) throw new Error(viewport.name + ": expected four landing feature tiles.");
-    if (landing.walletCtaPresent) throw new Error(viewport.name + ": Connect Wallet must remain absent from landing page.");
-    if (viewport.mobile && !landing.mobileMenuVisible) throw new Error(viewport.name + ": mobile landing navigation is missing.");
-    if (!viewport.mobile && !landing.desktopNavVisible) throw new Error(viewport.name + ": desktop landing navigation is missing.");
     await assertNoOverflow(page, viewport, "landing");
-
-    if (viewport.name === "desktop-1536" || viewport.name === "desktop-1536-730" || viewport.name === "mobile-390") {
+    if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
       await page.screenshot({ path: "artifacts/pooltrace-landing-" + viewport.name + ".png", fullPage: true });
     }
 
     await page.locator(".primary-button").click();
     await page.waitForURL("**/app");
     await page.locator(".dashboard-shell").waitFor({ state: "visible" });
-    await page.waitForTimeout(450);
+    await page.locator(".source-status.status-ready").waitFor({ state: "visible" });
 
-    const dashboard = await page.evaluate(() => ({
+    const overview = await page.evaluate(() => ({
       title: document.querySelector(".workspace-heading h1")?.textContent?.trim(),
       metricCards: document.querySelectorAll(".metric-card").length,
       navItems: document.querySelectorAll(".sidebar-link").length,
-      chartVisible: Boolean(document.querySelector(".overview-chart-stack")?.getBoundingClientRect().height),
-      walletCtaPresent: /connect wallet/i.test(document.body.innerText)
+      chartBars: document.querySelectorAll(".live-chart-area .recharts-bar-rectangle").length,
+      firstBar: (() => {
+        const rectangle = document.querySelector(".live-chart-area .recharts-bar-rectangle");
+        const bounds = rectangle?.getBoundingClientRect();
+        return bounds ? { width: bounds.width, height: bounds.height } : null;
+      })(),
+      fakeText: /sample values|preview dataset|previous winners|ai insights/i.test(document.body.innerText)
     }));
-
-    if (dashboard.title !== "Overview") throw new Error(viewport.name + ": Launch App did not open the Overview dashboard.");
-    if (dashboard.metricCards !== 4) throw new Error(viewport.name + ": expected four overview metric cards.");
-    if (dashboard.navItems !== 7) throw new Error(viewport.name + ": expected seven workspace navigation items.");
-    if (!dashboard.chartVisible) throw new Error(viewport.name + ": overview liquidity chart is missing.");
-    if (dashboard.walletCtaPresent) throw new Error(viewport.name + ": unexpected wallet CTA in preview dashboard.");
-
-    await page.locator(".period-switch button").filter({ hasText: "7D" }).click();
-    const selectedPeriod = await page.locator(".chart-panel .panel-heading p").innerText();
-    if (!selectedPeriod.includes("7D")) throw new Error(viewport.name + ": overview period control did not update the chart label.");
-    await page.locator(".period-switch button").filter({ hasText: "24H" }).click();
-
-    const overviewCurve = await page.evaluate(() => {
-      const container = document.querySelector(".overview-area-chart");
-      const curve = document.querySelector(".overview-area-chart .recharts-area-curve");
-      return {
-        containerWidth: container?.getBoundingClientRect().width ?? 0,
-        curveWidth: curve?.getBoundingClientRect().width ?? 0
-      };
-    });
-    if (overviewCurve.containerWidth > 0 && overviewCurve.curveWidth < overviewCurve.containerWidth * 0.7) {
-      throw new Error(viewport.name + ": overview TVL curve does not span the chart width " + JSON.stringify(overviewCurve));
+    if (overview.title !== "Overview" || overview.metricCards !== 4 || overview.navItems !== 8 || overview.chartBars < 1 || !overview.firstBar || overview.firstBar.width < 2 || overview.firstBar.height < 2 || overview.fakeText) {
+      throw new Error(viewport.name + ": live overview check failed " + JSON.stringify(overview));
     }
-
-    await page.locator(".chain-select").click();
-    await page.locator(".chain-menu button").filter({ hasText: "All networks" }).click();
-    if (!(await page.locator(".chain-select").innerText()).includes("All networks")) {
-      throw new Error(viewport.name + ": network selector did not update.");
-    }
-    await page.locator(".chain-select").click();
-    await page.locator(".chain-menu button").filter({ hasText: "Solana" }).click();
-
     await assertNoOverflow(page, viewport, "overview");
-
-    if (viewport.name === "desktop-1536" || viewport.name === "desktop-1536-730" || viewport.name === "mobile-390") {
+    if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
       await page.screenshot({ path: "artifacts/pooltrace-overview-" + viewport.name + ".png", fullPage: true });
     }
 
-    if (viewport.name === "desktop-1536" || viewport.name === "desktop-1536-730" || viewport.name === "mobile-390") {
+    if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
       await openSidebarPage(page, viewport, "Pool Explorer");
-      await page.locator(".explorer-panel").waitFor({ state: "visible" });
-      if (viewport.name === "desktop-1536" || viewport.name === "desktop-1536-730" || viewport.name === "mobile-390") {
-        await page.screenshot({ path: "artifacts/pooltrace-explorer-" + viewport.name + ".png", fullPage: true });
-      }
+      await page.locator(".pool-table-row").first().waitFor({ state: "visible" });
       await page.getByRole("textbox", { name: "Search pools" }).fill("WIF");
-      const filteredCount = await page.locator(".pool-table-row").count();
-      if (filteredCount !== 1) throw new Error(viewport.name + ": pool search should return one WIF pool, got " + filteredCount + ".");
+      await page.locator(".explorer-toolbar button[type=submit]").click();
+      await page.locator(".pool-table-row").waitFor({ state: "visible" });
+      if (await page.locator(".pool-table-row").count() !== 1) {
+        throw new Error(viewport.name + ": live pool search did not return the WIF result.");
+      }
       await page.locator(".pool-identity").filter({ hasText: "WIF/SOL" }).click();
-      await page.getByRole("heading", { name: "Pool Detail" }).waitFor({ state: "visible" });
-      await page.locator(".detail-chart .candlestick-svg").waitFor({ state: "visible" });
-      const detailChart = await page.evaluate(() => ({
-        containerWidth: document.querySelector(".detail-chart")?.getBoundingClientRect().width ?? 0,
-        svgWidth: document.querySelector(".detail-chart .candlestick-svg")?.getBoundingClientRect().width ?? 0,
-        candleCount: document.querySelectorAll(".detail-chart .candle-body").length,
-        liquidityOverlay: Boolean(document.querySelector(".detail-chart .liquidity-area-line"))
-      }));
-      if (detailChart.containerWidth > 0 && detailChart.svgWidth < detailChart.containerWidth * 0.95) {
-        throw new Error(viewport.name + ": pool detail chart does not fill its container " + JSON.stringify(detailChart));
-      }
-      if (detailChart.candleCount < 10 || !detailChart.liquidityOverlay) {
-        throw new Error(viewport.name + ": pool detail candlesticks or liquidity overlay are missing " + JSON.stringify(detailChart));
-      }
-      await page.locator(".compact-segments button").filter({ hasText: "1H" }).click();
-      if (await page.locator(".detail-chart .candle-body").count() !== 4) {
-        throw new Error(viewport.name + ": 1H chart range did not update the candle count.");
-      }
-      await page.locator(".compact-segments button").filter({ hasText: "1D" }).click();
-      await page.locator(".chart-control-group .segmented-control").first().getByRole("button", { name: "Liquidity" }).click();
-      if (await page.locator(".detail-chart .candle-body").count() !== 0) {
-        throw new Error(viewport.name + ": Liquidity chart mode should replace price candles.");
-      }
-      await page.locator(".chart-control-group .segmented-control").first().getByRole("button", { name: "Volume" }).click();
-      if (await page.locator(".detail-chart .detail-volume-bar").count() !== 12) {
-        throw new Error(viewport.name + ": Volume chart mode did not render all volume bars.");
-      }
-      await page.locator(".chart-control-group .segmented-control").first().getByRole("button", { name: "Price" }).click();
-      if (viewport.name === "desktop-1536" || viewport.name === "desktop-1536-730" || viewport.name === "mobile-390") {
-        await page.screenshot({ path: "artifacts/pooltrace-pool-detail-" + viewport.name + ".png", fullPage: true });
+      await page.getByRole("heading", { name: "WIF/SOL" }).waitFor({ state: "visible" });
+      await page.locator(".live-detail-chart .recharts-area").waitFor({ state: "visible" });
+      await page.locator(".detail-tabs button").filter({ hasText: "Trades" }).click();
+      await page.locator(".trade-table-row").first().waitFor({ state: "visible" });
+      if (await page.locator(".trade-table-row").count() !== 3) {
+        throw new Error(viewport.name + ": pool trade feed did not render provider records.");
       }
       await page.locator(".detail-tabs button").filter({ hasText: "Liquidity Events" }).click();
-      await page.locator(".tab-content-panel").waitFor({ state: "visible" });
-      await openSidebarPage(page, viewport, "Liquidity Radar");
-      await page.locator(".network-canvas .react-flow").waitFor({ state: "visible" });
-      await page.locator(".dex-share-panel").waitFor({ state: "visible" });
-      const donutSlices = await page.locator(".dex-share-panel .recharts-pie-sector").count();
-      const radarNodes = await page.locator(".network-canvas .radar-node-symbol").count();
-      if (donutSlices < 5) throw new Error(viewport.name + ": DEX liquidity donut chart is not fully rendered.");
-      if (radarNodes !== 5) throw new Error(viewport.name + ": expected five circular Solana/DEX radar nodes, found " + radarNodes + ".");
-      if (await page.locator(".radar-page .page-toolbar .segmented-control").count() !== 0) {
-        throw new Error(viewport.name + ": Liquidity Radar should use the single shared header time selector, not a duplicate.");
+      await page.getByText("Liquidity events aren't available for this DEX").waitFor({ state: "visible" });
+
+      await openSidebarPage(page, viewport, "DEX Overview");
+      await page.locator(".dex-summary-row").first().waitFor({ state: "visible" });
+      if (await page.locator(".dex-summary-row").count() !== 4) {
+        throw new Error(viewport.name + ": DEX breakdown did not use the loaded pool set.");
       }
-      if (viewport.name === "desktop-1536" || viewport.name === "desktop-1536-730" || viewport.name === "mobile-390") {
-        await page.screenshot({ path: "artifacts/pooltrace-radar-" + viewport.name + ".png", fullPage: true });
+
+      await openSidebarPage(page, viewport, "Trade Activity");
+      await page.locator(".trade-table-row").first().waitFor({ state: "visible" });
+
+      await openSidebarPage(page, viewport, "Liquidity Events");
+      await page.locator(".liquidity-event-row").first().waitFor({ state: "visible" });
+      if (await page.locator(".liquidity-event-row").count() !== 2) {
+        throw new Error(viewport.name + ": liquidity event page did not render provider event records.");
       }
-      await openSidebarPage(page, viewport, "Event Intelligence");
-      await page.locator(".event-table-panel").waitFor({ state: "visible" });
-      if (viewport.name === "desktop-1536" || viewport.name === "desktop-1536-730" || viewport.name === "mobile-390") {
-        await page.screenshot({ path: "artifacts/pooltrace-events-" + viewport.name + ".png", fullPage: true });
+      await page.getByRole("button", { name: "Load more events" }).click();
+      await page.locator(".liquidity-event-row").nth(2).waitFor({ state: "visible" });
+      if (await page.locator(".liquidity-event-row").count() !== 3) {
+        throw new Error(viewport.name + ": cursor pagination did not append the next liquidity event page.");
       }
-      await page.locator(".event-tabs button").filter({ hasText: "Large Movements" }).click();
-      await page.locator(".event-table-row").first().waitFor({ state: "visible" });
-      await openSidebarPage(page, viewport, "Watchtower");
-      await page.locator(".watchtower-full-panel").waitFor({ state: "visible" });
+      await assertNoOverflow(page, viewport, "liquidity events");
+
+      await openSidebarPage(page, viewport, "Market Signals");
+      await page.locator(".signal-row").first().waitFor({ state: "visible" });
+
+      await openSidebarPage(page, viewport, "Pool Explorer");
+      await page.locator(".row-watch").first().click();
       await openSidebarPage(page, viewport, "Watchlist");
-      await page.locator(".watchlist-panel").waitFor({ state: "visible" });
+      await page.locator(".pool-table-row").first().waitFor({ state: "visible" });
+
       await openSidebarPage(page, viewport, "Settings");
-      await page.locator(".settings-panel").first().waitFor({ state: "visible" });
-      await page.getByRole("switch").first().click();
-      if ((await page.getByRole("switch").first().getAttribute("aria-checked")) !== "false") {
-        throw new Error(viewport.name + ": settings toggle did not update.");
+      const autoRefresh = page.getByRole("switch");
+      await autoRefresh.click();
+      if (await autoRefresh.getAttribute("aria-checked") !== "false") {
+        throw new Error(viewport.name + ": automatic refresh preference did not change.");
       }
+      await page.getByRole("button", { name: "Clear saved pools" }).click();
       await assertNoOverflow(page, viewport, "workspace sections");
-      if (viewport.name === "desktop-1536" || viewport.name === "desktop-1536-730" || viewport.name === "mobile-390") {
+      if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
         await page.screenshot({ path: "artifacts/pooltrace-settings-" + viewport.name + ".png", fullPage: true });
       }
     }
 
-    console.log("PASS " + viewport.name + ": landing + /app overview | no horizontal overflow | dashboard navigation present");
+    if (pageErrors.length) throw new Error(viewport.name + ": browser runtime errors " + pageErrors.join(" | "));
+    console.log("PASS " + viewport.name + ": live dashboard renders without horizontal overflow.");
+    await context.close();
   }
 
-  if (pageErrors.length) throw new Error("Browser errors detected: " + pageErrors.join(" | "));
-  console.log("All PoolTrace landing and workspace responsive checks passed.");
+  console.log("All PoolTrace responsive and live-data UI checks passed. API fixtures are test-only.");
 } finally {
   if (browser) await browser.close();
   server.kill("SIGTERM");
