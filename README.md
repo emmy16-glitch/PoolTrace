@@ -1,15 +1,17 @@
 # PoolTrace
 
-PoolTrace is a Solana DEX pool dashboard powered by live GeckoTerminal API v2 data.
+PoolTrace is a Solana DEX pool analytics dashboard built around live market data and verified pool activity.
 
 ## What currently works
 
-- Live Solana top-pool discovery, ordered by reported 24-hour volume
-- GeckoTerminal pool search for Solana tokens and pool names
+- Live Solana top-pool discovery and pool search through GeckoTerminal API v2
 - Pool filters for DEX, minimum liquidity, and minimum 24-hour volume
 - Current pool liquidity, 24-hour volume, base-token price, price change, age, and transaction counts when supplied by the provider
 - Pool-specific historical price and volume charts from real OHLCV candles
-- Pool-specific recent trade feed with transaction links to Solscan
+- Pool-specific recent trade feed with wallet addresses and Solscan transaction links
+- Liquidity additions and removals for supported PumpSwap and Meteora DAMM v2 pools through CoinGecko Pro API
+- Event filters by add/remove type and minimum USD value
+- Cursor-based liquidity-event pagination
 - DEX liquidity and volume summaries calculated from the pools currently returned by the API
 - Browser-persisted watchlist addresses, refreshed from the provider
 - Transparent market signals calculated from explicit thresholds on provider-reported metrics
@@ -17,27 +19,43 @@ PoolTrace is a Solana DEX pool dashboard powered by live GeckoTerminal API v2 da
 
 ## Data integrity rules
 
-- The frontend contains no sample market figures or fabricated pool, trade, event, or alert records.
+- The production frontend contains no sample market figures or fabricated pool, trade, event, or alert records.
 - Missing provider fields display as unavailable; they are not silently converted to zero.
 - Totals and DEX shares are explicitly scoped to the pools returned by the current API response. They are not presented as total Solana-wide TVL.
 - Net buy volume is labelled as trading flow, not liquidity-provider flow.
-- The public GeckoTerminal API does not provide the LP add/remove event history or historical TVL snapshots used by some analytics products. PoolTrace does not simulate those features.
+- Liquidity-event support is currently limited to Solana PumpSwap and Meteora DAMM v2 pools. Other DEXes are shown as unsupported; swap transactions are never relabelled as LP add/remove events.
+- CoinGecko liquidity-event history is available from May 2026 onward.
+- Liquidity event amounts are positive token quantities; the event `kind` field determines whether liquidity was added or removed.
 - Risk scores, holder analytics, AI insights, and cross-pool LP event detection are not shown because they are not currently backed by a verified data source.
 - Market signals are threshold-based observations, not security audits or exploit detections.
+- Historical TVL snapshots are not currently available in PoolTrace.
 
-## Data provider
+## Data providers
 
-PoolTrace uses the public GeckoTerminal API v2:
+### GeckoTerminal public API v2
+
 - Base URL: https://api.geckoterminal.com/api/v2
 - Network: `solana`
+- Used for pool discovery, pool search, pool metrics, OHLCV history, and recent swaps.
 - Provider documentation: https://api.geckoterminal.com/docs/index.html
 
-The public API is beta and rate limited. The dashboard caches responses in memory and only automatically refreshes the top-pool list once per minute. Search and detail requests are user initiated.
+The public endpoint is rate limited. The dashboard caches responses in memory and only automatically refreshes the top-pool list once per minute. Search and detail requests are user initiated.
+
+### CoinGecko Pro on-chain API
+
+- Base URL: https://pro-api.coingecko.com/api/v3
+- Liquidity-events endpoint: `/onchain/networks/solana/pools/{pool_address}/liquidity_events`
+- Requires a CoinGecko Analyst plan or higher.
+- Current Solana DEX coverage: PumpSwap and Meteora DAMM v2.
+- Event history begins in May 2026.
+- Supports add/remove filters, minimum USD value, and cursor pagination.
+
+The API key is read only by the serverless route from `COINGECKO_API_KEY`. It is never bundled into the browser. Configure it in Vercel Project Settings → Environment Variables for the environments where the API route will run. The `.env.example` file documents the variable name; do not commit a real key.
 
 ## Stack
 
 - React 18 and Vite 6
-- React Router
+- Vercel Node.js serverless API route for protected CoinGecko Pro requests
 - Recharts
 - Phosphor Icons
 
@@ -45,11 +63,12 @@ The public API is beta and rate limited. The dashboard caches responses in memor
 
 1. Install Node.js 20 or newer.
 2. Run `npm install`.
-3. Run `npm run dev`.
-4. Open the local URL printed by Vite.
+3. Run `npm run dev` for the Vite frontend.
+4. To test the serverless API route locally, use the Vercel development runtime (`npx vercel dev`) with `COINGECKO_API_KEY` set in your local environment.
 
 ## Build and checks
 
 - `npm run build` creates the production build in `dist`.
-- `npm run preview` serves the production build locally.
-- `npm run test:responsive` runs responsive UI checks with provider responses mocked only inside the test runner. These fixtures are not bundled into the product.
+- `npm run test:api` tests the serverless route, input validation, provider errors, and DEX mapping using test-only fixtures.
+- `npm run test:responsive` runs desktop, tablet, and mobile UI checks. Browser API fixtures are isolated to the test runner and are not bundled into production.
+- `npm test` runs the API and responsive test suites.
