@@ -370,10 +370,12 @@ try {
         throw new Error(viewport.name + ": advanced trade activity summary did not render.");
       }
       await page.locator(".trade-table-toolbar select").first().selectOption("buy");
+      await page.waitForFunction(() => document.querySelectorAll(".trade-table-row").length === 2);
       if (await page.locator(".trade-table-row").count() !== 2) {
         throw new Error(viewport.name + ": buy-side activity filter returned an unexpected row count.");
       }
       await page.locator(".trade-table-toolbar select").first().selectOption("all");
+      await page.waitForFunction(() => document.querySelectorAll(".trade-table-row").length === 3);
       if (viewport.name === "mobile-390") {
         await page.screenshot({ path: "artifacts/pooltrace-trades-mobile-390.png", fullPage: true });
       }
