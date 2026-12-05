@@ -1,0 +1,155 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  buildLiquidityIntelligence,
+  scanSupportedPoolLiquidityEvents
+} from "../src/services/liquidityIntelligence.js";
+
+function pool(address, dex, liquidityUsd) {
+  return { address, dex, dexId: dex.toLowerCase().replaceAll(" ", "_"), pair: address, liquidityUsd };
+}
+
+function event(id, kind, timestamp, volumeUsd, sender = "Sender111111111111111111111111111111111") {
+  return { id, kind, timestamp, volumeUsd, sender, txHash: "Tx" + id };
+}
+
+test("flags a material removal using event value against current reported TVL", () => {
+  const firstPool = pool("PoolA111111111111111111111111111111111", "Meteora DAMM v2", 1_000_000);
+  const secondPool = pool("PoolB111111111111111111111111111111111", "PumpSwap", 2_000_000);
+  const removalTime = 1_800_000_000_000;
+  const result = buildLiquidityIntelligence([
+    {
+      pool: firstPool,
+      status: "success",
+      events: [event("remove-a", "remove", removalTime, 120_000)]
+    },
+    {
+      pool: secondPool,
+      status: "success",
+      events: [event("add-b", "add", removalTime + 60 * 60_000, 150_000)]
+    }
+  ], { now: removalTime + 2 * 60 * 60_000 });
+
+  assert.equal(result.largeRemovals.length, 1);
+  assert.equal(result.largeRemovals[0].severity, "high");
+  assert.equal(result.largeRemovals[0].eventToCurrentTvlPct, 12);
+  assert.equal(result.summary.removeVolumeUsd, 120_000);
+  assert.equal(result.summary.addVolumeUsd, 150_000);
+  assert.equal(result.summary.netSampleFlowUsd, 30_000);
+});
+
+test("reports a possible cross-pool pattern only for the same sender removing then adding", () => {
+  const firstPool = pool("PoolA111111111111111111111111111111111", "Meteora DAMM v2", 1_000_000);
+  const secondPool = pool("PoolB111111111111111111111111111111111", "PumpSwap", 2_000_000);
+  const removalTime = 1_800_000_000_000;
+  const sender = "SameSender1111111111111111111111111111111";
+  const result = buildLiquidityIntelligence([
+    {
+      pool: firstPool,
+      status: "success",
+      events: [event("remove-a", "remove", removalTime, 120_000, sender)]
+    },
+    {
+      pool: secondPool,
+      status: "success",
+      events: [event("add-b", "add", removalTime + 90 * 60_000, 110_000, sender)]
+    }
+  ], { now: removalTime + 2 * 60 * 60_000 });
+
+  assert.equal(result.crossPoolSenders.length, 1);
+  assert.equal(result.possibleReallocations.length, 1);
+  assert.equal(result.possibleReallocations[0].elapsedMinutes, 90);
+  assert.match(result.possibleReallocations[0].rule, /transaction sender/);
+});
+
+test("does not infer cross-pool movement from different senders, same-pool events, or events outside six hours", () => {
+  const firstPool = pool("PoolA111111111111111111111111111111111", "Meteora DAMM v2", 1_000_000);
+  const secondPool = pool("PoolB111111111111111111111111111111111", "PumpSwap", 2_000_000);
+  const start = 1_800_000_000_000;
+  const result = buildLiquidityIntelligence([
+    {
+      pool: firstPool,
+      status: "success",
+      events: [
+        event("remove-same-pool", "remove", start, 50_000, "SenderA"),
+        event("add-same-pool", "add", start + 5 * 60_000, 50_000, "SenderA"),
+        event("remove-different", "remove", start + 10 * 60_000, 50_000, "SenderB")
+      ]
+    },
+    {
+      pool: secondPool,
+      status: "success",
+      events: [
+        event("add-different", "add", start + 20 * 60_000, 50_000, "SenderC"),
+        event("add-too-late", "add", start + 7 * 60 * 60_000, 50_000, "SenderB")
+      ]
+    }
+  ], { now: start + 8 * 60 * 60_000 });
+
+  assert.equal(result.possibleReallocations.length, 0);
+});
+
+test("keeps missing TVL and USD values out of size-based alerts", () => {
+  const noTvlPool = pool("PoolNoTvl111111111111111111111111111111", "PumpSwap", null);
+  const knownTvlPool = pool("PoolKnownTvl11111111111111111111111111111", "Meteora DAMM v2", 500_000);
+  const start = 1_800_000_000_000;
+  const result = buildLiquidityIntelligence([
+    {
+      pool: noTvlPool,
+      status: "success",
+      events: [event("unknown-tvl", "remove", start, 100_000)]
+    },
+    {
+      pool: knownTvlPool,
+      status: "success",
+      events: [event("unknown-volume", "remove", start + 1, null)]
+    }
+  ], { now: start + 1000 });
+
+  assert.equal(result.events.length, 2);
+  assert.equal(result.largeRemovals.length, 0);
+  assert.equal(result.summary.removeVolumeUsd, 100_000);
+});
+
+test("scans only the ten highest-liquidity supported pools with bounded concurrency", async () => {
+  const originalFetch = global.fetch;
+  let active = 0;
+  let maximumActive = 0;
+  const requestedAddresses = [];
+  global.fetch = async (url) => {
+    const address = new URL(url, "https://pooltrace.test").pathname.split("/pools/")[1].split("/")[0];
+    requestedAddresses.push(address);
+    active += 1;
+    maximumActive = Math.max(maximumActive, active);
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    active -= 1;
+    return {
+      ok: true,
+      headers: { get: () => null },
+      async json() { return { data: [], meta: { next_cursor: null } }; }
+    };
+  };
+
+  try {
+    const supported = Array.from({ length: 12 }, (_, index) =>
+      pool("Supported" + index + "1111111111111111111111111111", "PumpSwap", (12 - index) * 1000)
+    );
+    const unsupported = pool("Unsupported111111111111111111111111111", "Raydium", 99_000_000);
+    const result = await scanSupportedPoolLiquidityEvents(
+      [...supported, unsupported],
+      { limit: 10, concurrency: 2, perPage: 50 }
+    );
+
+    assert.equal(result.supportedPoolCount, 12);
+    assert.equal(result.selectedPoolCount, 10);
+    assert.equal(result.scannedPoolCount, 10);
+    assert.equal(requestedAddresses.length, 10);
+    assert.ok(maximumActive <= 2);
+    assert.ok(maximumActive >= 2);
+    assert.ok(!requestedAddresses.includes(unsupported.address));
+    assert.ok(requestedAddresses.includes(supported[0].address));
+    assert.ok(!requestedAddresses.includes(supported[11].address));
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
