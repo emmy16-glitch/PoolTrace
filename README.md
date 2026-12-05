@@ -84,6 +84,27 @@ The public endpoint is rate limited. The dashboard caches responses in memory an
 
 The API key is read only by the serverless route from `COINGECKO_API_KEY`. It is never bundled into the browser. Configure it in Vercel Project Settings → Environment Variables for the environments where the API route will run. The `.env.example` file documents the variable name; do not commit a real key.
 
+
+## How CoinGecko API is used
+
+CoinGecko data is part of the product workflow, not a decorative price feed:
+
+- GeckoTerminal API v2 supplies the live Solana pool universe, pool metrics, OHLCV history, and recent swap records used by Overview, Pool Explorer, DEX Overview, Pool Detail, and Trade Activity.
+- CoinGecko Onchain API supplies the add/remove liquidity-event records used by Liquidity Events and the new cross-pool Liquidity Radar.
+- Liquidity Radar uses event direction, USD event value, timestamp, transaction sender, transaction hash, and pool address to create transparent monitoring observations and a reviewable evidence timeline.
+- Protected Analyst+ requests pass through Vercel serverless functions. API keys are server-side only and are never exposed in browser bundles or committed to Git.
+- CoinGecko attribution is visible in the landing page and workspace header and links to the official API page.
+
+## How Solana is used
+
+PoolTrace is built around actual Solana DEX pools and Solana transaction references:
+
+- The active network is Solana (network ID: solana) and all pool/token addresses in the live workspace are Solana addresses returned by the data provider.
+- Liquidity-event and swap records refer to Solana transactions and transaction-sender addresses.
+- Event and sender links open the corresponding transaction/address views in Solscan so a user can independently inspect the on-chain evidence.
+- Liquidity Radar correlates provider-reported event records across supported Solana pools; it does not claim beneficial wallet ownership or prove that funds moved directly between pools.
+- The current product is read-only. It does not request wallet signatures, submit transactions, or custody user assets.
+
 ## Stack
 
 - React 18 and Vite 6
