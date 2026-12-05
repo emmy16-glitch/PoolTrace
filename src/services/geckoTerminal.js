@@ -5,6 +5,7 @@ const CACHE_TTL_MS = 55_000;
 const responseCache = new Map();
 
 function number(value) {
+  if (value === null || value === undefined || value === "") return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
 }
