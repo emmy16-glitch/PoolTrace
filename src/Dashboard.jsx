@@ -795,7 +795,18 @@ export default function Dashboard() {
   const [fetchedAt, setFetchedAt] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
-  useEffect(() => {\n    const controller = new AbortController();\n    let active = true;\n    setDataStatus("loading");\n    fetchSolanaPools({ signal: controller.signal })\n      .then((result) => { if (active) { setLivePools(result.pools); setFetchedAt(result.fetchedAt); setDataStatus("ready"); } })\n      .catch((error) => { if (active && error.name !== "AbortError") setDataStatus("error"); });\n    return () => { active = false; controller.abort(); };\n  }, [refreshKey]);\n\n  const title = activePage === "pool-detail" ? "Pool Detail" : PAGE_COPY[activePage][0];
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    setDataStatus("loading");
+    fetchSolanaPools({ signal: controller.signal })
+      .then((result) => { if (active) { setLivePools(result.pools); setFetchedAt(result.fetchedAt); setDataStatus("ready"); } })
+      .catch((error) => { if (active && error.name !== "AbortError") setDataStatus("error"); });
+    const refreshTimer = window.setInterval(() => setRefreshKey((key) => key + 1), 60000);
+    return () => { active = false; controller.abort(); window.clearInterval(refreshTimer); };
+  }, [refreshKey]);
+
+  const title = activePage === "pool-detail" ? "Pool Detail" : PAGE_COPY[activePage][0];
   const subtitle = activePage === "pool-detail" ? "Pool analytics and liquidity activity" : PAGE_COPY[activePage][1];
   const activeNav = activePage === "pool-detail" ? "explorer" : activePage;
 
