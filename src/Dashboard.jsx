@@ -721,11 +721,14 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
   const [detail, setDetail] = useState(pool);
   const [candles, setCandles] = useState([]);
   const [chartStatus, setChartStatus] = useState("loading");
+  const [chartRefreshKey, setChartRefreshKey] = useState(0);
+  const [copyStatus, setCopyStatus] = useState("idle");
   const isSaved = watchlist.includes(pool.address);
 
   useEffect(() => {
     setDetail(pool);
     setActiveTab("Overview");
+    setCopyStatus("idle");
   }, [pool.address]);
 
   useEffect(() => {
@@ -745,11 +748,27 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
         if (error.name !== "AbortError") setChartStatus("error");
       });
     return () => controller.abort();
-  }, [pool.address, chartPeriod]);
+  }, [pool.address, chartPeriod, chartRefreshKey]);
 
   const chartData = useMemo(() => candles.filter((candle) =>
     chartMetric === "Price" ? candle.close !== null : candle.volumeUsd !== null
   ), [candles, chartMetric]);
+
+  const copyPoolAddress = async () => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard access is unavailable.");
+      await navigator.clipboard.writeText(detail.address);
+      setCopyStatus("success");
+    } catch {
+      setCopyStatus("error");
+    }
+  };
+
+  useEffect(() => {
+    if (copyStatus === "idle") return undefined;
+    const timer = window.setTimeout(() => setCopyStatus("idle"), 2400);
+    return () => window.clearTimeout(timer);
+  }, [copyStatus]);
 
   return (
     <div className="page-content pool-detail-page">
@@ -758,18 +777,20 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
           <button className="back-button" type="button" onClick={onBack} aria-label="Back to pool explorer"><ArrowLeft size={18} /></button>
           <PairAvatar pair={detail.pair} />
           <div><h2>{detail.pair}</h2><span className="detail-dex"><i />{detail.dex} · Solana</span></div>
-          <button className={"star-button " + (isSaved ? "is-saved" : "")} type="button" onClick={() => onToggleWatch(pool.address)} aria-label={isSaved ? "Remove from watchlist" : "Add to watchlist"}><Star size={18} weight={isSaved ? "fill" : "regular"} /></button>
         </div>
         <div className="pool-price-block"><span>Base token price</span><strong>{formatPrice(detail.priceUsd)}</strong><ChangePill value={detail.priceChange24h} /></div>
         <div className="detail-actions">
           <button className={"outline-button " + (isSaved ? "saved-button" : "")} type="button" onClick={() => onToggleWatch(pool.address)}>{isSaved ? <Check size={15} /> : <Star size={15} />} {isSaved ? "Saved" : "Save pool"}</button>
-          <button className="outline-button" type="button" onClick={() => navigator.clipboard?.writeText(window.location.href)}><ShareNetwork size={15} /> Copy page link</button>
+          <button className="outline-button" type="button" onClick={copyPoolAddress}>
+            <Copy size={15} aria-hidden="true" /> {copyStatus === "success" ? "Address copied" : "Copy address"}
+          </button>
+          {copyStatus !== "idle" && <span className={"copy-feedback" + (copyStatus === "error" ? " is-error" : "")} role="status">{copyStatus === "success" ? "Pool address copied." : "Clipboard access is unavailable."}</span>}
         </div>
       </div>
 
       <nav className="detail-tabs" aria-label="Pool detail sections">
         {["Overview", "Trades", "Liquidity Events"].map((tab) => (
-          <button key={tab} className={activeTab === tab ? "active" : ""} type="button" onClick={() => setActiveTab(tab)}>{tab}</button>
+          <button key={tab} className={activeTab === tab ? "active" : ""} type="button" aria-pressed={activeTab === tab} onClick={() => setActiveTab(tab)}>{tab}</button>
         ))}
       </nav>
 
@@ -779,17 +800,17 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
             <div className="detail-chart-toolbar">
               <div><h3>{chartMetric === "Price" ? "Historical price" : "Historical trading volume"}</h3><p>OHLCV history returned by GeckoTerminal · USD</p></div>
               <div className="chart-control-group">
-                <div className="segmented-control">
-                  {["Price", "Volume"].map((metric) => <button key={metric} className={chartMetric === metric ? "active" : ""} type="button" onClick={() => setChartMetric(metric)}>{metric}</button>)}
+                <div className="segmented-control" role="group" aria-label="Chart metric">
+                  {["Price", "Volume"].map((metric) => <button key={metric} className={chartMetric === metric ? "active" : ""} type="button" aria-pressed={chartMetric === metric} onClick={() => setChartMetric(metric)}>{metric}</button>)}
                 </div>
-                <div className="segmented-control compact-segments">
-                  {["24H", "7D", "30D"].map((period) => <button key={period} className={chartPeriod === period ? "active" : ""} type="button" onClick={() => setChartPeriod(period)}>{period}</button>)}
+                <div className="segmented-control compact-segments" role="group" aria-label="Chart period">
+                  {["24H", "7D", "30D"].map((period) => <button key={period} className={chartPeriod === period ? "active" : ""} type="button" aria-pressed={chartPeriod === period} onClick={() => setChartPeriod(period)}>{period}</button>)}
                 </div>
               </div>
             </div>
             <div className="chart-area detail-chart live-detail-chart">
               {chartStatus === "loading" ? <EmptyState title="Loading historical data" description="Fetching real OHLCV candles." /> :
-                chartStatus === "error" ? <EmptyState title="Historical data unavailable" description="The provider could not return OHLCV data for this pool." /> :
+                chartStatus === "error" ? <EmptyState title="Historical data unavailable" description="The provider could not return OHLCV data for this pool." action="Try again" onAction={() => setChartRefreshKey((value) => value + 1)} icon={WarningCircle} /> :
                   chartStatus === "empty" ? <EmptyState title="No candles returned" description="This pool has no historical candles for the selected period." /> :
                     <ResponsiveContainer width="100%" height="100%">
                       {chartMetric === "Price" ? (
