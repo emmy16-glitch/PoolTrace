@@ -200,3 +200,32 @@ export function summarizeTradeActivity(trades = []) {
     largestTradeUsd: largest
   };
 }
+
+
+export function buildPoolConcentration(pools = []) {
+  const records = Array.isArray(pools) ? pools : [];
+  const eligible = records
+    .filter((pool) => finite(pool?.liquidityUsd) && pool.liquidityUsd > 0)
+    .sort((a, b) => b.liquidityUsd - a.liquidityUsd);
+  const totalLiquidityUsd = eligible.reduce((sum, pool) => sum + pool.liquidityUsd, 0);
+  const shares = totalLiquidityUsd > 0
+    ? eligible.map((pool) => (pool.liquidityUsd / totalLiquidityUsd) * 100)
+    : [];
+
+  return {
+    poolCount: records.length,
+    tvlPoolCount: eligible.length,
+    totalLiquidityUsd: totalLiquidityUsd > 0 ? totalLiquidityUsd : null,
+    topPoolSharePct: shares[0] ?? null,
+    topFiveSharePct: shares.length
+      ? shares.slice(0, 5).reduce((sum, share) => sum + share, 0)
+      : null,
+    hhi: shares.length
+      ? shares.reduce((sum, share) => sum + (share * share), 0)
+      : null,
+    topPools: eligible.slice(0, 5).map((pool) => ({
+      ...pool,
+      sharePct: (pool.liquidityUsd / totalLiquidityUsd) * 100
+    }))
+  };
+}
