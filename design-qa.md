@@ -26,7 +26,7 @@
 
 - Historical TVL charts and liquidity history: the current OHLCV endpoint supplies price and volume candles, not historical TVL snapshots.
 - Holder distribution, holder concentration, and holder analytics: no verified holder-data source is integrated.
-- Cross-pool liquidity-provider links and wallet clustering: no verified cross-pool LP event dataset is integrated.
+- Beneficial LP identity and wallet clustering: not inferred. Liquidity Radar reports same transaction-sender patterns from provider event records, not verified LP ownership or proof of funds moving between pools.
 - AI insights, exploit detection, security scores, and automated risk grades: no verified source or validated model is integrated.
 - Push, email, and external alert delivery: the current Market Signals page is informational and does not claim to notify users.
 - Wallet connection and wallet-specific actions: not part of the current live-data implementation.
@@ -71,3 +71,63 @@ The browser checks verify:
 ## Current verification status
 
 This document describes the target and automated checks. A feature is marked verified only after the latest branch's own build, API tests, responsive tests, and review complete successfully.
+
+
+## Hardening additions
+
+- [x] Overview data-quality panel: coverage for liquidity, volume, price, price change, transactions, and net trading flow; freshness and duplicate-address visibility.
+- [x] Market Signals: separate evidence and threshold for each observation; adds transaction-count skew without implying volume imbalance.
+- [x] Pool Explorer: null-safe minimum filters and client-side sorting by volume, liquidity, absolute price movement, or newest pool.
+- [x] Provider resilience: bounded cache, retry/backoff for transient failures, stale-data fallback with an explicit stale state, and hidden-tab refresh pause.
+- [x] CoinGecko key handling: server-side Demo/Paid plan detection, correct authentication headers and base URLs, and clear Analyst+ plan messaging.
+- [x] Deployment safety: Vercel Git deployment is disabled for the hardening work branch; production main is not changed.
+
+
+- [x] Freshness policy is endpoint-aware: cached pool lists/search/watchlists are labelled stale; pool detail, candles and trades do not silently reuse stale records.
+- [x] Rate-limit handling respects short Retry-After values and avoids retrying early when the provider asks for a longer wait.
+
+
+## Expanded research workflow checks
+
+- [x] Pool Explorer requests subsequent provider pages on demand, caps discovery at ten pages, and removes duplicate pool addresses.
+- [x] Cross-pool comparison supports a maximum of three selected pools and displays only provider-backed or explicitly derived metrics.
+- [x] Liquidity concentration reports top-pool share, top-five share, and loaded-set HHI; labels explicitly prevent network-wide interpretation.
+- [x] Trade Activity summarizes only returned records, exposes buy/sell counts and known volume coverage, and supports side, minimum-size, and sort controls.
+- [x] Vercel SPA rewrites cover /app and nested /app/* paths without matching /api routes.
+- [x] A sensitive Preview-only CoinGecko API key environment variable is configured for the hardening branch; the value is not exposed in repository files and Production settings remain unchanged.
+
+The hardening branch remains isolated and is not deployed or merged as part of this work.
+
+
+## Long Tail hackathon feature: Liquidity Radar
+
+- [x] New Liquidity Radar workspace is a distinct feature, not a landing-page reskin.
+- [x] Scans up to ten supported pools ordered by current reported TVL, with at most two event requests in flight.
+- [x] Retrieves up to 50 recent CoinGecko liquidity events per pool and reports page/scan coverage.
+- [x] Large-removal observations require both a minimum event USD value and a minimum event-to-current-reported-TVL ratio.
+- [x] Possible cross-pool reallocation requires the same transaction sender to remove in one pool and later add in another within six hours.
+- [x] Sender matching is explicitly not described as beneficial LP identity, wallet clustering, or proof that the same funds moved.
+- [x] Event rows link to Solscan transaction and sender references.
+- [x] Missing TVL, missing event values, failed requests, and partial scan results remain explicit.
+- [x] Test fixtures for the Liquidity Radar exist only in the Playwright test runner and are not bundled into production.
+- [ ] Verify live CoinGecko Analyst+ event access in the deployed preview.
+- [ ] Record a real-data end-to-end demo and complete final submission materials.
+
+- [x] Liquidity Radar exports a UTF-8 CSV evidence report with source attribution, pool/event metadata, sender, transaction hash, and Solscan URLs.
+- [x] CSV output escapes commas and quotes and preserves a header-only report for an empty event sample.
+
+
+## Product-wide visual and interaction refresh
+
+- [x] Shared visual tokens are loaded after the landing and workspace styles.
+- [x] Landing page hierarchy, CTA language, feature cards, methodology and footer are aligned.
+- [x] Inactive demo-video placeholders are replaced with working platform navigation.
+- [x] Workspace navigation is grouped into Workspace, Explore, Intelligence and Saved.
+- [x] Page headings, buttons, filters, panels, metrics, typography and data-source attribution use shared visual rules.
+- [x] Settings content uses the full workspace width rather than an isolated narrow column.
+- [x] Mobile metric cards, event panels and Liquidity Radar panels use consistent spacing and readable labels.
+- [x] Pool comparison tables collapse into responsive cards, including watchlist and compare actions.
+- [x] Keyboard skip links and visible focus styles are present.
+- [x] Responsive checks verify landing methodology navigation, feature-copy fit, grouped navigation and mobile pool-card layout.
+- [ ] Review the final deployed preview on a real phone and tablet before production promotion.
+

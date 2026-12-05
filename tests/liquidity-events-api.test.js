@@ -1,25 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import liquidityEventsHandler from "../api/solana/pools/[address]/liquidity-events.js";
+import liquidityEventsHandler, { resetApiPlanCacheForTests } from "../api/solana/pools/[address]/liquidity-events.js";
 
 const VALID_ADDRESS = "So11111111111111111111111111111111111111112";
+const originalApiKey = process.env.COINGECKO_API_KEY;
+const originalPlan = process.env.COINGECKO_API_PLAN;
+const originalFetch = global.fetch;
 
 function createResponse() {
   return {
     statusCode: 200,
     headers: {},
     body: null,
-    setHeader(name, value) {
-      this.headers[name] = value;
-    },
-    status(code) {
-      this.statusCode = code;
-      return this;
-    },
-    json(payload) {
-      this.body = payload;
-      return this;
-    }
+    setHeader(name, value) { this.headers[name] = value; },
+    status(code) { this.statusCode = code; return this; },
+    json(payload) { this.body = payload; return this; }
   };
 }
 
@@ -31,65 +26,61 @@ function jsonResponse(status, payload, headers = {}) {
   return {
     ok: status >= 200 && status < 300,
     status,
-    headers: {
-      get(name) {
-        return headers[name] || null;
-      }
-    },
-    async json() {
-      return payload;
-    }
+    headers: { get(name) { return headers[name] || null; } },
+    async json() { return payload; }
   };
 }
 
-const originalApiKey = process.env.COINGECKO_API_KEY;
-const originalFetch = global.fetch;
+function isPing(url) {
+  return url.pathname === "/api/v3/ping";
+}
 
 test.beforeEach(() => {
   process.env.COINGECKO_API_KEY = "test-server-key";
+  delete process.env.COINGECKO_API_PLAN;
+  resetApiPlanCacheForTests();
 });
 
 test.afterEach(() => {
   if (originalApiKey === undefined) delete process.env.COINGECKO_API_KEY;
   else process.env.COINGECKO_API_KEY = originalApiKey;
+  if (originalPlan === undefined) delete process.env.COINGECKO_API_PLAN;
+  else process.env.COINGECKO_API_PLAN = originalPlan;
   global.fetch = originalFetch;
+  resetApiPlanCacheForTests();
 });
 
 test("rejects methods other than GET", async () => {
   const response = createResponse();
   await liquidityEventsHandler(createRequest({ method: "POST" }), response);
-
   assert.equal(response.statusCode, 405);
   assert.equal(response.headers.Allow, "GET");
   assert.equal(response.body.error.code, "METHOD_NOT_ALLOWED");
 });
 
 test("requires a valid Solana pool address", async () => {
+  let fetchCalled = false;
+  global.fetch = async () => { fetchCalled = true; throw new Error("Should not fetch."); };
   const response = createResponse();
   await liquidityEventsHandler(createRequest({ query: { address: "not-a-solana-address" } }), response);
-
   assert.equal(response.statusCode, 400);
   assert.equal(response.body.error.code, "INVALID_POOL_ADDRESS");
+  assert.equal(fetchCalled, false);
 });
 
 test("returns a clear configuration error without exposing a key", async () => {
   delete process.env.COINGECKO_API_KEY;
   let fetchCalled = false;
-  global.fetch = async () => {
-    fetchCalled = true;
-    throw new Error("The provider should not be called.");
-  };
-
+  global.fetch = async () => { fetchCalled = true; throw new Error("The provider should not be called."); };
   const response = createResponse();
   await liquidityEventsHandler(createRequest({ query: { address: VALID_ADDRESS } }), response);
-
   assert.equal(response.statusCode, 503);
   assert.equal(response.body.error.code, "PROVIDER_NOT_CONFIGURED");
   assert.equal(fetchCalled, false);
   assert.equal(JSON.stringify(response.body).includes("test-server-key"), false);
 });
 
-test("validates kind, page size, and minimum USD volume", async () => {
+test("validates event filters before contacting CoinGecko", async () => {
   const cases = [
     [{ kind: "swap" }, "INVALID_EVENT_KIND"],
     [{ per_page: "51" }, "INVALID_PAGE_SIZE"],
@@ -97,19 +88,18 @@ test("validates kind, page size, and minimum USD volume", async () => {
     [{ volume_in_usd_greater_than: "0" }, "INVALID_MINIMUM_VOLUME"],
     [{ volume_in_usd_greater_than: "not-a-number" }, "INVALID_MINIMUM_VOLUME"]
   ];
-
   for (const [extra, code] of cases) {
+    let fetchCalled = false;
+    global.fetch = async () => { fetchCalled = true; throw new Error("Should not fetch."); };
     const response = createResponse();
-    await liquidityEventsHandler(
-      createRequest({ query: { address: VALID_ADDRESS, ...extra } }),
-      response
-    );
+    await liquidityEventsHandler(createRequest({ query: { address: VALID_ADDRESS, ...extra } }), response);
     assert.equal(response.statusCode, 400);
     assert.equal(response.body.error.code, code);
+    assert.equal(fetchCalled, false);
   }
 });
 
-test("forwards filters and cursor to CoinGecko using a server-only API key", async () => {
+test("detects a paid key and forwards filters with the Pro authentication header", async () => {
   let requestUrl;
   let requestOptions;
   const providerPayload = {
@@ -118,7 +108,9 @@ test("forwards filters and cursor to CoinGecko using a server-only API key", asy
   };
 
   global.fetch = async (url, options) => {
-    requestUrl = new URL(url);
+    const parsed = new URL(url);
+    if (isPing(parsed)) return jsonResponse(200, { gecko_says: "(V3) To the Moon!" });
+    requestUrl = parsed;
     requestOptions = options;
     return jsonResponse(200, providerPayload);
   };
@@ -145,44 +137,81 @@ test("forwards filters and cursor to CoinGecko using a server-only API key", asy
   assert.equal(requestOptions.headers.Accept, "application/json");
   assert.deepEqual(response.body, providerPayload);
   assert.match(response.headers["Cache-Control"], /s-maxage=20/);
-  assert.equal(response.headers["X-Data-Source"], "CoinGecko Pro API");
+  assert.equal(response.headers["X-Data-Source"], "CoinGecko Pro Onchain API");
   assert.ok(response.headers["X-Data-Fetched-At"]);
 });
 
-test("returns an empty event array as a valid provider response", async () => {
-  global.fetch = async () => jsonResponse(200, { data: [], meta: { next_cursor: null } });
+test("detects a Demo key and explains that liquidity events require Analyst or higher", async () => {
+  let liquidityRequestCalled = false;
+  global.fetch = async (url) => {
+    const parsed = new URL(url);
+    if (parsed.origin === "https://pro-api.coingecko.com") return jsonResponse(401, {});
+    if (parsed.origin === "https://api.coingecko.com" && isPing(parsed)) return jsonResponse(200, {});
+    liquidityRequestCalled = true;
+    throw new Error("Demo keys must not call the paid liquidity-events endpoint.");
+  };
 
   const response = createResponse();
   await liquidityEventsHandler(createRequest({ query: { address: VALID_ADDRESS } }), response);
+  assert.equal(response.statusCode, 403);
+  assert.equal(response.body.error.code, "PLAN_UPGRADE_REQUIRED");
+  assert.match(response.body.error.message, /Demo key/);
+  assert.equal(liquidityRequestCalled, false);
+});
 
+test("rejects an invalid key without exposing provider authentication details", async () => {
+  global.fetch = async () => jsonResponse(401, {
+    status: { error_message: "API Key Missing: secret provider detail" }
+  });
+  const response = createResponse();
+  await liquidityEventsHandler(createRequest({ query: { address: VALID_ADDRESS } }), response);
+  assert.equal(response.statusCode, 502);
+  assert.equal(response.body.error.code, "PROVIDER_AUTH_FAILED");
+  assert.equal(response.body.error.message.includes("secret provider detail"), false);
+});
+
+test("maps an insufficient paid plan to a clear upgrade message", async () => {
+  global.fetch = async (url) => {
+    if (isPing(new URL(url))) return jsonResponse(200, {});
+    return jsonResponse(403, { status: { error_message: "Plan is insufficient." } });
+  };
+  const response = createResponse();
+  await liquidityEventsHandler(createRequest({ query: { address: VALID_ADDRESS } }), response);
+  assert.equal(response.statusCode, 403);
+  assert.equal(response.body.error.code, "PLAN_UPGRADE_REQUIRED");
+});
+
+test("returns an empty event array as a valid provider response", async () => {
+  global.fetch = async (url) => {
+    if (isPing(new URL(url))) return jsonResponse(200, {});
+    return jsonResponse(200, { data: [], meta: { next_cursor: null } });
+  };
+  const response = createResponse();
+  await liquidityEventsHandler(createRequest({ query: { address: VALID_ADDRESS } }), response);
   assert.equal(response.statusCode, 200);
   assert.deepEqual(response.body.data, []);
   assert.equal(response.body.meta.next_cursor, null);
 });
 
 test("maps a rejected cursor to a refreshable client error", async () => {
-  global.fetch = async () => jsonResponse(400, {
-    status: { error_message: "Invalid or expired cursor." }
-  });
-
+  global.fetch = async (url) => {
+    if (isPing(new URL(url))) return jsonResponse(200, {});
+    return jsonResponse(400, { status: { error_message: "Invalid or expired cursor." } });
+  };
   const response = createResponse();
-  await liquidityEventsHandler(createRequest({
-    query: { address: VALID_ADDRESS, cursor: "expired-cursor" }
-  }), response);
-
+  await liquidityEventsHandler(createRequest({ query: { address: VALID_ADDRESS, cursor: "expired-cursor" } }), response);
   assert.equal(response.statusCode, 422);
   assert.equal(response.body.error.code, "CURSOR_REJECTED");
 });
 
-test("does not leak upstream authentication details", async () => {
-  global.fetch = async () => jsonResponse(401, {
-    status: { error_message: "API Key Missing: secret provider detail" }
-  });
-
+test("returns retry metadata for provider rate limits", async () => {
+  global.fetch = async (url) => {
+    if (isPing(new URL(url))) return jsonResponse(200, {});
+    return jsonResponse(429, {}, { "Retry-After": "30" });
+  };
   const response = createResponse();
   await liquidityEventsHandler(createRequest({ query: { address: VALID_ADDRESS } }), response);
-
-  assert.equal(response.statusCode, 502);
-  assert.equal(response.body.error.code, "PROVIDER_AUTH_FAILED");
-  assert.equal(response.body.error.message.includes("secret provider detail"), false);
+  assert.equal(response.statusCode, 503);
+  assert.equal(response.body.error.code, "PROVIDER_RATE_LIMITED");
+  assert.equal(response.body.error.retryAfter, "30");
 });

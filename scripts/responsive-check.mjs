@@ -139,9 +139,45 @@ async function mockGeckoTerminal(page) {
   await page.route("**/api/solana/pools/*/liquidity-events**", async (route) => {
     const url = new URL(route.request().url());
     const cursor = url.searchParams.get("cursor");
-    const payload = cursor
-      ? { data: [liquidityEvents[2]], meta: { next_cursor: null } }
-      : { data: liquidityEvents.slice(0, 2), meta: { next_cursor: "test-next-cursor" } };
+    const address = url.pathname.split("/api/solana/pools/")[1]?.split("/")[0];
+    const isRadarScan = url.searchParams.get("per_page") === "50";
+    let payload;
+
+    if (isRadarScan) {
+      const removalEvent = {
+        id: "radar-remove-bonk",
+        type: "liquidity_event",
+        attributes: {
+          ...liquidityEvents[1].attributes,
+          tx_from_address: "9ZttLkHn7w4A4v9jLwhsNgXQTS5xTjB5fTUgZwDVpD3b",
+          block_timestamp: "2026-12-05T10:27:18Z",
+          kind: "remove",
+          volume_in_usd: "750000"
+        }
+      };
+      const additionEvent = {
+        id: "radar-add-jup",
+        type: "liquidity_event",
+        attributes: {
+          ...liquidityEvents[0].attributes,
+          tx_from_address: "9ZttLkHn7w4A4v9jLwhsNgXQTS5xTjB5fTUgZwDVpD3b",
+          block_timestamp: "2026-12-05T10:35:18Z",
+          kind: "add",
+          volume_in_usd: "150000"
+        }
+      };
+      const events = address === poolRows[2].address
+        ? [removalEvent]
+        : address === poolRows[3].address
+          ? [additionEvent]
+          : [];
+      payload = { data: events, meta: { next_cursor: null } };
+    } else {
+      payload = cursor
+        ? { data: [liquidityEvents[2]], meta: { next_cursor: null } }
+        : { data: liquidityEvents.slice(0, 2), meta: { next_cursor: "test-next-cursor" } };
+    }
+
     await route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -234,7 +270,7 @@ try {
   browser = await chromium.launch({ headless: true });
 
   for (const viewport of viewports) {
-    const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height } });
+    const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height }, acceptDownloads: true });
     const page = await context.newPage();
     const pageErrors = [];
     page.on("pageerror", (error) => pageErrors.push(error.message));
@@ -248,15 +284,21 @@ try {
       heading: Boolean(document.querySelector("#hero-title")?.getBoundingClientRect().height),
       launch: Boolean(document.querySelector(".primary-button")?.getBoundingClientRect().height),
       featureCount: document.querySelectorAll(".feature-item").length,
-      hasDemoVideo: /demo video/i.test(document.querySelector(".hero-actions")?.textContent || ""),
-      dataSourceLink: [...document.querySelectorAll(".desktop-nav a, .hero-actions a")].some((link) => /data source/i.test(link.textContent || ""))
+      methodologyLink: [...document.querySelectorAll(".desktop-nav a, .mobile-nav a")].some((link) => link.getAttribute("href") === "#methodology"),
+      methodologySection: Boolean(document.querySelector("#methodology")),
+      coinGeckoCredit: [...document.querySelectorAll(".hero-data-credit a")].some((link) =>
+        link.textContent?.trim() === "Data by CoinGecko API" && link.href === "https://www.coingecko.com/en/api"
+      ),
+      featureTextFits: [...document.querySelectorAll(".feature-copy")].every((copy) =>
+        copy.scrollWidth <= copy.clientWidth + 1
+      )
     }));
-    if (!landing.heading || !landing.launch || landing.featureCount !== 4 || !landing.hasDemoVideo || landing.dataSourceLink) {
-      throw new Error(viewport.name + ": landing page contains missing or unsupported content " + JSON.stringify(landing));
+    if (!landing.heading || !landing.launch || landing.featureCount !== 4 || !landing.methodologyLink || !landing.methodologySection || !landing.coinGeckoCredit || !landing.featureTextFits) {
+      throw new Error(viewport.name + ": landing page contains missing content or overflowing feature copy " + JSON.stringify(landing));
     }
     if (viewport.mobile) {
       await page.locator(".mobile-menu-button").click();
-      await page.locator(".mobile-nav .demo-video-placeholder").waitFor({ state: "visible" });
+      await page.locator('.mobile-nav a[href="#methodology"]').waitFor({ state: "visible" });
       await page.locator(".mobile-menu-button").click();
     }
     await assertNoOverflow(page, viewport, "landing");
@@ -268,6 +310,13 @@ try {
     await page.waitForURL("**/app");
     await page.locator(".dashboard-shell").waitFor({ state: "visible" });
     await page.locator(".source-status.status-ready").waitFor({ state: "visible" });
+    const workspaceCredit = page.locator(".workspace-data-credit");
+    if (await workspaceCredit.textContent() !== "Data by CoinGecko API ↗" || !(await workspaceCredit.getAttribute("href"))?.includes("coingecko.com/en/api")) {
+      throw new Error(viewport.name + ": persistent CoinGecko data attribution is missing.");
+    }
+    if (await page.locator(".sidebar-nav-group").count() !== 4 || await page.locator(".sidebar-link").count() !== 9) {
+      throw new Error(viewport.name + ": grouped workspace navigation is incomplete.");
+    }
 
     const overview = await page.evaluate(() => {
       const chartLabels = [...document.querySelectorAll(".live-chart-area .recharts-yAxis .recharts-cartesian-axis-tick-value")]
@@ -291,7 +340,7 @@ try {
         fakeText: /sample values|preview dataset|previous winners|ai insights/i.test(document.body.innerText)
       };
     });
-    if (overview.title !== "Overview" || overview.metricCards !== 4 || overview.navItems !== 8 || overview.chartBars < 1 || overview.chartLabels < 1 || overview.chartLabelsOverlap || !overview.firstBar || overview.firstBar.width < 2 || overview.firstBar.height < 2 || overview.fakeText) {
+    if (overview.title !== "Overview" || overview.metricCards !== 4 || overview.navItems !== 9 || overview.chartBars < 1 || overview.chartLabels < 1 || overview.chartLabelsOverlap || !overview.firstBar || overview.firstBar.width < 2 || overview.firstBar.height < 2 || overview.fakeText) {
       throw new Error(viewport.name + ": live overview check failed " + JSON.stringify(overview));
     }
     await assertNoOverflow(page, viewport, "overview");
@@ -313,10 +362,36 @@ try {
       }
       if (
         await page.getByRole("button", { name: "Open WIF/SOL pool details" }).count() !== 1 ||
-        await page.getByRole("button", { name: "Add WIF/SOL to watchlist" }).count() !== 1
+        await page.getByRole("button", { name: "Add WIF/SOL to watchlist" }).count() !== 1 ||
+        await page.getByRole("button", { name: "Add WIF/SOL to comparison" }).count() !== 1
       ) {
         throw new Error(viewport.name + ": pool table actions are not exposed as accessible buttons.");
       }
+      if (viewport.mobile) {
+        const poolCard = page.locator(".pool-table-row").first();
+        const layout = await poolCard.evaluate((element) => ({
+          width: element.clientWidth,
+          scrollWidth: element.scrollWidth,
+          columns: getComputedStyle(element).gridTemplateColumns
+        }));
+        if (layout.scrollWidth > layout.width + 1 || !layout.columns.includes(" ")) {
+          throw new Error(viewport.name + ": pool comparison cards overflow or failed to collapse into a mobile grid " + JSON.stringify(layout));
+        }
+      }
+      await page.getByRole("heading", { name: "Liquidity concentration" }).waitFor({ state: "visible" });
+      if (viewport.name === "desktop-1536") {
+        await page.getByRole("button", { name: "Add WIF/SOL to comparison" }).click();
+        await page.getByRole("heading", { name: "Cross-pool comparison" }).waitFor({ state: "visible" });
+        if (await page.locator(".compare-row").count() < 2) {
+          throw new Error(viewport.name + ": selected pool comparison did not render.");
+        }
+        await page.getByRole("button", { name: "Load more pools" }).click();
+        await page.getByText(/only previously loaded pool addresses/).waitFor({ state: "visible" });
+        if (await page.getByRole("button", { name: "Load more pools" }).count() !== 0) {
+          throw new Error(viewport.name + ": duplicate provider pages were not stopped.");
+        }
+      }
+      await assertNoOverflow(page, viewport, "pool explorer");
       await page.locator(".pool-identity").filter({ hasText: "WIF/SOL" }).click();
       await page.getByRole("heading", { name: "WIF/SOL" }).waitFor({ state: "visible" });
       await page.locator(".live-detail-chart .recharts-area").waitFor({ state: "visible" });
@@ -347,6 +422,16 @@ try {
 
       await openSidebarPage(page, viewport, "Trade Activity");
       await page.locator(".trade-table-row").first().waitFor({ state: "visible" });
+      if (await page.locator(".trade-summary-grid > div").count() !== 5) {
+        throw new Error(viewport.name + ": advanced trade activity summary did not render.");
+      }
+      await page.locator(".trade-table-toolbar select").first().selectOption("buy");
+      await page.waitForFunction(() => document.querySelectorAll(".trade-table-row").length === 2);
+      if (await page.locator(".trade-table-row").count() !== 2) {
+        throw new Error(viewport.name + ": buy-side activity filter returned an unexpected row count.");
+      }
+      await page.locator(".trade-table-toolbar select").first().selectOption("all");
+      await page.waitForFunction(() => document.querySelectorAll(".trade-table-row").length === 3);
       if (viewport.name === "mobile-390") {
         await page.screenshot({ path: "artifacts/pooltrace-trades-mobile-390.png", fullPage: true });
       }
@@ -366,6 +451,35 @@ try {
         await page.screenshot({ path: "artifacts/pooltrace-liquidity-mobile-390.png", fullPage: true });
       }
 
+      await openSidebarPage(page, viewport, "Liquidity Radar");
+      await page.locator(".liquidity-radar-controls .primary-button").click();
+      await page.getByText(/Scan complete · 2 of 2 selected pools returned successfully/).waitFor({ state: "visible" });
+      await page.getByRole("heading", { name: "Large liquidity removals" }).waitFor({ state: "visible" });
+      await page.getByRole("heading", { name: "Possible cross-pool reallocation" }).waitFor({ state: "visible" });
+      if (await page.locator(".radar-insight-card").count() !== 2) {
+        throw new Error(viewport.name + ": evidence-backed liquidity observations did not render.");
+      }
+      if (await page.locator(".radar-event-row").count() !== 2) {
+        throw new Error(viewport.name + ": cross-pool event evidence list did not render both pool events.");
+      }
+      const exportButton = page.getByRole("button", { name: "Export evidence CSV" });
+      if (await exportButton.count() !== 1 || await exportButton.isDisabled()) {
+        throw new Error(viewport.name + ": auditable liquidity evidence export is not available.");
+      }
+      if (viewport.name === "desktop-1536") {
+        const [download] = await Promise.all([
+          page.waitForEvent("download"),
+          exportButton.click()
+        ]);
+        if (!download.suggestedFilename().endsWith(".csv")) {
+          throw new Error("Liquidity evidence export did not produce a CSV file.");
+        }
+      }
+      await assertNoOverflow(page, viewport, "liquidity radar");
+      if (viewport.name === "mobile-390") {
+        await page.screenshot({ path: "artifacts/pooltrace-liquidity-radar-mobile-390.png", fullPage: true });
+      }
+
       await openSidebarPage(page, viewport, "Market Signals");
       await page.locator(".signal-row").first().waitFor({ state: "visible" });
       if (viewport.name === "mobile-390") {
@@ -373,9 +487,15 @@ try {
       }
 
       await openSidebarPage(page, viewport, "Pool Explorer");
-      await page.locator(".row-watch").first().click();
+      if (viewport.name === "desktop-1536") {
+        await page.locator(".row-watch").first().click();
+      }
       await openSidebarPage(page, viewport, "Watchlist");
-      await page.locator(".pool-table-row").first().waitFor({ state: "visible" });
+      if (viewport.name === "desktop-1536") {
+        await page.locator(".pool-table-row").first().waitFor({ state: "visible" });
+      } else {
+        await page.getByText("Your watchlist is empty").waitFor({ state: "visible" });
+      }
       if (viewport.name === "mobile-390") {
         await page.screenshot({ path: "artifacts/pooltrace-watchlist-mobile-390.png", fullPage: true });
       }
@@ -386,7 +506,12 @@ try {
       if (await autoRefresh.getAttribute("aria-checked") !== "false") {
         throw new Error(viewport.name + ": automatic refresh preference did not change.");
       }
-      await page.getByRole("button", { name: "Clear saved pools" }).click();
+      const clearWatchlistButton = page.getByRole("button", { name: "Clear saved pools" });
+      if (viewport.name === "desktop-1536") {
+        await clearWatchlistButton.click();
+      } else if (!(await clearWatchlistButton.isDisabled())) {
+        throw new Error(viewport.name + ": clear-watchlist action should be disabled for an empty watchlist.");
+      }
       await assertNoOverflow(page, viewport, "workspace sections");
       if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
         await page.screenshot({ path: "artifacts/pooltrace-settings-" + viewport.name + ".png", fullPage: true });

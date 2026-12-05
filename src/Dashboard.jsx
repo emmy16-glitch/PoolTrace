@@ -51,27 +51,64 @@ import {
   formatPrice,
   formatUsd
 } from "./services/geckoTerminal.js";
+import {
+  buildDataQuality,
+  buildMarketSignals,
+  buildPoolConcentration,
+  formatFreshness,
+  MARKET_SIGNAL_THRESHOLDS,
+  summarizeTradeActivity
+} from "./services/marketSignals.js";
+import {
+  buildLiquidityIntelligence,
+  buildLiquidityRadarCsv,
+  scanSupportedPoolLiquidityEvents
+} from "./services/liquidityIntelligence.js";
 
-const NAV_ITEMS = [
-  { id: "overview", label: "Overview", icon: House },
-  { id: "explorer", label: "Pool Explorer", icon: MagnifyingGlass },
-  { id: "radar", label: "DEX Overview", icon: Waves },
-  { id: "trades", label: "Trade Activity", icon: ChartLineUp },
-  { id: "liquidity", label: "Liquidity Events", icon: Waves },
-  { id: "watchtower", label: "Market Signals", icon: BellRinging },
-  { id: "watchlist", label: "Watchlist", icon: BookmarkSimple },
-  { id: "settings", label: "Settings", icon: GearSix }
+const NAV_GROUPS = [
+  {
+    label: "Workspace",
+    items: [
+      { id: "overview", label: "Overview", icon: House }
+    ]
+  },
+  {
+    label: "Explore",
+    items: [
+      { id: "explorer", label: "Pool Explorer", icon: MagnifyingGlass },
+      { id: "radar", label: "DEX Overview", icon: Waves },
+      { id: "trades", label: "Trade Activity", icon: ChartLineUp }
+    ]
+  },
+  {
+    label: "Intelligence",
+    items: [
+      { id: "liquidity", label: "Liquidity Events", icon: Waves },
+      { id: "liquidity-radar", label: "Liquidity Radar", icon: ChartLineUp },
+      { id: "watchtower", label: "Market Signals", icon: BellRinging }
+    ]
+  },
+  {
+    label: "Saved",
+    items: [
+      { id: "watchlist", label: "Watchlist", icon: BookmarkSimple },
+      { id: "settings", label: "Settings", icon: GearSix }
+    ]
+  }
 ];
 
+const NAV_ITEMS = NAV_GROUPS.flatMap((group) => group.items);
+
 const PAGE_COPY = {
-  overview: ["Overview", "Live Solana pool activity from GeckoTerminal"],
-  explorer: ["Pool Explorer", "Search and compare live Solana liquidity pools"],
-  radar: ["DEX Overview", "Compare liquidity and volume across DEXes in the loaded pool data"],
-  trades: ["Trade Activity", "Inspect recent trades for a selected Solana pool"],
-  liquidity: ["Liquidity Events", "Provider-reported liquidity additions and removals for supported Solana pools"],
-  watchtower: ["Market Signals", "Transparent signals calculated from live pool metrics"],
-  watchlist: ["Watchlist", "Your saved pools, refreshed from the data provider"],
-  settings: ["Settings", "Data source and workspace preferences"]
+  overview: ["Overview", "A live view of the Solana pools returned by GeckoTerminal"],
+  explorer: ["Pool Explorer", "Search, filter and compare provider-reported Solana pools"],
+  radar: ["DEX Overview", "Compare reported liquidity and 24-hour volume across loaded DEX pools"],
+  trades: ["Trade Activity", "Review recent swap records for a selected Solana pool"],
+  liquidity: ["Liquidity Events", "Review provider-reported liquidity additions and removals"],
+  "liquidity-radar": ["Liquidity Radar", "Scan supported pools for large events and related sender patterns"],
+  watchtower: ["Market Signals", "Review transparent thresholds and supporting pool metrics"],
+  watchlist: ["Watchlist", "Keep selected Solana pools close at hand"],
+  settings: ["Settings", "Manage data refresh and review provider coverage"]
 };
 
 const CHART_COLORS = ["#a855f7", "#27c9b4", "#3b82f6", "#e6a23c", "#e66b9a", "#7782a8"];
@@ -157,13 +194,14 @@ function SourceStatus({ status, fetchedAt, onRefresh, hasData = false }) {
       <span>
         {status === "loading" && (hasData ? "Refreshing GeckoTerminal data" : "Connecting to GeckoTerminal")}
         {status === "ready" && "Live data from GeckoTerminal"}
+        {status === "stale" && "Provider unavailable · showing recent cached data"}
         {status === "empty" && "GeckoTerminal returned no pools"}
         {status === "error" && (hasData ? "Refresh failed · showing last successful data" : "Live data request failed")}
       </span>
       {time && <span className="source-status-time">Last successful response {time}</span>}
-      {(status === "error" || status === "empty") && (
+      {(status === "error" || status === "empty" || status === "stale") && (
         <button className="source-refresh" type="button" onClick={onRefresh}>
-          <ArrowClockwise size={13} aria-hidden="true" /> {status === "error" ? "Try again" : "Refresh"}
+          <ArrowClockwise size={13} aria-hidden="true" /> {status === "error" || status === "stale" ? "Try again" : "Refresh"}
         </button>
       )}
     </div>
@@ -200,6 +238,8 @@ function PoolTable({
   onOpenPool,
   watchlist = [],
   onToggleWatch,
+  compareSelection = [],
+  onToggleCompare,
   emptyTitle = "No pools to display",
   emptyDescription = "Try another search or remove some filters."
 }) {
@@ -207,15 +247,24 @@ function PoolTable({
     return <EmptyState title={emptyTitle} description={emptyDescription} icon={MagnifyingGlass} />;
   }
 
+  const tableClasses = [
+    "pool-table",
+    onToggleWatch ? "has-watch" : "",
+    onToggleCompare ? "has-compare" : ""
+  ].filter(Boolean).join(" ");
+
   return (
     <div className="table-scroll">
-      <div className={"pool-table " + (onToggleWatch ? "has-watch" : "")} role="table" aria-label="Solana liquidity pools">
+      <div className={tableClasses} role="table" aria-label="Solana liquidity pools">
         <div className="pool-table-head" role="row">
           <span role="columnheader">Pool</span><span role="columnheader">DEX</span><span role="columnheader">Liquidity</span><span role="columnheader">24H Volume</span><span role="columnheader">Price</span><span role="columnheader">24H Change</span><span role="columnheader">Age</span>
           {onToggleWatch && <span role="columnheader" aria-label="Watchlist action" />}
+          {onToggleCompare && <span role="columnheader">Compare</span>}
         </div>
         {pools.map((pool) => {
           const isSaved = watchlist.includes(pool.address);
+          const isCompared = compareSelection.includes(pool.address);
+          const compareLimitReached = !isCompared && compareSelection.length >= 3;
           return (
             <div className="pool-table-row" role="row" key={pool.address}>
               <div className="pool-identity-cell" role="cell">
@@ -242,6 +291,21 @@ function PoolTable({
                     onClick={() => onToggleWatch(pool.address)}
                   >
                     <Star size={17} weight={isSaved ? "fill" : "regular"} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+              {onToggleCompare && (
+                <div className="pool-compare-cell" role="cell">
+                  <button
+                    className={"row-compare " + (isCompared ? "is-selected" : "")}
+                    type="button"
+                    aria-label={(isCompared ? "Remove " : "Add ") + pool.pair + " to comparison"}
+                    aria-pressed={isCompared}
+                    title={compareLimitReached ? "Compare up to three pools at a time" : undefined}
+                    disabled={compareLimitReached}
+                    onClick={() => onToggleCompare(pool.address)}
+                  >
+                    {isCompared ? <Check size={15} weight="bold" /> : <ChartLineUp size={15} />}
                   </button>
                 </div>
               )}
@@ -291,6 +355,48 @@ function getDexSummary(pools) {
   }));
 }
 
+function DataQualityPanel({ pools, fetchedAt }) {
+  const quality = useMemo(() => buildDataQuality(pools, fetchedAt), [pools, fetchedAt]);
+  const freshnessLabel = formatFreshness(quality.ageMs);
+
+  return (
+    <article className="dashboard-panel data-quality-panel">
+      <PanelHeading
+        title="Data quality & coverage"
+        subtitle="Field availability across the pool records currently loaded from GeckoTerminal."
+      />
+      <div className="data-quality-meta">
+        <span><strong>{quality.poolCount}</strong> pool records</span>
+        <span className={"freshness-chip freshness-" + quality.freshness}>
+          {quality.freshness === "fresh" ? "Fresh" : quality.freshness === "aging" ? "Aging" : quality.freshness === "stale" ? "Stale" : "Unknown"} · {freshnessLabel}
+        </span>
+        <span>{quality.duplicateAddresses} duplicate addresses</span>
+      </div>
+      <div className="coverage-grid">
+        {quality.coverage.map((metric) => (
+          <div className="coverage-row" key={metric.key}>
+            <div className="coverage-label">
+              <span>{metric.label}</span>
+              <strong>{metric.count}/{metric.total} · {metric.percent}%</strong>
+            </div>
+            <div
+              className="coverage-track"
+              role="progressbar"
+              aria-label={metric.label + " data coverage"}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={metric.percent}
+            >
+              <span style={{ width: metric.percent + "%" }} />
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className="data-quality-footnote">Coverage measures whether a provider field is present, not whether a pool is safe or tradable. Missing metrics remain unavailable and are excluded from dependent signals.</p>
+    </article>
+  );
+}
+
 function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
   const totals = useMemo(() => {
     const aggregate = (field) => {
@@ -324,6 +430,7 @@ function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
         <MetricCard icon={ArrowUpRight} label="24H transactions" value={totals.transactions.count ? totals.transactions.value.toLocaleString() : "—"} note={totals.transactions.count + " of " + pools.length + " pools report both counts"} tone="green" />
         <MetricCard icon={Database} label="Pools returned" value={pools.length.toLocaleString()} note="Current API page" tone="blue" />
       </section>
+      {pools.length > 0 && <DataQualityPanel pools={pools} fetchedAt={fetchedAt} />}
 
       {!pools.length ? (
         <article className="dashboard-panel">
@@ -400,32 +507,195 @@ function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
   );
 }
 
-function PoolExplorerPage({ pools, watchlist, onToggleWatch, onOpenPool }) {
+function PoolConcentrationPanel({ pools }) {
+  const concentration = useMemo(() => buildPoolConcentration(pools), [pools]);
+
+  if (!pools.length) return null;
+
+  return (
+    <article className="dashboard-panel concentration-panel">
+      <PanelHeading
+        title="Liquidity concentration"
+        subtitle="Distribution of provider-reported TVL across the pool records currently loaded here."
+      />
+      {!concentration.tvlPoolCount ? (
+        <EmptyState title="Concentration cannot be calculated" description="No loaded pool has a positive, provider-reported liquidity value." />
+      ) : (
+        <>
+          <div className="concentration-metrics">
+            <div><span>Loaded-set TVL</span><strong>{formatUsd(concentration.totalLiquidityUsd)}</strong><small>{concentration.tvlPoolCount} of {concentration.poolCount} loaded pools report positive TVL</small></div>
+            <div><span>Largest pool share</span><strong>{concentration.topPoolSharePct.toFixed(1)}%</strong></div>
+            <div><span>Top five pool share</span><strong>{concentration.topFiveSharePct.toFixed(1)}%</strong></div>
+            <div><span>HHI · loaded set</span><strong>{concentration.hhi.toFixed(0)} / 10,000</strong></div>
+          </div>
+          <div className="concentration-list">
+            {concentration.topPools.map((pool, index) => (
+              <div className="concentration-row" key={pool.address}>
+                <span className="concentration-rank">{index + 1}</span>
+                <span className="concentration-pair"><strong>{pool.pair}</strong><small>{pool.dex}</small></span>
+                <span className="concentration-track"><i style={{ width: pool.sharePct + "%" }} /></span>
+                <strong>{pool.sharePct.toFixed(1)}%</strong>
+                <small>{formatUsd(pool.liquidityUsd)}</small>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      <p className="data-quality-footnote">This is a concentration calculation for the loaded result set only, not all Solana liquidity. It is not a pool safety or exploit-risk score.</p>
+    </article>
+  );
+}
+
+function ComparePoolsPanel({ pools, onClear, onOpenPool }) {
+  if (!pools.length) return null;
+
+  const rows = [
+    { label: "DEX", value: (pool) => pool.dex || "—" },
+    { label: "Reported liquidity", value: (pool) => formatUsd(pool.liquidityUsd) },
+    { label: "24H volume", value: (pool) => formatUsd(pool.volumeUsd) },
+    {
+      label: "Volume / TVL",
+      value: (pool) => Number.isFinite(pool.volumeUsd) && Number.isFinite(pool.liquidityUsd) && pool.liquidityUsd > 0
+        ? (pool.volumeUsd / pool.liquidityUsd).toFixed(2) + "×"
+        : "—"
+    },
+    { label: "Base-token price", value: (pool) => formatPrice(pool.priceUsd) },
+    { label: "24H price change", value: (pool) => formatPercent(pool.priceChange24h) },
+    { label: "Net trading flow", value: (pool) => formatUsd(pool.netBuyVolumeUsd) },
+    { label: "24H transactions", value: (pool) => Number.isFinite(pool.transactions24h) ? pool.transactions24h.toLocaleString("en-US") : "—" },
+    { label: "Market cap", value: (pool) => formatUsd(pool.marketCapUsd) },
+    { label: "FDV", value: (pool) => formatUsd(pool.fdvUsd) },
+    { label: "Pool age", value: (pool) => formatAge(pool.poolCreatedAt) }
+  ];
+  const gridStyle = {
+    gridTemplateColumns: "minmax(128px, .8fr) repeat(" + pools.length + ", minmax(135px, 1fr))"
+  };
+
+  return (
+    <article className="dashboard-panel compare-panel">
+      <PanelHeading
+        title="Cross-pool comparison"
+        subtitle="Compare up to three pools using the same provider-reported fields."
+        action="Clear comparison"
+        onAction={onClear}
+      />
+      <div className="compare-table-scroll">
+        <div className="compare-table" role="table" aria-label="Cross-pool comparison">
+          <div className="compare-row compare-header" role="row" style={gridStyle}>
+            <span role="columnheader">Metric</span>
+            {pools.map((pool) => (
+              <button className="compare-pool-button" type="button" key={pool.address} onClick={() => onOpenPool(pool)} role="columnheader">
+                <strong>{pool.pair}</strong><small>{pool.dex} · Open details</small>
+              </button>
+            ))}
+          </div>
+          {rows.map((row) => (
+            <div className="compare-row" role="row" key={row.label} style={gridStyle}>
+              <strong role="rowheader">{row.label}</strong>
+              {pools.map((pool) => <span role="cell" key={pool.address}>{row.value(pool)}</span>)}
+            </div>
+          ))}
+        </div>
+      </div>
+      <p className="data-quality-footnote">Missing provider fields remain unavailable. Volume/TVL is a descriptive turnover ratio, not a yield or safety rating.</p>
+    </article>
+  );
+}
+
+function PoolExplorerPage({ pools, status, fetchedAt, onRefresh, watchlist, onToggleWatch, onOpenPool }) {
   const [query, setQuery] = useState("");
   const [searchResults, setSearchResults] = useState(null);
   const [searchStatus, setSearchStatus] = useState("idle");
   const [dex, setDex] = useState("All");
   const [minimumLiquidity, setMinimumLiquidity] = useState("0");
   const [minimumVolume, setMinimumVolume] = useState("0");
+  const [sortBy, setSortBy] = useState("volume");
+  const [additionalPools, setAdditionalPools] = useState([]);
+  const [currentSearchTerm, setCurrentSearchTerm] = useState("");
+  const [discoveryPage, setDiscoveryPage] = useState(1);
+  const [hasMore, setHasMore] = useState(pools.length > 0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [paginationError, setPaginationError] = useState("");
+  const [paginationStale, setPaginationStale] = useState(false);
+  const [compareAddresses, setCompareAddresses] = useState([]);
   const searchControllerRef = useRef(null);
+  const loadMoreControllerRef = useRef(null);
 
-  const sourcePools = searchResults ?? pools;
+  const sourcePools = useMemo(() => {
+    const records = searchResults !== null ? searchResults : [...pools, ...additionalPools];
+    const seen = new Set();
+    return records.filter((pool) => {
+      if (!pool?.address || seen.has(pool.address)) return false;
+      seen.add(pool.address);
+      return true;
+    });
+  }, [searchResults, pools, additionalPools]);
+  const comparePools = useMemo(
+    () => sourcePools.filter((pool) => compareAddresses.includes(pool.address)),
+    [sourcePools, compareAddresses]
+  );
   const dexOptions = useMemo(() => [...new Set(sourcePools.map((pool) => pool.dex))].sort(), [sourcePools]);
-  const filteredPools = useMemo(() => sourcePools.filter((pool) => {
-    const matchesDex = dex === "All" || pool.dex === dex;
-    const matchesLiquidity = (pool.liquidityUsd || 0) >= Number(minimumLiquidity);
-    const matchesVolume = (pool.volumeUsd || 0) >= Number(minimumVolume);
-    return matchesDex && matchesLiquidity && matchesVolume;
-  }), [sourcePools, dex, minimumLiquidity, minimumVolume]);
+  const filteredPools = useMemo(() => {
+    const minimumLiquidityValue = Number(minimumLiquidity);
+    const minimumVolumeValue = Number(minimumVolume);
+    const result = sourcePools.filter((pool) => {
+      const matchesDex = dex === "All" || pool.dex === dex;
+      const matchesLiquidity = minimumLiquidityValue === 0 ||
+        (Number.isFinite(pool.liquidityUsd) && pool.liquidityUsd >= minimumLiquidityValue);
+      const matchesVolume = minimumVolumeValue === 0 ||
+        (Number.isFinite(pool.volumeUsd) && pool.volumeUsd >= minimumVolumeValue);
+      return matchesDex && matchesLiquidity && matchesVolume;
+    });
 
-  useEffect(() => () => searchControllerRef.current?.abort(), []);
+    const sortValue = (pool) => {
+      if (sortBy === "liquidity") return pool.liquidityUsd;
+      if (sortBy === "change") return Number.isFinite(pool.priceChange24h) ? Math.abs(pool.priceChange24h) : null;
+      if (sortBy === "age") {
+        const timestamp = pool.poolCreatedAt ? Date.parse(pool.poolCreatedAt) : NaN;
+        return Number.isFinite(timestamp) ? timestamp : null;
+      }
+      return pool.volumeUsd;
+    };
+
+    return result.sort((a, b) => {
+      const aValue = sortValue(a);
+      const bValue = sortValue(b);
+      const aValid = Number.isFinite(aValue);
+      const bValid = Number.isFinite(bValue);
+      if (!aValid && !bValid) return 0;
+      if (!aValid) return 1;
+      if (!bValid) return -1;
+      return bValue - aValue;
+    });
+  }, [sourcePools, dex, minimumLiquidity, minimumVolume, sortBy]);
+
+  useEffect(() => {
+    if (searchResults === null && discoveryPage === 1) {
+      setHasMore(pools.length > 0);
+    }
+  }, [pools, searchResults, discoveryPage]);
+
+  useEffect(() => () => {
+    searchControllerRef.current?.abort();
+    loadMoreControllerRef.current?.abort();
+  }, []);
 
   const handleSearch = async (event) => {
     event.preventDefault();
     searchControllerRef.current?.abort();
+    loadMoreControllerRef.current?.abort();
+    setLoadingMore(false);
+    setPaginationError("");
+    setPaginationStale(false);
     const searchTerm = query.trim();
+    setCompareAddresses([]);
+    setAdditionalPools([]);
+    setDiscoveryPage(1);
+
     if (!searchTerm) {
       setSearchResults(null);
+      setCurrentSearchTerm("");
+      setHasMore(pools.length > 0);
       setSearchStatus("idle");
       return;
     }
@@ -433,12 +703,15 @@ function PoolExplorerPage({ pools, watchlist, onToggleWatch, onOpenPool }) {
     const controller = new AbortController();
     searchControllerRef.current = controller;
     setSearchResults(null);
+    setCurrentSearchTerm(searchTerm);
+    setHasMore(false);
     setSearchStatus("loading");
     try {
-      const result = await fetchSolanaPools({ query: searchTerm, signal: controller.signal });
+      const result = await fetchSolanaPools({ query: searchTerm, page: 1, signal: controller.signal });
       if (!controller.signal.aborted) {
         setSearchResults(result.pools);
-        setSearchStatus("ready");
+        setHasMore(result.pools.length > 0);
+        setSearchStatus(result.stale ? "stale" : "ready");
       }
     } catch (error) {
       if (error.name !== "AbortError" && !controller.signal.aborted) setSearchStatus("error");
@@ -447,19 +720,83 @@ function PoolExplorerPage({ pools, watchlist, onToggleWatch, onOpenPool }) {
     }
   };
 
+  const loadMorePools = async () => {
+    if (loadingMore || !hasMore || discoveryPage >= 10) return;
+    const nextPage = discoveryPage + 1;
+    const searchMode = searchResults !== null;
+    const controller = new AbortController();
+    loadMoreControllerRef.current = controller;
+    setLoadingMore(true);
+    setPaginationError("");
+
+    try {
+      const result = await fetchSolanaPools({
+        query: searchMode ? currentSearchTerm : "",
+        page: nextPage,
+        signal: controller.signal
+      });
+      if (controller.signal.aborted) return;
+      if (result.stale) setPaginationStale(true);
+
+      const currentRecords = searchMode ? (searchResults || []) : [...pools, ...additionalPools];
+      const knownAddresses = new Set(currentRecords.map((pool) => pool.address));
+      const newPools = result.pools.filter((pool) => pool.address && !knownAddresses.has(pool.address));
+      if (searchMode) {
+        setSearchResults((current) => [...(current || []), ...newPools]);
+      } else {
+        setAdditionalPools((current) => [...current, ...newPools]);
+      }
+      setDiscoveryPage(nextPage);
+      setHasMore(result.pools.length > 0 && newPools.length > 0);
+      if (!result.pools.length) {
+        setPaginationError("GeckoTerminal returned no further pool records for this query.");
+      } else if (!newPools.length) {
+        setPaginationError("This provider page contained only previously loaded pool addresses. Further paging has been paused to prevent duplicates.");
+      }
+    } catch (error) {
+      if (error.name !== "AbortError" && !controller.signal.aborted) {
+        setPaginationError(error.message || "The next pool page could not be loaded.");
+      }
+    } finally {
+      if (loadMoreControllerRef.current === controller) loadMoreControllerRef.current = null;
+      if (!controller.signal.aborted) setLoadingMore(false);
+    }
+  };
+
+  const toggleCompare = (address) => {
+    setCompareAddresses((current) => {
+      if (current.includes(address)) return current.filter((item) => item !== address);
+      if (current.length >= 3) return current;
+      return [...current, address];
+    });
+  };
+
   const resetFilters = () => {
     searchControllerRef.current?.abort();
+    loadMoreControllerRef.current?.abort();
     searchControllerRef.current = null;
+    loadMoreControllerRef.current = null;
+    setLoadingMore(false);
     setQuery("");
     setSearchResults(null);
+    setCurrentSearchTerm("");
     setSearchStatus("idle");
     setDex("All");
     setMinimumLiquidity("0");
     setMinimumVolume("0");
+    setSortBy("volume");
+    setAdditionalPools([]);
+    setDiscoveryPage(1);
+    setHasMore(pools.length > 0);
+    setPaginationError("");
+    setPaginationStale(false);
+    setCompareAddresses([]);
   };
 
   return (
     <div className="page-content">
+      <SourceStatus status={status} fetchedAt={fetchedAt} onRefresh={onRefresh} hasData={sourcePools.length > 0} />
+      {paginationStale && <p className="inline-error" role="status">At least one additional pool page is from recently cached provider data. Treat the loaded result set as stale until refreshed.</p>}
       <article className="dashboard-panel explorer-panel">
         <form className="explorer-toolbar" role="search" aria-label="Search Solana pools" onSubmit={handleSearch}>
           <label className="search-field">
@@ -472,26 +809,49 @@ function PoolExplorerPage({ pools, watchlist, onToggleWatch, onOpenPool }) {
           <label className="filter-select"><span>DEX</span><select value={dex} onChange={(event) => setDex(event.target.value)}><option value="All">All DEXes</option>{dexOptions.map((name) => <option key={name}>{name}</option>)}</select><CaretDown size={13} aria-hidden="true" /></label>
           <label className="filter-select"><span>Min. liquidity</span><select value={minimumLiquidity} onChange={(event) => setMinimumLiquidity(event.target.value)}><option value="0">Any</option><option value="100000">$100K+</option><option value="1000000">$1M+</option><option value="10000000">$10M+</option><option value="100000000">$100M+</option></select><CaretDown size={13} aria-hidden="true" /></label>
           <label className="filter-select"><span>Min. volume</span><select value={minimumVolume} onChange={(event) => setMinimumVolume(event.target.value)}><option value="0">Any</option><option value="100000">$100K+</option><option value="1000000">$1M+</option><option value="10000000">$10M+</option></select><CaretDown size={13} aria-hidden="true" /></label>
+          <label className="filter-select"><span>Sort by</span><select aria-label="Sort pools by" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="volume">24H volume</option><option value="liquidity">Liquidity</option><option value="change">Price change</option><option value="age">Newest pools</option></select><CaretDown size={13} aria-hidden="true" /></label>
         </form>
         <div className="explorer-summary">
-          <span><Funnel size={14} aria-hidden="true" /> {searchResults !== null ? "Search results" : "Top pools"} · <strong>{filteredPools.length}</strong> shown</span>
+          <div className="explorer-summary-copy">
+            <Funnel size={14} aria-hidden="true" />
+            <span>{searchResults !== null ? "Search results" : "Top pools"}</span>
+            <strong>{filteredPools.length} shown</strong>
+            <span>Page {discoveryPage} of up to 10</span>
+          </div>
           <button type="button" onClick={resetFilters}>Reset filters</button>
         </div>
         {searchStatus === "error" && <p className="inline-error" role="status">Pool search failed. Your loaded top-pool list is still available.</p>}
+        {searchStatus === "stale" && <p className="inline-error" role="status">GeckoTerminal could not refresh this search. Showing recent cached results instead.</p>}
         {searchStatus === "loading" ? (
           <EmptyState title="Searching live pools" description="Waiting for GeckoTerminal search results." />
         ) : (
-          <PoolTable
-            pools={filteredPools}
-            onOpenPool={onOpenPool}
-            watchlist={watchlist}
-            onToggleWatch={onToggleWatch}
-            emptyTitle={searchStatus === "ready" && searchResults?.length === 0 ? "No matching Solana pools" : "No pools match these filters"}
-            emptyDescription={searchStatus === "ready" && searchResults?.length === 0 ? "Try a different token symbol, pool address or name." : "Adjust the DEX, liquidity or volume filters and try again."}
-          />
+          <>
+            <PoolConcentrationPanel pools={sourcePools} />
+            <ComparePoolsPanel pools={comparePools} onClear={() => setCompareAddresses([])} onOpenPool={onOpenPool} />
+            <PoolTable
+              pools={filteredPools}
+              onOpenPool={onOpenPool}
+              watchlist={watchlist}
+              onToggleWatch={onToggleWatch}
+              compareSelection={compareAddresses}
+              onToggleCompare={toggleCompare}
+              emptyTitle={(searchStatus === "ready" || searchStatus === "stale") && searchResults?.length === 0 ? "No matching Solana pools" : "No pools match these filters"}
+              emptyDescription={(searchStatus === "ready" || searchStatus === "stale") && searchResults?.length === 0 ? "Try a different token symbol, pool address or name." : "Adjust the DEX, liquidity or volume filters and try again."}
+            />
+            {paginationError && <p className="inline-error" role="status">{paginationError}</p>}
+            {hasMore && discoveryPage < 10 && (
+              <div className="pool-load-more">
+                <button className="outline-button" type="button" onClick={loadMorePools} disabled={loadingMore}>
+                  {loadingMore ? "Loading next page…" : "Load more pools"}
+                </button>
+                <small>Loads the next provider page; duplicate pool addresses are discarded.</small>
+              </div>
+            )}
+            {discoveryPage >= 10 && <p className="source-note">The 10-page discovery limit has been reached for this session.</p>}
+          </>
         )}
       </article>
-      <div className="source-note"><Database size={13} aria-hidden="true" /> Search uses GeckoTerminal's Solana pool search endpoint. Filters apply to the returned results.</div>
+      <div className="source-note"><Database size={13} aria-hidden="true" /> Search and pagination use GeckoTerminal's Solana pool endpoints. Filters, concentration and comparisons apply only to records returned and loaded in this workspace.</div>
     </div>
   );
 }
@@ -500,6 +860,8 @@ function TradeTable({ pool, compact = false }) {
   const [trades, setTrades] = useState([]);
   const [status, setStatus] = useState("loading");
   const [largeOnly, setLargeOnly] = useState(false);
+  const [sideFilter, setSideFilter] = useState("all");
+  const [sortBy, setSortBy] = useState("newest");
   const [visibleCount, setVisibleCount] = useState(25);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -522,10 +884,25 @@ function TradeTable({ pool, compact = false }) {
     return () => controller.abort();
   }, [pool?.address, refreshKey]);
 
-  const filteredTrades = useMemo(
-    () => trades.filter((trade) => !largeOnly || (trade.volumeUsd || 0) >= 10_000),
-    [trades, largeOnly]
-  );
+  const summary = useMemo(() => summarizeTradeActivity(trades), [trades]);
+  const filteredTrades = useMemo(() => trades
+    .filter((trade) => {
+      const side = String(trade.side || "").toLowerCase();
+      const matchesSide = sideFilter === "all" || side === sideFilter;
+      const matchesSize = !largeOnly ||
+        (Number.isFinite(trade.volumeUsd) && trade.volumeUsd >= 10_000);
+      return matchesSide && matchesSize;
+    })
+    .sort((a, b) => {
+      if (sortBy === "largest") {
+        const aVolume = Number.isFinite(a.volumeUsd) ? a.volumeUsd : -1;
+        const bVolume = Number.isFinite(b.volumeUsd) ? b.volumeUsd : -1;
+        return bVolume - aVolume;
+      }
+      const aTime = Number.isFinite(a.timestamp) ? a.timestamp : -1;
+      const bTime = Number.isFinite(b.timestamp) ? b.timestamp : -1;
+      return bTime - aTime;
+    }), [trades, largeOnly, sideFilter, sortBy]);
   const visibleTrades = useMemo(
     () => filteredTrades.slice(0, visibleCount),
     [filteredTrades, visibleCount]
@@ -533,7 +910,7 @@ function TradeTable({ pool, compact = false }) {
 
   useEffect(() => {
     setVisibleCount(25);
-  }, [pool?.address, largeOnly]);
+  }, [pool?.address, largeOnly, sideFilter, sortBy]);
 
   if (status === "loading") return <EmptyState title="Loading pool trades" description="Fetching recent trade records from GeckoTerminal." />;
   if (status === "error") {
@@ -544,10 +921,33 @@ function TradeTable({ pool, compact = false }) {
   return (
     <div className="trade-table-wrap">
       {!compact && (
-        <div className="trade-table-toolbar">
-          <span>Showing {visibleTrades.length} of {filteredTrades.length} trades</span>
-          <label className="trade-filter"><input type="checkbox" checked={largeOnly} onChange={(event) => setLargeOnly(event.target.checked)} /> Trades of $10K or more</label>
-        </div>
+        <>
+          <div className="trade-summary-grid">
+            <div><span>Returned records</span><strong>{summary.tradeCount.toLocaleString("en-US")}</strong><small>Provider response sample</small></div>
+            <div><span>Known volume total</span><strong>{formatUsd(summary.totalVolumeUsd)}</strong><small>{summary.knownVolumeCount} records with USD volume</small></div>
+            <div><span>Buy activity</span><strong>{summary.buyCount.toLocaleString("en-US")}</strong><small>{formatUsd(summary.buyVolumeUsd)} known volume</small></div>
+            <div><span>Sell activity</span><strong>{summary.sellCount.toLocaleString("en-US")}</strong><small>{formatUsd(summary.sellVolumeUsd)} known volume</small></div>
+            <div><span>Largest returned trade</span><strong>{formatUsd(summary.largestTradeUsd)}</strong><small>Largest known USD amount</small></div>
+          </div>
+          <p className="trade-summary-note">These totals describe only the trade records returned for this pool request. They are not complete 24H market totals or wallet-level trading histories.</p>
+          <div className="trade-table-toolbar">
+            <span>Showing {visibleTrades.length} of {filteredTrades.length} returned trades</span>
+            <label className="trade-filter">Side
+              <select value={sideFilter} onChange={(event) => setSideFilter(event.target.value)}>
+                <option value="all">All sides</option>
+                <option value="buy">Buys</option>
+                <option value="sell">Sells</option>
+              </select>
+            </label>
+            <label className="trade-filter">Sort
+              <select value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
+                <option value="newest">Newest first</option>
+                <option value="largest">Largest first</option>
+              </select>
+            </label>
+            <label className="trade-filter"><input type="checkbox" checked={largeOnly} onChange={(event) => setLargeOnly(event.target.checked)} /> Trades of $10K or more</label>
+          </div>
+        </>
       )}
       <div className="trade-table" role="table" aria-label={"Recent trades for " + pool.pair}>
         <div className="trade-table-head" role="row"><span role="columnheader">Time</span><span role="columnheader">Side</span><span role="columnheader">Volume (USD)</span><span role="columnheader">Wallet</span><span role="columnheader">Transaction</span></div>
@@ -564,7 +964,7 @@ function TradeTable({ pool, compact = false }) {
             </span>
           </div>
         ))}
-        {!visibleTrades.length && <EmptyState title="No trades match this filter" description="Turn off the large-trade filter to see the full returned list." />}
+        {!visibleTrades.length && <EmptyState title="No trades match this filter" description="Adjust the side or size filters to see more returned records." />}
       </div>
       {visibleTrades.length < filteredTrades.length && (
         <div className="trade-load-more">
@@ -576,7 +976,6 @@ function TradeTable({ pool, compact = false }) {
     </div>
   );
 }
-
 
 function shortAddress(address) {
   if (!address) return "—";
@@ -749,9 +1148,15 @@ function LiquidityEventsPanel({ pool }) {
           {status === "loading" && <EmptyState title="Loading liquidity events" description="Requesting provider-reported add/remove records from CoinGecko Pro." />}
           {status === "error" && (
             <EmptyState
-              title={error?.code === "PROVIDER_NOT_CONFIGURED" ? "Liquidity event provider not configured" : "Liquidity events could not be loaded"}
+              title={error?.code === "PROVIDER_NOT_CONFIGURED"
+                ? "Liquidity event provider not configured"
+                : error?.code === "PLAN_UPGRADE_REQUIRED"
+                  ? "CoinGecko plan upgrade required"
+                  : error?.code === "PROVIDER_AUTH_FAILED"
+                    ? "CoinGecko API key rejected"
+                    : "Liquidity events could not be loaded"}
               description={error?.code === "PROVIDER_NOT_CONFIGURED"
-                ? "This deployment needs the server-side COINGECKO_API_KEY environment variable. The key is never sent to the browser."
+                ? "Add COINGECKO_API_KEY as a sensitive server-side Vercel environment variable. The key is never sent to the browser."
                 : error?.message || "The provider did not return event data."}
               action="Try again"
               onAction={() => setRefreshKey((value) => value + 1)}
@@ -1034,60 +1439,32 @@ function TradeActivityPage({ pools }) {
 }
 
 function MarketSignalsPage({ pools, onOpenPool }) {
-  const signals = useMemo(() => {
-    const results = [];
-    pools.forEach((pool) => {
-      const change = pool.priceChange24h;
-      const volumeRatio = Number.isFinite(pool.liquidityUsd) &&
-        pool.liquidityUsd > 0 &&
-        Number.isFinite(pool.volumeUsd)
-        ? pool.volumeUsd / pool.liquidityUsd
-        : null;
-      if (Number.isFinite(change) && Math.abs(change) >= 10) {
-        results.push({
-          id: pool.address + "-price",
-          pool,
-          title: "Large 24H price movement",
-          detail: "Base-token price changed " + formatPercent(change) + " over 24 hours.",
-          rule: "Absolute 24H price change ≥ 10%"
-        });
-      }
-      if (volumeRatio !== null && volumeRatio >= 0.5) {
-        results.push({
-          id: pool.address + "-volume",
-          pool,
-          title: "High trading volume relative to TVL",
-          detail: "24H volume is " + volumeRatio.toFixed(2) + "× the reported pool liquidity.",
-          rule: "24H volume / TVL ≥ 0.50×"
-        });
-      }
-      if (Number.isFinite(pool.netBuyVolumeUsd) && Math.abs(pool.netBuyVolumeUsd) >= 250_000) {
-        results.push({
-          id: pool.address + "-net-buy",
-          pool,
-          title: pool.netBuyVolumeUsd >= 0 ? "Strong net buy volume" : "Strong net sell volume",
-          detail: formatUsd(Math.abs(pool.netBuyVolumeUsd)) + " net " + (pool.netBuyVolumeUsd >= 0 ? "buy" : "sell") + " volume reported over 24 hours.",
-          rule: "Absolute 24H net buy volume ≥ $250K"
-        });
-      }
-    });
-    return results.sort((a, b) => (b.pool.volumeUsd || 0) - (a.pool.volumeUsd || 0));
-  }, [pools]);
+  const signals = useMemo(() => buildMarketSignals(pools), [pools]);
 
   return (
     <div className="page-content">
       <article className="dashboard-panel signals-panel">
-        <PanelHeading title="Current market signals" subtitle="Signals are calculated from the latest loaded pool metrics; they are not security or exploit detections." />
+        <PanelHeading
+          title="Current market signals"
+          subtitle="Evidence-backed observations from provider metrics. These are not trading instructions, security audits or exploit detections."
+        />
         {!pools.length ? (
-          <EmptyState title="No live data to evaluate" description="Signals will appear only after the provider returns pool metrics." />
+          <EmptyState title="No live data to evaluate" description="Signals appear only after the provider returns pool metrics." />
         ) : !signals.length ? (
           <EmptyState title="No signals matched the current rules" description="The loaded pools did not cross any of the thresholds listed below." icon={Check} />
         ) : (
           <div className="signal-list">
             {signals.map((signal) => (
-              <div className="signal-row" key={signal.id}>
+              <div className={"signal-row signal-" + signal.severity} key={signal.id}>
                 <span className="signal-mark"><WarningCircle size={17} /></span>
-                <span className="signal-copy"><strong>{signal.title}</strong><small>{signal.pool.pair} · {signal.pool.dex}</small><span>{signal.detail}</span></span>
+                <span className="signal-copy">
+                  <strong>{signal.title}</strong>
+                  <small>{signal.pool.pair} · {signal.pool.dex}</small>
+                  <span>{signal.detail}</span>
+                  <small className="signal-evidence">Evidence: {signal.evidence}</small>
+                  <small className="signal-rule">Rule: {signal.rule}</small>
+                </span>
+                <span className={"signal-severity severity-pill severity-pill-" + signal.severity}>{signal.severity}</span>
                 <button className="text-action" type="button" onClick={() => onOpenPool(signal.pool)}>View pool <ArrowRight size={14} /></button>
               </div>
             ))}
@@ -1095,18 +1472,18 @@ function MarketSignalsPage({ pools, onOpenPool }) {
         )}
       </article>
       <article className="dashboard-panel signal-rules-panel">
-        <PanelHeading title="Signal rules" subtitle="These are transparent thresholds, not an opaque risk score." />
+        <PanelHeading title="Signal rules" subtitle="Thresholds are visible and deterministic; missing metrics never count as zero." />
         <ul className="signal-rules">
-          <li>Absolute 24H price change of at least 10%.</li>
-          <li>24H trading volume divided by reported TVL of at least 0.50×.</li>
-          <li>Absolute 24H net buy volume of at least $250,000, when the provider supplies that field.</li>
-          <li>Signals are skipped when any required provider metric is missing; missing values are never interpreted as zero.</li>
+          <li>Absolute 24H price change of at least {MARKET_SIGNAL_THRESHOLDS.priceMovePct}% (high severity at {MARKET_SIGNAL_THRESHOLDS.elevatedPriceMovePct}% or more).</li>
+          <li>24H trading volume divided by reported TVL of at least {MARKET_SIGNAL_THRESHOLDS.volumeToLiquidity.toFixed(2)}× (high severity at {MARKET_SIGNAL_THRESHOLDS.elevatedVolumeToLiquidity.toFixed(2)}× or more).</li>
+          <li>Absolute net trading flow of at least ${MARKET_SIGNAL_THRESHOLDS.absoluteNetFlowUsd.toLocaleString("en-US")} and at least {(MARKET_SIGNAL_THRESHOLDS.netFlowShare * 100).toFixed(0)}% of reported 24H volume. Net trading flow is not LP liquidity flow.</li>
+          <li>Buy or sell transaction-count share of at least {(MARKET_SIGNAL_THRESHOLDS.transactionShare * 100).toFixed(0)}%, with {MARKET_SIGNAL_THRESHOLDS.minimumTransactions} or more reported transactions. Count share does not measure trade size.</li>
+          <li>Signals are skipped when the required provider metrics are missing or invalid. No composite risk score is calculated.</li>
         </ul>
       </article>
     </div>
   );
 }
-
 
 function LiquidityEventsPage({ pools, onOpenPool }) {
   const supportedPools = useMemo(() => pools.filter(isLiquidityEventsSupported), [pools]);
@@ -1175,6 +1552,379 @@ function LiquidityEventsPage({ pools, onOpenPool }) {
   );
 }
 
+function LiquidityRadarPage({ pools, onOpenPool }) {
+  const [scanData, setScanData] = useState(null);
+  const [status, setStatus] = useState("idle");
+  const [error, setError] = useState(null);
+  const [eventFilter, setEventFilter] = useState("all");
+  const controllerRef = useRef(null);
+
+  const supportedPools = useMemo(
+    () => pools.filter(isLiquidityEventsSupported),
+    [pools]
+  );
+  const intelligence = useMemo(
+    () => buildLiquidityIntelligence(scanData?.scans || []),
+    [scanData]
+  );
+  const visibleEvents = useMemo(
+    () => intelligence.events.filter((row) =>
+      eventFilter === "all" || row.event.kind === eventFilter
+    ),
+    [intelligence.events, eventFilter]
+  );
+
+  useEffect(() => () => controllerRef.current?.abort(), []);
+
+  const runScan = async () => {
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    setStatus("loading");
+    setError(null);
+    setEventFilter("all");
+
+    try {
+      const result = await scanSupportedPoolLiquidityEvents(pools, {
+        signal: controller.signal
+      });
+      if (controller.signal.aborted) return;
+      setScanData(result);
+      const failures = result.scans.filter((scan) => scan.status === "error");
+      if (!result.scannedPoolCount && failures.length) {
+        setError(failures[0].error);
+        setStatus("error");
+      } else {
+        setStatus("ready");
+      }
+    } catch (scanError) {
+      if (scanError?.name !== "AbortError" && !controller.signal.aborted) {
+        setError({
+          code: scanError?.code || "LIQUIDITY_RADAR_SCAN_FAILED",
+          message: scanError?.message || "The liquidity scan could not be completed."
+        });
+        setStatus("error");
+      }
+    } finally {
+      if (controllerRef.current === controller) controllerRef.current = null;
+    }
+  };
+
+  const formatEventTime = (timestamp) => timestamp
+    ? new Date(timestamp).toLocaleString([], {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+      })
+    : "Time unavailable";
+
+  const exportEvidenceCsv = () => {
+    if (!scanData || !intelligence.events.length) return;
+    const csv = buildLiquidityRadarCsv(scanData.scans, {
+      completedAt: scanData.completedAt
+    });
+    const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+    const url = window.URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "pooltrace-liquidity-evidence-" + new Date().toISOString().slice(0, 10) + ".csv";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+  };
+
+  const errorTitle = error?.code === "PROVIDER_NOT_CONFIGURED"
+    ? "CoinGecko event data is not configured"
+    : error?.code === "PLAN_UPGRADE_REQUIRED"
+      ? "Analyst plan access is required"
+      : error?.code === "PROVIDER_AUTH_FAILED"
+        ? "CoinGecko rejected the configured API key"
+        : "Liquidity scan could not be completed";
+
+  return (
+    <div className="page-content liquidity-radar-page">
+      <article className="dashboard-panel liquidity-radar-hero">
+        <div className="liquidity-radar-hero-copy">
+          <span className="eyebrow-label">CROSS-POOL INTELLIGENCE</span>
+          <h2>Follow liquidity, not noise.</h2>
+          <p>
+            Scan provider-reported liquidity additions and removals across supported Solana pools.
+            Surface large events and same-sender remove-then-add patterns with the underlying transactions.
+          </p>
+        </div>
+        <div className="liquidity-radar-controls">
+          <div className="radar-coverage-copy">
+            <strong>{supportedPools.length}</strong>
+            <span>supported pools in the currently loaded dataset</span>
+          </div>
+          <button
+            className="primary-button"
+            type="button"
+            onClick={runScan}
+            disabled={!supportedPools.length || status === "loading"}
+          >
+            <ArrowClockwise size={16} />
+            {status === "loading" ? "Scanning pools…" : scanData ? "Run scan again" : "Scan liquidity activity"}
+          </button>
+        </div>
+        <div className="radar-scope-note">
+          Scans up to 10 supported pools, ranked by current reported TVL, with up to 50 recent events per pool.
+          It does not represent every Solana pool or a complete historical event ledger.
+        </div>
+      </article>
+
+      {!pools.length ? (
+        <article className="dashboard-panel">
+          <EmptyState title="Waiting for live Solana pools" description="PoolTrace needs a live GeckoTerminal pool list before it can select supported pools for an event scan." />
+        </article>
+      ) : !supportedPools.length ? (
+        <article className="dashboard-panel">
+          <EmptyState
+            title="No supported pools in the current dataset"
+            description="CoinGecko's current Solana liquidity-events endpoint supports PumpSwap and Meteora DAMM v2. Load more pools in Pool Explorer or try again when supported pools are available."
+            icon={Waves}
+          />
+        </article>
+      ) : status === "idle" ? (
+        <article className="dashboard-panel">
+          <EmptyState
+            title="Run your first cross-pool scan"
+            description={"PoolTrace found " + supportedPools.length + " supported pools. Run a scan to retrieve the latest provider-reported add/remove events and build an evidence timeline."}
+            action="Scan liquidity activity"
+            onAction={runScan}
+            icon={ChartLineUp}
+          />
+        </article>
+      ) : status === "loading" ? (
+        <article className="dashboard-panel">
+          <EmptyState
+            title="Scanning supported Solana pools"
+            description={"Requesting up to 50 recent CoinGecko liquidity events per pool, with two requests in flight at a time. " + supportedPools.length + " supported pools are available."}
+            icon={Waves}
+          />
+        </article>
+      ) : status === "error" ? (
+        <article className="dashboard-panel">
+          <EmptyState
+            title={errorTitle}
+            description={error?.message || "The provider did not return usable liquidity-event data."}
+            action="Try scan again"
+            onAction={runScan}
+            icon={WarningCircle}
+          />
+        </article>
+      ) : (
+        <>
+          <div className="radar-scan-status" role="status" aria-live="polite">
+            <span className="source-status-dot" />
+            <span>
+              Scan complete · {scanData.scannedPoolCount} of {scanData.selectedPoolCount} selected pools returned successfully
+            </span>
+            <span>{scanData.supportedPoolCount} supported pools found · up to {scanData.limit} scanned</span>
+            <span>{new Date(scanData.completedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+          </div>
+
+          {intelligence.failedPoolCount > 0 && (
+            <p className="inline-error" role="status">
+              {intelligence.failedPoolCount} pool request(s) failed. Successful pool results remain visible; inspect the per-pool status below.
+            </p>
+          )}
+
+          <div className="radar-metric-grid">
+            <article className="radar-metric-card">
+              <span>Pools scanned</span>
+              <strong>{intelligence.scannedPoolCount}/{scanData.selectedPoolCount}</strong>
+              <small>{intelligence.failedPoolCount} failed · {intelligence.emptyPoolCount} returned no events</small>
+            </article>
+            <article className="radar-metric-card">
+              <span>Events in sample</span>
+              <strong>{intelligence.summary.eventCount.toLocaleString("en-US")}</strong>
+              <small>{intelligence.last24HoursEventCount} within the last 24 hours</small>
+            </article>
+            <article className="radar-metric-card">
+              <span>Liquidity added · sample</span>
+              <strong>{formatUsd(intelligence.summary.addVolumeUsd)}</strong>
+              <small>{intelligence.summary.addCount} add events</small>
+            </article>
+            <article className="radar-metric-card">
+              <span>Liquidity removed · sample</span>
+              <strong>{formatUsd(intelligence.summary.removeVolumeUsd)}</strong>
+              <small>{intelligence.summary.removeCount} remove events</small>
+            </article>
+            <article className="radar-metric-card">
+              <span>Net event flow · sample</span>
+              <strong className={
+                intelligence.summary.netSampleFlowUsd === null
+                  ? ""
+                  : intelligence.summary.netSampleFlowUsd >= 0 ? "is-positive" : "is-negative"
+              }>
+                {formatUsd(intelligence.summary.netSampleFlowUsd)}
+              </strong>
+              <small>Added value minus removed value</small>
+            </article>
+          </div>
+
+          <div className="radar-insight-grid">
+            <article className="dashboard-panel radar-insight-panel">
+              <PanelHeading
+                title="Large liquidity removals"
+                subtitle="Event value compared with the pool's current reported TVL; not a historical TVL measurement."
+              />
+              {!intelligence.largeRemovals.length ? (
+                <EmptyState title="No qualifying removal events in this sample" description="No returned removal met both the $10,000 event-value and 5% current-TVL comparison thresholds." icon={Check} />
+              ) : (
+                <div className="radar-insight-list">
+                  {intelligence.largeRemovals.map((row) => (
+                    <article className={"radar-insight-card severity-" + row.severity} key={row.id}>
+                      <div className="radar-insight-card-top">
+                        <span className={"radar-severity severity-" + row.severity}>{row.severity} observation</span>
+                        <strong>{formatUsd(row.event.volumeUsd)}</strong>
+                      </div>
+                      <strong className="radar-insight-pool">{row.pool.pair} · {row.pool.dex}</strong>
+                      <span>{row.eventToCurrentTvlPct.toFixed(2)}% of current reported TVL · {formatEventTime(row.event.timestamp)}</span>
+                      <small>{row.rule}. This is a monitoring trigger, not proof of malicious activity.</small>
+                      <div className="radar-insight-actions">
+                        {row.event.txHash && <a href={"https://solscan.io/tx/" + encodeURIComponent(row.event.txHash)} target="_blank" rel="noreferrer">Verify transaction ↗</a>}
+                        <button type="button" onClick={() => onOpenPool(row.pool)}>Open pool</button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </article>
+
+            <article className="dashboard-panel radar-insight-panel">
+              <PanelHeading
+                title="Possible cross-pool reallocation"
+                subtitle="Same transaction sender removes in one pool, then adds in another within six hours."
+              />
+              {!intelligence.possibleReallocations.length ? (
+                <EmptyState title="No matching sender pattern in this sample" description="A pattern is shown only when the same transaction-sender address appears on a removal followed by an addition in a different pool." icon={Waves} />
+              ) : (
+                <div className="radar-insight-list">
+                  {intelligence.possibleReallocations.map((pattern) => (
+                    <article className="radar-insight-card severity-neutral" key={pattern.sender + pattern.removal.id + pattern.addition.id}>
+                      <div className="radar-insight-card-top">
+                        <span className="radar-severity severity-neutral">Observed sequence</span>
+                        <strong>{pattern.elapsedMinutes} min apart</strong>
+                      </div>
+                      <div className="radar-flow-sequence">
+                        <div><small>REMOVE</small><strong>{pattern.removal.pool.pair}</strong><span>{formatUsd(pattern.removal.event.volumeUsd)}</span></div>
+                        <ArrowRight size={16} />
+                        <div><small>ADD</small><strong>{pattern.addition.pool.pair}</strong><span>{formatUsd(pattern.addition.event.volumeUsd)}</span></div>
+                      </div>
+                      <a className="radar-sender-link" href={"https://solscan.io/account/" + encodeURIComponent(pattern.sender)} target="_blank" rel="noreferrer">
+                        Sender {shortAddress(pattern.sender)} ↗
+                      </a>
+                      <small>Same transaction sender is evidence of related activity, not proof of beneficial LP ownership or direct movement of the same funds.</small>
+                      <div className="radar-insight-actions">
+                        {pattern.removal.event.txHash && <a href={"https://solscan.io/tx/" + encodeURIComponent(pattern.removal.event.txHash)} target="_blank" rel="noreferrer">Removal tx ↗</a>}
+                        {pattern.addition.event.txHash && <a href={"https://solscan.io/tx/" + encodeURIComponent(pattern.addition.event.txHash)} target="_blank" rel="noreferrer">Addition tx ↗</a>}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </article>
+          </div>
+
+          <article className="dashboard-panel radar-events-panel">
+            <PanelHeading
+              title="Liquidity event evidence"
+              subtitle="Recent provider records from the selected pool sample, with direct Solana transaction references."
+            />
+            <div className="radar-event-toolbar">
+              <span>{visibleEvents.length} events shown</span>
+              <div className="radar-event-actions">
+                <label className="filter-select">
+                <span>Event type</span>
+                <select value={eventFilter} onChange={(event) => setEventFilter(event.target.value)}>
+                  <option value="all">Adds and removes</option>
+                  <option value="add">Adds only</option>
+                  <option value="remove">Removes only</option>
+                </select>
+                  <CaretDown size={13} />
+                </label>
+                <button
+                  className="radar-export-button"
+                  type="button"
+                  onClick={exportEvidenceCsv}
+                  disabled={!intelligence.events.length}
+                >
+                  Export evidence CSV
+                </button>
+              </div>
+            </div>
+            {!visibleEvents.length ? (
+              <EmptyState title="No events in this filter" description="The successful provider responses contained no matching liquidity events." icon={Waves} />
+            ) : (
+              <div className="radar-event-list">
+                {visibleEvents.map((row) => (
+                  <div className="radar-event-row" key={row.pool.address + "-" + row.id}>
+                    <div className="radar-event-pool">
+                      <span className={"liquidity-kind kind-" + row.event.kind}>
+                        {row.event.kind === "add" ? "Liquidity added" : "Liquidity removed"}
+                      </span>
+                      <strong>{row.pool.pair}</strong>
+                      <small>{row.pool.dex} · {formatEventTime(row.event.timestamp)}</small>
+                    </div>
+                    <div className="radar-event-value">
+                      <strong>{formatUsd(row.event.volumeUsd)}</strong>
+                      <small>{row.eventToCurrentTvlPct === null ? "Current TVL ratio unavailable" : row.eventToCurrentTvlPct.toFixed(2) + "% of current reported TVL"}</small>
+                    </div>
+                    <div className="radar-event-evidence">
+                      {row.event.sender
+                        ? <a href={"https://solscan.io/account/" + encodeURIComponent(row.event.sender)} target="_blank" rel="noreferrer">{shortAddress(row.event.sender)}</a>
+                        : <span>Sender unavailable</span>}
+                      {row.event.txHash
+                        ? <a href={"https://solscan.io/tx/" + encodeURIComponent(row.event.txHash)} target="_blank" rel="noreferrer">Transaction ↗</a>
+                        : <span>Transaction unavailable</span>}
+                    </div>
+                    <button className="radar-open-pool" type="button" onClick={() => onOpenPool(row.pool)}>Open pool</button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {intelligence.moreHistoryAvailable > 0 && (
+              <p className="source-note">
+                {intelligence.moreHistoryAvailable} pool(s) have additional provider history beyond the latest page. The current scan intentionally reads only the first page per pool.
+              </p>
+            )}
+          </article>
+
+          <article className="dashboard-panel radar-coverage-panel">
+            <PanelHeading title="Scan coverage and limitations" subtitle="The evidence behind this scan, including what was not available." />
+            <div className="radar-pool-status-list">
+              {scanData.scans.map((scan) => (
+                <div className="radar-pool-status-row" key={scan.pool.address}>
+                  <span className={"radar-pool-status-dot " + (scan.status === "success" ? "is-success" : "is-error")} />
+                  <span><strong>{scan.pool.pair}</strong><small>{scan.pool.dex} · {scan.pool.address}</small></span>
+                  <span>{scan.status === "success" ? scan.events.length + " events" : scan.error?.code || "Request failed"}</span>
+                  {scan.status === "success" && <button type="button" onClick={() => onOpenPool(scan.pool)}>Open pool</button>}
+                </div>
+              ))}
+            </div>
+            <ul className="radar-limitations">
+              <li>Only PumpSwap and Meteora DAMM v2 pools are currently eligible for this CoinGecko liquidity-events endpoint.</li>
+              <li>Each scanned pool contributes at most the latest 50 provider events; a next cursor means older records were not included.</li>
+              <li>Event-to-TVL percentages compare a historical event value with current reported TVL, not TVL at the event block.</li>
+              <li>A transaction sender may be a router or another intermediary. Matching sender addresses do not prove common LP ownership.</li>
+              <li>These observations are not security audits, exploit detections, or instructions to trade.</li>
+            </ul>
+          </article>
+        </>
+      )}
+
+      <div className="source-note">
+        <Database size={13} aria-hidden="true" />
+        Data by CoinGecko API · Solana liquidity-event records · Transactions and sender addresses independently open in Solscan
+      </div>
+    </div>
+  );
+}
+
 function WatchlistPage({ watchlist, onToggleWatch, onOpenPool, refreshToken }) {
   const [savedPools, setSavedPools] = useState([]);
   const [status, setStatus] = useState("loading");
@@ -1191,7 +1941,7 @@ function WatchlistPage({ watchlist, onToggleWatch, onOpenPool, refreshToken }) {
     fetchSolanaPoolsByAddresses(watchlist, { signal: controller.signal })
       .then((result) => {
         setSavedPools(result.pools);
-        setStatus(result.pools.length ? "ready" : "empty");
+        setStatus(result.stale && result.pools.length ? "stale" : result.pools.length ? "ready" : "empty");
       })
       .catch((error) => {
         if (error.name !== "AbortError") setStatus("error");
@@ -1227,6 +1977,9 @@ function WatchlistPage({ watchlist, onToggleWatch, onOpenPool, refreshToken }) {
           />
         ) : (
           <>
+            {status === "stale" && (
+              <p className="inline-error" role="status">GeckoTerminal could not refresh the saved pools. The table is showing recent cached records.</p>
+            )}
             {unresolvedCount > 0 && (
               <p className="inline-error" role="status">
                 GeckoTerminal returned {savedPools.length} of {watchlist.length} saved pools. The remaining addresses are still saved and were not deleted.
@@ -1257,15 +2010,15 @@ function SettingsPage({ autoRefresh, onToggleAutoRefresh, watchlistCount, onClea
         <PanelHeading title="Data providers" subtitle="Sources, access requirements and coverage of the current workspace." />
         <div className="detail-stat-list">
           <div><span>Pool and trade data</span><strong>GeckoTerminal API v2</strong></div>
-          <div><span>Liquidity-event data</span><strong>CoinGecko Pro API</strong></div>
-          <div><span>Liquidity-event plan</span><strong>Analyst or higher</strong></div>
+          <div><span>Liquidity-event data</span><strong>CoinGecko Onchain API</strong></div>
+          <div><span>Liquidity-event plan</span><strong>Auto-detected · Analyst+ required</strong></div>
           <div><span>Supported event DEXes</span><strong>PumpSwap · Meteora DAMM v2</strong></div>
           <div><span>Available event history</span><strong>From May 2026</strong></div>
           <div><span>Liquidity API key</span><strong>Server-side only</strong></div>
           <div><span>Last pool-list refresh</span><strong>{fetchedAt ? new Date(fetchedAt).toLocaleString() : "Not yet available"}</strong></div>
           <div><span>Saved pools</span><strong>{watchlistCount}</strong></div>
         </div>
-        <p className="settings-footnote">Liquidity events require the server environment variable COINGECKO_API_KEY. Never expose this key through a VITE_ variable or frontend code. Pools on other DEXes remain unsupported until a verified event source is added. Historical TVL snapshots are not currently provided.</p>
+        <p className="settings-footnote">The server detects whether COINGECKO_API_KEY is a Demo or paid key. Demo keys cannot access the Analyst+ liquidity-events endpoint; live pool discovery, charts and swaps continue to use GeckoTerminal. Never expose the key through a VITE_ variable or frontend code. Historical TVL snapshots are not currently provided.</p>
         <a className="text-action settings-doc-link" href="https://api.geckoterminal.com/docs/index.html" target="_blank" rel="noreferrer">GeckoTerminal API documentation ↗</a>
         <a className="text-action settings-doc-link" href="https://status.coingecko.com/info_notices/406437" target="_blank" rel="noreferrer">CoinGecko liquidity-events announcement ↗</a>
       </article>
@@ -1290,6 +2043,7 @@ export default function Dashboard() {
   const [dataStatus, setDataStatus] = useState("loading");
   const [fetchedAt, setFetchedAt] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const refreshInFlightRef = useRef(false);
 
   useEffect(() => {
     try {
@@ -1308,23 +2062,35 @@ export default function Dashboard() {
   }, [autoRefresh]);
 
   useEffect(() => {
+    if (refreshInFlightRef.current) return undefined;
     const controller = new AbortController();
+    refreshInFlightRef.current = true;
     setDataStatus("loading");
     fetchSolanaPools({ signal: controller.signal })
       .then((result) => {
         setPools(result.pools);
         setFetchedAt(result.fetchedAt);
-        setDataStatus(result.pools.length ? "ready" : "empty");
+        setDataStatus(result.stale ? "stale" : result.pools.length ? "ready" : "empty");
       })
       .catch((error) => {
         if (error.name !== "AbortError") setDataStatus("error");
+      })
+      .finally(() => {
+        refreshInFlightRef.current = false;
       });
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      refreshInFlightRef.current = false;
+    };
   }, [refreshKey]);
 
   useEffect(() => {
     if (!autoRefresh) return undefined;
-    const timer = window.setInterval(() => setRefreshKey((key) => key + 1), 60_000);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible" && !refreshInFlightRef.current) {
+        setRefreshKey((key) => key + 1);
+      }
+    }, 60_000);
     return () => window.clearInterval(timer);
   }, [autoRefresh]);
 
@@ -1375,40 +2141,50 @@ export default function Dashboard() {
           <span>PoolTrace</span>
         </button>
         <nav className="sidebar-nav" aria-label="Workspace navigation">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button key={item.id} type="button" className={"sidebar-link " + (activeNav === item.id ? "active" : "")} aria-current={activeNav === item.id ? "page" : undefined} onClick={() => navigateTo(item.id)}>
-                <Icon size={18} weight={activeNav === item.id ? "fill" : "regular"} aria-hidden="true" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
+          {NAV_GROUPS.map((group) => (
+            <div className="sidebar-nav-group" key={group.label}>
+              <span className="sidebar-nav-label">{group.label}</span>
+              <div className="sidebar-nav-items">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button key={item.id} type="button" className={"sidebar-link " + (activeNav === item.id ? "active" : "")} aria-current={activeNav === item.id ? "page" : undefined} onClick={() => navigateTo(item.id)}>
+                      <Icon size={18} weight={activeNav === item.id ? "fill" : "regular"} aria-hidden="true" />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="sidebar-network"><span className="network-status-dot" /><span><strong>{dataStatus === "ready" ? "LIVE DATA" : dataStatus === "error" ? "DATA OFFLINE" : "CONNECTING"}</strong><small>GeckoTerminal · Solana</small></span></div>
+          <div className="sidebar-network"><span className="network-status-dot" /><span><strong>{dataStatus === "ready" ? "LIVE DATA" : dataStatus === "stale" ? "CACHED DATA" : dataStatus === "error" ? "DATA OFFLINE" : "CONNECTING"}</strong><small>GeckoTerminal · Solana</small></span></div>
           <button className="sidebar-back-link" type="button" onClick={() => window.location.assign("/")}>Back to landing page <ArrowRight size={14} /></button>
         </div>
       </aside>
 
-      <main className="dashboard-main">
+      <a className="skip-link workspace-skip-link" href="#workspace-content">Skip to workspace content</a>
+      <main className="dashboard-main" id="workspace-content">
         <header className="workspace-header">
           <div className="workspace-heading-wrap">
             <button className="mobile-sidebar-toggle" type="button" aria-label="Open workspace navigation" aria-controls="workspace-navigation" aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen(true)}><List size={21} aria-hidden="true" /></button>
-            <div className="workspace-heading"><h1>{title}</h1><p>{subtitle}</p></div>
+            <div className="workspace-heading"><span className="workspace-overline">POOLTRACE / SOLANA WORKSPACE</span><h1>{title}</h1><p>{subtitle}</p></div>
           </div>
           <div className="workspace-controls">
+            <a className="workspace-data-credit" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data by CoinGecko API ↗</a>
             <div className="chain-select"><MiniSolanaMark className="chain-solana-mark" />Solana</div>
             <button className="header-refresh" type="button" onClick={refreshPools} aria-label="Refresh live pool data"><ArrowClockwise size={16} /> Refresh</button>
           </div>
         </header>
 
         {activePage === "overview" && <OverviewPage pools={pools} status={dataStatus} fetchedAt={fetchedAt} onRefresh={refreshPools} onOpenPool={openPool} />}
-        {activePage === "explorer" && <PoolExplorerPage pools={pools} watchlist={watchlist} onToggleWatch={toggleWatch} onOpenPool={openPool} />}
+        {activePage === "explorer" && <PoolExplorerPage pools={pools} status={dataStatus} fetchedAt={fetchedAt} onRefresh={refreshPools} watchlist={watchlist} onToggleWatch={toggleWatch} onOpenPool={openPool} />}
         {activePage === "pool-detail" && currentSelectedPool && <PoolDetailPage pool={currentSelectedPool} onBack={() => navigateTo("explorer")} watchlist={watchlist} onToggleWatch={toggleWatch} />}
         {activePage === "radar" && <DexOverviewPage pools={pools} />}
         {activePage === "trades" && <TradeActivityPage pools={pools} />}
         {activePage === "liquidity" && <LiquidityEventsPage pools={pools} onOpenPool={openPool} />}
+        {activePage === "liquidity-radar" && <LiquidityRadarPage pools={pools} onOpenPool={openPool} />}
         {activePage === "watchtower" && <MarketSignalsPage pools={pools} onOpenPool={openPool} />}
         {activePage === "watchlist" && <WatchlistPage watchlist={watchlist} onToggleWatch={toggleWatch} onOpenPool={openPool} refreshToken={fetchedAt} />}
         {activePage === "settings" && <SettingsPage autoRefresh={autoRefresh} onToggleAutoRefresh={() => setAutoRefresh((value) => !value)} watchlistCount={watchlist.length} onClearWatchlist={() => setWatchlist([])} fetchedAt={fetchedAt} />}

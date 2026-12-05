@@ -1074,3 +1074,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .action-button.demo-video-placeholder {
   cursor: default;
 }
+
+
+.hero-data-credit {
+  margin: 13px 0 0;
+  color: #8490ad;
+  font-family: var(--font-accent), "DM Mono", monospace;
+  font-size: 9px;
+  letter-spacing: .015em;
+}
+.hero-data-credit a { color: #a9c5ff; text-decoration: underline; text-underline-offset: 3px; }

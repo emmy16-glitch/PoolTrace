@@ -23,30 +23,6 @@ function MenuIcon({ open }) {
   );
 }
 
-// Add the hosted walkthrough URL here once the demo video is ready.
-const DEMO_VIDEO_URL = "";
-
-function DemoVideoLink({ className = "", onClick }) {
-  if (DEMO_VIDEO_URL) {
-    return (
-      <a className={className} href={DEMO_VIDEO_URL} target="_blank" rel="noreferrer" onClick={onClick}>
-        <span>Demo video</span>
-        <ArrowRight />
-      </a>
-    );
-  }
-
-  return (
-    <span
-      className={className + " demo-video-placeholder"}
-      aria-disabled="true"
-      title="The demo video link will be added when the walkthrough is ready."
-    >
-      <span>Demo video</span>
-      <small>Coming soon</small>
-    </span>
-  );
-}
 
 function FeatureIcon({ type }) {
   if (type === "radar") {
@@ -147,80 +123,109 @@ function SolanaArtwork() {
 }
 
 const features = [
-  { id: "radar", title: "DEX Overview", description: "Compare reported liquidity and volume" },
-  { id: "explorer", title: "Live Pool Explorer", description: "Search and filter Solana pools" },
-  { id: "events", title: "Liquidity & Trade Activity", description: "Inspect swaps and supported LP events" },
-  { id: "watchtower", title: "Market Signals", description: "Understand transparent market thresholds" }
+  { id: "radar", title: "Liquidity Radar", description: "Trace add/remove events and cross-pool sender patterns" },
+  { id: "explorer", title: "Live Pool Explorer", description: "Discover and compare Solana liquidity pools" },
+  { id: "events", title: "Event Evidence", description: "Inspect provider-reported LP activity and Solscan transactions" },
+  { id: "watchtower", title: "Evidence-Based Signals", description: "See transparent triggers, thresholds and data coverage" }
 ];
 
 function LandingPage() {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
 
+  const closeMenu = () => setMenuOpen(false);
+
   return (
-    <>
-      <div className="page-shell">
-        <header className="topbar">
-          <a className="brand" href="#top" aria-label="PoolTrace home">
-            <WaveLogo />
-            <span>PoolTrace</span>
-          </a>
+    <div className="page-shell">
+      <a className="skip-link" href="#main-content">Skip to content</a>
+      <header className="topbar">
+        <a className="brand" href="#top" aria-label="PoolTrace home">
+          <WaveLogo />
+          <span>PoolTrace</span>
+        </a>
 
-          <nav className="desktop-nav" aria-label="Main navigation">
-            <a href="#features">Features</a>
-            <a href="/app">Open workspace</a>
-            <DemoVideoLink />
+        <nav className="desktop-nav" aria-label="Main navigation">
+          <a href="#features">Platform</a>
+          <a href="#methodology">Methodology</a>
+          <a className="nav-workspace-link" href="/app">Open workspace <ArrowRight /></a>
+        </nav>
+
+        <button
+          className="mobile-menu-button"
+          type="button"
+          aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+          aria-expanded={menuOpen}
+          aria-controls="mobile-navigation"
+          onClick={() => setMenuOpen((value) => !value)}
+        >
+          <MenuIcon open={menuOpen} />
+        </button>
+
+        {menuOpen && (
+          <nav className="mobile-nav" id="mobile-navigation" aria-label="Mobile navigation">
+            <a href="#features" onClick={closeMenu}>Platform</a>
+            <a href="#methodology" onClick={closeMenu}>Methodology</a>
+            <a href="/app" onClick={closeMenu}>Open workspace <ArrowRight /></a>
           </nav>
+        )}
+      </header>
 
-          <button
-            className="mobile-menu-button"
-            type="button"
-            aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
-            aria-expanded={menuOpen}
-            aria-controls="mobile-navigation"
-            onClick={() => setMenuOpen((value) => !value)}
-          >
-            <MenuIcon open={menuOpen} />
-          </button>
+      <main id="main-content">
+        <section className="hero" id="top" aria-labelledby="hero-title">
+          <div className="hero-copy">
+            <p className="hero-kicker"><span /> SOLANA ON-CHAIN INTELLIGENCE</p>
+            <h1 id="hero-title">
+              <span>Pool</span><span className="gradient-word">Trace</span>
+            </h1>
+            <p className="hero-subtitle">Understand liquidity. Verify the evidence.</p>
+            <p className="hero-description">
+              Discover Solana pools, monitor provider-reported liquidity changes, and investigate market activity with transaction-level evidence you can independently verify.
+            </p>
+            <p className="hero-data-credit">
+              <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data by CoinGecko API</a>
+              <span>Built for Solana liquidity providers and market researchers</span>
+            </p>
 
-          {menuOpen && (
-            <nav className="mobile-nav" id="mobile-navigation" aria-label="Mobile navigation">
-              <a href="#features" onClick={() => setMenuOpen(false)}>Features</a>
-              <a href="/app" onClick={() => setMenuOpen(false)}>Open workspace</a>
-              <DemoVideoLink onClick={() => setMenuOpen(false)} />
-            </nav>
-          )}
-        </header>
-
-        <main id="top">
-          <section className="hero" aria-labelledby="hero-title">
-            <div className="hero-copy">
-              <h1 id="hero-title">
-                <span>Pool</span><span className="gradient-word">Trace</span>
-              </h1>
-
-              <p className="hero-subtitle">Solana Pool & Trade Data</p>
-              <p className="hero-description">
-                Explore live Solana pools, compare reported liquidity, inspect historical prices, and review recent trades.
-              </p>
-
-              <div className="hero-actions">
-                <button className="action-button primary-button" type="button" onClick={() => navigate("/app")}>
-                  <span>Launch App</span>
-                  <ArrowRight />
-                </button>
-                <DemoVideoLink className="action-button secondary-button" />
-              </div>
+            <div className="hero-actions">
+              <button className="action-button primary-button" type="button" onClick={() => navigate("/app")}>
+                <span>Launch workspace</span>
+                <ArrowRight />
+              </button>
+              <a className="action-button secondary-button" href="#features">
+                <span>Explore the platform</span>
+                <ArrowRight />
+              </a>
             </div>
 
-            <div className="hero-visual">
-              <SolanaArtwork />
+            <div className="hero-proofline" aria-label="Product principles">
+              <span>READ-ONLY ANALYTICS</span>
+              <i />
+              <span>NO WALLET CONNECTION</span>
+              <i />
+              <span>VERIFIABLE SOURCES</span>
             </div>
-          </section>
+          </div>
 
-          <section className="feature-grid" id="features" aria-label="PoolTrace features">
-            {features.map((feature) => (
+          <div className="hero-visual">
+            <SolanaArtwork />
+            <div className="hero-visual-caption">
+              <span className="visual-status-dot" />
+              <span>Solana liquidity intelligence</span>
+              <small>Discover · Monitor · Verify</small>
+            </div>
+          </div>
+        </section>
+
+        <section className="feature-section" id="features" aria-labelledby="feature-heading">
+          <div className="section-intro">
+            <p className="section-kicker">THE POOLTRACE TOOLKIT</p>
+            <h2 id="feature-heading">One workspace. A clearer view of liquidity.</h2>
+            <p>Move from market discovery to transaction evidence without losing sight of where each metric comes from.</p>
+          </div>
+          <div className="feature-grid" aria-label="PoolTrace features">
+            {features.map((feature, index) => (
               <article className="feature-item" key={feature.id}>
+                <span className="feature-index">0{index + 1}</span>
                 <span className={"feature-icon feature-icon-" + feature.id} aria-hidden="true">
                   <FeatureIcon type={feature.id} />
                 </span>
@@ -230,10 +235,47 @@ function LandingPage() {
                 </span>
               </article>
             ))}
-          </section>
-        </main>
-      </div>
-    </>
+          </div>
+        </section>
+
+        <section className="method-section" id="methodology" aria-labelledby="method-heading">
+          <div className="section-intro">
+            <p className="section-kicker">HOW IT WORKS</p>
+            <h2 id="method-heading">From discovery to evidence.</h2>
+            <p>PoolTrace keeps the workflow transparent: provider data is surfaced, calculations are explained, and transaction references remain one click away.</p>
+          </div>
+          <div className="method-grid">
+            <article className="method-card">
+              <span className="method-step">01 / DISCOVER</span>
+              <h3>Find the pools that matter.</h3>
+              <p>Search Solana pools and compare reported liquidity, 24-hour volume, price movement and activity across the loaded provider dataset.</p>
+            </article>
+            <article className="method-card">
+              <span className="method-step">02 / MONITOR</span>
+              <h3>Understand what changed.</h3>
+              <p>Review supported liquidity additions and removals, transparent market thresholds, and possible same-sender cross-pool sequences.</p>
+            </article>
+            <article className="method-card">
+              <span className="method-step">03 / VERIFY</span>
+              <h3>Follow the evidence.</h3>
+              <p>Inspect transaction and sender references in Solscan, review scan coverage, and export the event evidence as a CSV report.</p>
+            </article>
+          </div>
+        </section>
+
+        <footer className="landing-footer">
+          <div className="footer-brand">
+            <WaveLogo />
+            <strong>PoolTrace</strong>
+          </div>
+          <p>Read-only Solana liquidity intelligence. No wallet connection, custody or trade execution.</p>
+          <div className="footer-links">
+            <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data by CoinGecko API ↗</a>
+            <a href="/app">Open workspace ↗</a>
+          </div>
+        </footer>
+      </main>
+    </div>
   );
 }
 

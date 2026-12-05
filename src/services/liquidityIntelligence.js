@@ -1,0 +1,324 @@
+import {
+  fetchPoolLiquidityEvents,
+  isLiquidityEventsSupported
+} from "./geckoTerminal.js";
+
+export const LIQUIDITY_RADAR_LIMITS = Object.freeze({
+  maxPoolsPerScan: 10,
+  eventsPerPool: 50,
+  concurrency: 2,
+  largeRemovalMinimumUsd: 10_000,
+  largeRemovalMinimumCurrentTvlPct: 5,
+  highRemovalMinimumUsd: 25_000,
+  highRemovalMinimumCurrentTvlPct: 10,
+  reallocationWindowMs: 6 * 60 * 60 * 1000
+});
+
+function finite(value) {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function abortError() {
+  const error = new Error("The liquidity radar scan was cancelled.");
+  error.name = "AbortError";
+  return error;
+}
+
+export async function scanSupportedPoolLiquidityEvents(pools = [], {
+  signal,
+  limit = LIQUIDITY_RADAR_LIMITS.maxPoolsPerScan,
+  perPage = LIQUIDITY_RADAR_LIMITS.eventsPerPool,
+  concurrency = LIQUIDITY_RADAR_LIMITS.concurrency
+} = {}) {
+  const uniquePools = [];
+  const seen = new Set();
+
+  for (const pool of Array.isArray(pools) ? pools : []) {
+    if (!pool?.address || seen.has(pool.address) || !isLiquidityEventsSupported(pool)) continue;
+    seen.add(pool.address);
+    uniquePools.push(pool);
+  }
+
+  uniquePools.sort((a, b) => {
+    const aLiquidity = finite(a.liquidityUsd) ? a.liquidityUsd : -1;
+    const bLiquidity = finite(b.liquidityUsd) ? b.liquidityUsd : -1;
+    return bLiquidity - aLiquidity;
+  });
+
+  const safeLimit = Math.max(1, Math.min(LIQUIDITY_RADAR_LIMITS.maxPoolsPerScan, Math.floor(limit) || 1));
+  const safePerPage = Math.max(1, Math.min(50, Math.floor(perPage) || 50));
+  const safeConcurrency = Math.max(1, Math.min(4, Math.floor(concurrency) || 1));
+  const selectedPools = uniquePools.slice(0, safeLimit);
+  const scans = new Array(selectedPools.length);
+  let nextIndex = 0;
+
+  const worker = async () => {
+    while (true) {
+      if (signal?.aborted) throw abortError();
+      const index = nextIndex;
+      nextIndex += 1;
+      if (index >= selectedPools.length) return;
+
+      const pool = selectedPools[index];
+      try {
+        const result = await fetchPoolLiquidityEvents(pool.address, {
+          perPage: safePerPage,
+          signal
+        });
+        scans[index] = {
+          pool,
+          events: result.events,
+          nextCursor: result.nextCursor,
+          fetchedAt: result.fetchedAt,
+          source: result.source,
+          status: "success",
+          error: null
+        };
+      } catch (error) {
+        if (error?.name === "AbortError" || signal?.aborted) throw abortError();
+        scans[index] = {
+          pool,
+          events: [],
+          nextCursor: null,
+          fetchedAt: null,
+          source: "CoinGecko API",
+          status: "error",
+          error: {
+            code: error?.code || "LIQUIDITY_EVENTS_REQUEST_FAILED",
+            message: error?.message || "Liquidity events could not be loaded."
+          }
+        };
+      }
+    }
+  };
+
+  await Promise.all(
+    Array.from({ length: Math.min(safeConcurrency, selectedPools.length) }, () => worker())
+  );
+
+  return {
+    supportedPoolCount: uniquePools.length,
+    selectedPoolCount: selectedPools.length,
+    scannedPoolCount: scans.filter((scan) => scan?.status === "success").length,
+    scans,
+    limit: safeLimit,
+    perPage: safePerPage,
+    completedAt: new Date().toISOString()
+  };
+}
+
+export function buildLiquidityIntelligence(scans = [], { now = Date.now() } = {}) {
+  const scanRecords = Array.isArray(scans) ? scans : [];
+  const events = [];
+
+  for (const scan of scanRecords) {
+    if (scan?.status !== "success" || !scan.pool?.address) continue;
+    for (const event of Array.isArray(scan.events) ? scan.events : []) {
+      if (!event || (event.kind !== "add" && event.kind !== "remove")) continue;
+      if (!finite(event.timestamp) || event.timestamp > now) continue;
+
+      const currentTvlUsd = finite(scan.pool.liquidityUsd) && scan.pool.liquidityUsd > 0
+        ? scan.pool.liquidityUsd
+        : null;
+      const eventToCurrentTvlPct = currentTvlUsd !== null && finite(event.volumeUsd) && event.volumeUsd >= 0
+        ? (event.volumeUsd / currentTvlUsd) * 100
+        : null;
+
+      events.push({
+        id: String(event.id || event.txHash || scan.pool.address + "-" + event.timestamp),
+        event,
+        pool: scan.pool,
+        currentTvlUsd,
+        eventToCurrentTvlPct
+      });
+    }
+  }
+
+  events.sort((a, b) => b.event.timestamp - a.event.timestamp);
+
+  const sumVolume = (kind) => {
+    const values = events
+      .filter((row) => row.event.kind === kind && finite(row.event.volumeUsd) && row.event.volumeUsd >= 0)
+      .map((row) => row.event.volumeUsd);
+    return values.length ? values.reduce((sum, value) => sum + value, 0) : null;
+  };
+
+  const addVolumeUsd = sumVolume("add");
+  const removeVolumeUsd = sumVolume("remove");
+  const netSampleFlowUsd = addVolumeUsd === null && removeVolumeUsd === null
+    ? null
+    : (addVolumeUsd || 0) - (removeVolumeUsd || 0);
+
+  const largeRemovals = events
+    .filter((row) =>
+      row.event.kind === "remove" &&
+      finite(row.event.volumeUsd) &&
+      row.event.volumeUsd >= LIQUIDITY_RADAR_LIMITS.largeRemovalMinimumUsd &&
+      finite(row.eventToCurrentTvlPct) &&
+      row.eventToCurrentTvlPct >= LIQUIDITY_RADAR_LIMITS.largeRemovalMinimumCurrentTvlPct
+    )
+    .map((row) => ({
+      ...row,
+      severity:
+        row.event.volumeUsd >= LIQUIDITY_RADAR_LIMITS.highRemovalMinimumUsd &&
+        row.eventToCurrentTvlPct >= LIQUIDITY_RADAR_LIMITS.highRemovalMinimumCurrentTvlPct
+          ? "high"
+          : "medium",
+      rule: "Removal event ≥ $10,000 and ≥ 5% of current reported pool TVL"
+    }));
+
+  const largeAdditions = events
+    .filter((row) =>
+      row.event.kind === "add" &&
+      finite(row.event.volumeUsd) &&
+      row.event.volumeUsd >= LIQUIDITY_RADAR_LIMITS.highRemovalMinimumUsd &&
+      finite(row.eventToCurrentTvlPct) &&
+      row.eventToCurrentTvlPct >= LIQUIDITY_RADAR_LIMITS.highRemovalMinimumCurrentTvlPct
+    );
+
+  const bySender = new Map();
+  for (const row of events) {
+    const sender = row.event.sender;
+    if (!sender) continue;
+    if (!bySender.has(sender)) bySender.set(sender, []);
+    bySender.get(sender).push(row);
+  }
+
+  const crossPoolSenders = [];
+  const possibleReallocations = [];
+  const reallocationKeys = new Set();
+
+  for (const [sender, senderEvents] of bySender.entries()) {
+    const distinctPools = new Map(senderEvents.map((row) => [row.pool.address, row.pool]));
+    if (distinctPools.size < 2) continue;
+
+    crossPoolSenders.push({
+      sender,
+      eventCount: senderEvents.length,
+      pools: [...distinctPools.values()]
+    });
+
+    const removals = senderEvents.filter((row) => row.event.kind === "remove");
+    const additions = senderEvents.filter((row) => row.event.kind === "add");
+
+    for (const removal of removals) {
+      for (const addition of additions) {
+        const elapsedMs = addition.event.timestamp - removal.event.timestamp;
+        if (
+          removal.pool.address === addition.pool.address ||
+          elapsedMs < 0 ||
+          elapsedMs > LIQUIDITY_RADAR_LIMITS.reallocationWindowMs
+        ) continue;
+
+        const key = sender + "|" + removal.id + "|" + addition.id;
+        if (reallocationKeys.has(key)) continue;
+        reallocationKeys.add(key);
+        possibleReallocations.push({
+          sender,
+          removal,
+          addition,
+          elapsedMs,
+          elapsedMinutes: Math.round(elapsedMs / 60_000),
+          rule: "Same transaction sender removed liquidity from one pool, then added liquidity to another within six hours"
+        });
+      }
+    }
+  }
+
+  possibleReallocations.sort((a, b) => a.elapsedMs - b.elapsedMs);
+  crossPoolSenders.sort((a, b) => b.pools.length - a.pools.length || b.eventCount - a.eventCount);
+
+  const successfulScans = scanRecords.filter((scan) => scan?.status === "success");
+  const failedScans = scanRecords.filter((scan) => scan?.status === "error");
+  const emptyScans = successfulScans.filter((scan) => !scan.events?.length);
+  const moreHistoryAvailable = successfulScans.filter((scan) => Boolean(scan.nextCursor)).length;
+  const last24Hours = events.filter((row) => now - row.event.timestamp <= 24 * 60 * 60 * 1000);
+
+  return {
+    events,
+    largeRemovals,
+    largeAdditions,
+    crossPoolSenders,
+    possibleReallocations,
+    scannedPoolCount: successfulScans.length,
+    failedPoolCount: failedScans.length,
+    emptyPoolCount: emptyScans.length,
+    moreHistoryAvailable,
+    last24HoursEventCount: last24Hours.length,
+    summary: {
+      eventCount: events.length,
+      addCount: events.filter((row) => row.event.kind === "add").length,
+      removeCount: events.filter((row) => row.event.kind === "remove").length,
+      addVolumeUsd,
+      removeVolumeUsd,
+      netSampleFlowUsd,
+      largeRemovalCount: largeRemovals.length,
+      possibleReallocationCount: possibleReallocations.length
+    }
+  };
+}
+
+
+function csvCell(value) {
+  const text = value === null || value === undefined ? "" : String(value);
+  return '"' + text.replaceAll('"', '""') + '"';
+}
+
+export function buildLiquidityRadarCsv(scans = [], { completedAt = null } = {}) {
+  const header = [
+    "source",
+    "scan_completed_at",
+    "pool_pair",
+    "pool_dex",
+    "pool_address",
+    "event_id",
+    "event_type",
+    "block_timestamp",
+    "block_number",
+    "event_value_usd",
+    "current_reported_tvl_usd",
+    "event_to_current_tvl_pct",
+    "transaction_sender",
+    "transaction_hash",
+    "sender_url",
+    "transaction_url"
+  ];
+
+  const rows = [];
+  for (const scan of Array.isArray(scans) ? scans : []) {
+    if (scan?.status !== "success" || !scan.pool?.address) continue;
+    for (const event of Array.isArray(scan.events) ? scan.events : []) {
+      if (!event || (event.kind !== "add" && event.kind !== "remove")) continue;
+      const currentTvlUsd = finite(scan.pool.liquidityUsd) && scan.pool.liquidityUsd > 0
+        ? scan.pool.liquidityUsd
+        : null;
+      const eventToCurrentTvlPct = currentTvlUsd !== null && finite(event.volumeUsd)
+        ? (event.volumeUsd / currentTvlUsd) * 100
+        : null;
+      const timestamp = finite(event.timestamp) ? new Date(event.timestamp).toISOString() : "";
+
+      rows.push([
+        "CoinGecko API",
+        completedAt || "",
+        scan.pool.pair || "",
+        scan.pool.dex || "",
+        scan.pool.address,
+        event.id || "",
+        event.kind,
+        timestamp,
+        finite(event.blockNumber) ? event.blockNumber : "",
+        finite(event.volumeUsd) ? event.volumeUsd : "",
+        currentTvlUsd ?? "",
+        finite(eventToCurrentTvlPct) ? eventToCurrentTvlPct.toFixed(4) : "",
+        event.sender || "",
+        event.txHash || "",
+        event.sender ? "https://solscan.io/account/" + event.sender : "",
+        event.txHash ? "https://solscan.io/tx/" + event.txHash : ""
+      ]);
+    }
+  }
+
+  return [header, ...rows]
+    .map((row) => row.map(csvCell).join(","))
+    .join("\r\n") + "\r\n";
+}
