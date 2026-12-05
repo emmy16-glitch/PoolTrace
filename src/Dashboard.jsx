@@ -212,7 +212,7 @@ function PoolTable({
       <div className={"pool-table " + (onToggleWatch ? "has-watch" : "")} role="table" aria-label="Solana liquidity pools">
         <div className="pool-table-head" role="row">
           <span role="columnheader">Pool</span><span role="columnheader">DEX</span><span role="columnheader">Liquidity</span><span role="columnheader">24H Volume</span><span role="columnheader">Price</span><span role="columnheader">24H Change</span><span role="columnheader">Age</span>
-          {onToggleWatch && <span aria-hidden="true" />}
+          {onToggleWatch && <span role="columnheader" aria-label="Watchlist action" />}
         </div>
         {pools.map((pool) => {
           const isSaved = watchlist.includes(pool.address);
@@ -1311,6 +1311,15 @@ export default function Dashboard() {
     const timer = window.setInterval(() => setRefreshKey((key) => key + 1), 60_000);
     return () => window.clearInterval(timer);
   }, [autoRefresh]);
+
+  useEffect(() => {
+    if (!mobileNavOpen) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setMobileNavOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [mobileNavOpen]);
 
   const currentSelectedPool = selectedPool
     ? pools.find((pool) => pool.address === selectedPool.address) || selectedPool
