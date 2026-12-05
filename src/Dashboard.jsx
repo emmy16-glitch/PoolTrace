@@ -55,7 +55,8 @@ import {
   buildDataQuality,
   buildMarketSignals,
   formatFreshness,
-  MARKET_SIGNAL_THRESHOLDS
+  MARKET_SIGNAL_THRESHOLDS,
+  summarizeTradeActivity
 } from "./services/marketSignals.js";
 
 const NAV_ITEMS = [
@@ -207,6 +208,8 @@ function PoolTable({
   onOpenPool,
   watchlist = [],
   onToggleWatch,
+  compareSelection = [],
+  onToggleCompare,
   emptyTitle = "No pools to display",
   emptyDescription = "Try another search or remove some filters."
 }) {
@@ -214,15 +217,24 @@ function PoolTable({
     return <EmptyState title={emptyTitle} description={emptyDescription} icon={MagnifyingGlass} />;
   }
 
+  const tableClasses = [
+    "pool-table",
+    onToggleWatch ? "has-watch" : "",
+    onToggleCompare ? "has-compare" : ""
+  ].filter(Boolean).join(" ");
+
   return (
     <div className="table-scroll">
-      <div className={"pool-table " + (onToggleWatch ? "has-watch" : "")} role="table" aria-label="Solana liquidity pools">
+      <div className={tableClasses} role="table" aria-label="Solana liquidity pools">
         <div className="pool-table-head" role="row">
           <span role="columnheader">Pool</span><span role="columnheader">DEX</span><span role="columnheader">Liquidity</span><span role="columnheader">24H Volume</span><span role="columnheader">Price</span><span role="columnheader">24H Change</span><span role="columnheader">Age</span>
           {onToggleWatch && <span role="columnheader" aria-label="Watchlist action" />}
+          {onToggleCompare && <span role="columnheader">Compare</span>}
         </div>
         {pools.map((pool) => {
           const isSaved = watchlist.includes(pool.address);
+          const isCompared = compareSelection.includes(pool.address);
+          const compareLimitReached = !isCompared && compareSelection.length >= 3;
           return (
             <div className="pool-table-row" role="row" key={pool.address}>
               <div className="pool-identity-cell" role="cell">
@@ -249,6 +261,21 @@ function PoolTable({
                     onClick={() => onToggleWatch(pool.address)}
                   >
                     <Star size={17} weight={isSaved ? "fill" : "regular"} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+              {onToggleCompare && (
+                <div className="pool-compare-cell" role="cell">
+                  <button
+                    className={"row-compare " + (isCompared ? "is-selected" : "")}
+                    type="button"
+                    aria-label={(isCompared ? "Remove " : "Add ") + pool.pair + " to comparison"}
+                    aria-pressed={isCompared}
+                    title={compareLimitReached ? "Compare up to three pools at a time" : undefined}
+                    disabled={compareLimitReached}
+                    onClick={() => onToggleCompare(pool.address)}
+                  >
+                    {isCompared ? <Check size={15} weight="bold" /> : <ChartLineUp size={15} />}
                   </button>
                 </div>
               )}
@@ -450,6 +477,119 @@ function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
   );
 }
 
+function PoolConcentrationPanel({ pools }) {
+  const concentration = useMemo(() => {
+    const eligible = pools
+      .filter((pool) => Number.isFinite(pool.liquidityUsd) && pool.liquidityUsd > 0)
+      .sort((a, b) => b.liquidityUsd - a.liquidityUsd);
+    const totalLiquidity = eligible.reduce((sum, pool) => sum + pool.liquidityUsd, 0);
+    const shares = totalLiquidity > 0
+      ? eligible.map((pool) => (pool.liquidityUsd / totalLiquidity) * 100)
+      : [];
+    return {
+      eligible,
+      totalLiquidity,
+      topPoolShare: shares[0] ?? null,
+      topFiveShare: shares.slice(0, 5).reduce((sum, share) => sum + share, 0),
+      hhi: shares.reduce((sum, share) => sum + (share * share), 0)
+    };
+  }, [pools]);
+
+  if (!pools.length) return null;
+
+  return (
+    <article className="dashboard-panel concentration-panel">
+      <PanelHeading
+        title="Liquidity concentration"
+        subtitle="Distribution of provider-reported TVL across the pool records currently loaded here."
+      />
+      {!concentration.eligible.length ? (
+        <EmptyState title="Concentration cannot be calculated" description="No loaded pool has a positive, provider-reported liquidity value." />
+      ) : (
+        <>
+          <div className="concentration-metrics">
+            <div><span>Loaded-set TVL</span><strong>{formatUsd(concentration.totalLiquidity)}</strong></div>
+            <div><span>Largest pool share</span><strong>{concentration.topPoolShare.toFixed(1)}%</strong></div>
+            <div><span>Top five pool share</span><strong>{concentration.topFiveShare.toFixed(1)}%</strong></div>
+            <div><span>HHI · loaded set</span><strong>{concentration.hhi.toFixed(0)} / 10,000</strong></div>
+          </div>
+          <div className="concentration-list">
+            {concentration.eligible.slice(0, 5).map((pool, index) => {
+              const share = (pool.liquidityUsd / concentration.totalLiquidity) * 100;
+              return (
+                <div className="concentration-row" key={pool.address}>
+                  <span className="concentration-rank">{index + 1}</span>
+                  <span className="concentration-pair"><strong>{pool.pair}</strong><small>{pool.dex}</small></span>
+                  <span className="concentration-track"><i style={{ width: share + "%" }} /></span>
+                  <strong>{share.toFixed(1)}%</strong>
+                  <small>{formatUsd(pool.liquidityUsd)}</small>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+      <p className="data-quality-footnote">This is a concentration calculation for the loaded result set only, not all Solana liquidity. It is not a pool safety or exploit-risk score.</p>
+    </article>
+  );
+}
+
+function ComparePoolsPanel({ pools, onClear, onOpenPool }) {
+  if (!pools.length) return null;
+
+  const rows = [
+    { label: "DEX", value: (pool) => pool.dex || "—" },
+    { label: "Reported liquidity", value: (pool) => formatUsd(pool.liquidityUsd) },
+    { label: "24H volume", value: (pool) => formatUsd(pool.volumeUsd) },
+    {
+      label: "Volume / TVL",
+      value: (pool) => Number.isFinite(pool.volumeUsd) && Number.isFinite(pool.liquidityUsd) && pool.liquidityUsd > 0
+        ? (pool.volumeUsd / pool.liquidityUsd).toFixed(2) + "×"
+        : "—"
+    },
+    { label: "Base-token price", value: (pool) => formatPrice(pool.priceUsd) },
+    { label: "24H price change", value: (pool) => formatPercent(pool.priceChange24h) },
+    { label: "Net trading flow", value: (pool) => formatUsd(pool.netBuyVolumeUsd) },
+    { label: "24H transactions", value: (pool) => Number.isFinite(pool.transactions24h) ? pool.transactions24h.toLocaleString("en-US") : "—" },
+    { label: "Market cap", value: (pool) => formatUsd(pool.marketCapUsd) },
+    { label: "FDV", value: (pool) => formatUsd(pool.fdvUsd) },
+    { label: "Pool age", value: (pool) => formatAge(pool.poolCreatedAt) }
+  ];
+  const gridStyle = {
+    gridTemplateColumns: "minmax(128px, .8fr) repeat(" + pools.length + ", minmax(135px, 1fr))"
+  };
+
+  return (
+    <article className="dashboard-panel compare-panel">
+      <PanelHeading
+        title="Cross-pool comparison"
+        subtitle="Compare up to three pools using the same provider-reported fields."
+        action="Clear comparison"
+        onAction={onClear}
+      />
+      <div className="compare-table-scroll">
+        <div className="compare-table" role="table" aria-label="Cross-pool comparison">
+          <div className="compare-row compare-header" role="row" style={gridStyle}>
+            <span role="columnheader">Metric</span>
+            {pools.map((pool) => (
+              <button className="compare-pool-button" type="button" key={pool.address} onClick={() => onOpenPool(pool)} role="columnheader">
+                <strong>{pool.pair}</strong><small>{pool.dex} · Open details</small>
+              </button>
+            ))}
+          </div>
+          {rows.map((row) => (
+            <div className="compare-row" role="row" key={row.label} style={gridStyle}>
+              <strong role="rowheader">{row.label}</strong>
+              {pools.map((pool) => <span role="cell" key={pool.address}>{row.value(pool)}</span>)}
+            </div>
+          ))}
+        </div>
+      </div>
+      <p className="data-quality-footnote">Missing provider fields remain unavailable. Volume/TVL is a descriptive turnover ratio, not a yield or safety rating.</p>
+    </article>
+  );
+}
+
 function PoolExplorerPage({ pools, watchlist, onToggleWatch, onOpenPool }) {
   const [query, setQuery] = useState("");
   const [searchResults, setSearchResults] = useState(null);
@@ -458,9 +598,24 @@ function PoolExplorerPage({ pools, watchlist, onToggleWatch, onOpenPool }) {
   const [minimumLiquidity, setMinimumLiquidity] = useState("0");
   const [minimumVolume, setMinimumVolume] = useState("0");
   const [sortBy, setSortBy] = useState("volume");
+  const [additionalPools, setAdditionalPools] = useState([]);
+  const [currentSearchTerm, setCurrentSearchTerm] = useState("");
+  const [discoveryPage, setDiscoveryPage] = useState(1);
+  const [hasMore, setHasMore] = useState(pools.length > 0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [paginationError, setPaginationError] = useState("");
+  const [compareAddresses, setCompareAddresses] = useState([]);
   const searchControllerRef = useRef(null);
+  const loadMoreControllerRef = useRef(null);
 
-  const sourcePools = searchResults ?? pools;
+  const sourcePools = useMemo(
+    () => searchResults !== null ? searchResults : [...pools, ...additionalPools],
+    [searchResults, pools, additionalPools]
+  );
+  const comparePools = useMemo(
+    () => sourcePools.filter((pool) => compareAddresses.includes(pool.address)),
+    [sourcePools, compareAddresses]
+  );
   const dexOptions = useMemo(() => [...new Set(sourcePools.map((pool) => pool.dex))].sort(), [sourcePools]);
   const filteredPools = useMemo(() => {
     const minimumLiquidityValue = Number(minimumLiquidity);
@@ -496,14 +651,32 @@ function PoolExplorerPage({ pools, watchlist, onToggleWatch, onOpenPool }) {
     });
   }, [sourcePools, dex, minimumLiquidity, minimumVolume, sortBy]);
 
-  useEffect(() => () => searchControllerRef.current?.abort(), []);
+  useEffect(() => {
+    if (searchResults === null && discoveryPage === 1) {
+      setHasMore(pools.length > 0);
+    }
+  }, [pools, searchResults, discoveryPage]);
+
+  useEffect(() => () => {
+    searchControllerRef.current?.abort();
+    loadMoreControllerRef.current?.abort();
+  }, []);
 
   const handleSearch = async (event) => {
     event.preventDefault();
     searchControllerRef.current?.abort();
+    loadMoreControllerRef.current?.abort();
+    setLoadingMore(false);
+    setPaginationError("");
     const searchTerm = query.trim();
+    setCompareAddresses([]);
+    setAdditionalPools([]);
+    setDiscoveryPage(1);
+
     if (!searchTerm) {
       setSearchResults(null);
+      setCurrentSearchTerm("");
+      setHasMore(pools.length > 0);
       setSearchStatus("idle");
       return;
     }
@@ -511,11 +684,14 @@ function PoolExplorerPage({ pools, watchlist, onToggleWatch, onOpenPool }) {
     const controller = new AbortController();
     searchControllerRef.current = controller;
     setSearchResults(null);
+    setCurrentSearchTerm(searchTerm);
+    setHasMore(false);
     setSearchStatus("loading");
     try {
-      const result = await fetchSolanaPools({ query: searchTerm, signal: controller.signal });
+      const result = await fetchSolanaPools({ query: searchTerm, page: 1, signal: controller.signal });
       if (!controller.signal.aborted) {
         setSearchResults(result.pools);
+        setHasMore(result.pools.length > 0);
         setSearchStatus(result.stale ? "stale" : "ready");
       }
     } catch (error) {
@@ -525,16 +701,75 @@ function PoolExplorerPage({ pools, watchlist, onToggleWatch, onOpenPool }) {
     }
   };
 
+  const loadMorePools = async () => {
+    if (loadingMore || !hasMore || discoveryPage >= 10) return;
+    const nextPage = discoveryPage + 1;
+    const searchMode = searchResults !== null;
+    const controller = new AbortController();
+    loadMoreControllerRef.current = controller;
+    setLoadingMore(true);
+    setPaginationError("");
+
+    try {
+      const result = await fetchSolanaPools({
+        query: searchMode ? currentSearchTerm : "",
+        page: nextPage,
+        signal: controller.signal
+      });
+      if (controller.signal.aborted) return;
+
+      const currentRecords = searchMode ? (searchResults || []) : [...pools, ...additionalPools];
+      const knownAddresses = new Set(currentRecords.map((pool) => pool.address));
+      const newPools = result.pools.filter((pool) => pool.address && !knownAddresses.has(pool.address));
+      if (searchMode) {
+        setSearchResults((current) => [...(current || []), ...newPools]);
+      } else {
+        setAdditionalPools((current) => [...current, ...newPools]);
+      }
+      setDiscoveryPage(nextPage);
+      setHasMore(result.pools.length > 0 && newPools.length > 0);
+      if (!result.pools.length) {
+        setPaginationError("GeckoTerminal returned no further pool records for this query.");
+      } else if (!newPools.length) {
+        setPaginationError("This provider page contained only previously loaded pool addresses. Further paging has been paused to prevent duplicates.");
+      }
+    } catch (error) {
+      if (error.name !== "AbortError" && !controller.signal.aborted) {
+        setPaginationError(error.message || "The next pool page could not be loaded.");
+      }
+    } finally {
+      if (loadMoreControllerRef.current === controller) loadMoreControllerRef.current = null;
+      if (!controller.signal.aborted) setLoadingMore(false);
+    }
+  };
+
+  const toggleCompare = (address) => {
+    setCompareAddresses((current) => {
+      if (current.includes(address)) return current.filter((item) => item !== address);
+      if (current.length >= 3) return current;
+      return [...current, address];
+    });
+  };
+
   const resetFilters = () => {
     searchControllerRef.current?.abort();
+    loadMoreControllerRef.current?.abort();
     searchControllerRef.current = null;
+    loadMoreControllerRef.current = null;
+    setLoadingMore(false);
     setQuery("");
     setSearchResults(null);
+    setCurrentSearchTerm("");
     setSearchStatus("idle");
     setDex("All");
     setMinimumLiquidity("0");
     setMinimumVolume("0");
     setSortBy("volume");
+    setAdditionalPools([]);
+    setDiscoveryPage(1);
+    setHasMore(pools.length > 0);
+    setPaginationError("");
+    setCompareAddresses([]);
   };
 
   return (
@@ -554,7 +789,7 @@ function PoolExplorerPage({ pools, watchlist, onToggleWatch, onOpenPool }) {
           <label className="filter-select"><span>Sort by</span><select aria-label="Sort pools by" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="volume">24H volume</option><option value="liquidity">Liquidity</option><option value="change">Price change</option><option value="age">Newest pools</option></select><CaretDown size={13} aria-hidden="true" /></label>
         </form>
         <div className="explorer-summary">
-          <span><Funnel size={14} aria-hidden="true" /> {searchResults !== null ? "Search results" : "Top pools"} · <strong>{filteredPools.length}</strong> shown</span>
+          <span><Funnel size={14} aria-hidden="true" /> {searchResults !== null ? "Search results" : "Top pools"} · <strong>{filteredPools.length}</strong> shown · page {discoveryPage} of up to 10</span>
           <button type="button" onClick={resetFilters}>Reset filters</button>
         </div>
         {searchStatus === "error" && <p className="inline-error" role="status">Pool search failed. Your loaded top-pool list is still available.</p>}
@@ -562,17 +797,33 @@ function PoolExplorerPage({ pools, watchlist, onToggleWatch, onOpenPool }) {
         {searchStatus === "loading" ? (
           <EmptyState title="Searching live pools" description="Waiting for GeckoTerminal search results." />
         ) : (
-          <PoolTable
-            pools={filteredPools}
-            onOpenPool={onOpenPool}
-            watchlist={watchlist}
-            onToggleWatch={onToggleWatch}
-            emptyTitle={(searchStatus === "ready" || searchStatus === "stale") && searchResults?.length === 0 ? "No matching Solana pools" : "No pools match these filters"}
-            emptyDescription={(searchStatus === "ready" || searchStatus === "stale") && searchResults?.length === 0 ? "Try a different token symbol, pool address or name." : "Adjust the DEX, liquidity or volume filters and try again."}
-          />
+          <>
+            <PoolConcentrationPanel pools={sourcePools} />
+            <ComparePoolsPanel pools={comparePools} onClear={() => setCompareAddresses([])} onOpenPool={onOpenPool} />
+            <PoolTable
+              pools={filteredPools}
+              onOpenPool={onOpenPool}
+              watchlist={watchlist}
+              onToggleWatch={onToggleWatch}
+              compareSelection={compareAddresses}
+              onToggleCompare={toggleCompare}
+              emptyTitle={(searchStatus === "ready" || searchStatus === "stale") && searchResults?.length === 0 ? "No matching Solana pools" : "No pools match these filters"}
+              emptyDescription={(searchStatus === "ready" || searchStatus === "stale") && searchResults?.length === 0 ? "Try a different token symbol, pool address or name." : "Adjust the DEX, liquidity or volume filters and try again."}
+            />
+            {paginationError && <p className="inline-error" role="status">{paginationError}</p>}
+            {hasMore && discoveryPage < 10 && (
+              <div className="pool-load-more">
+                <button className="outline-button" type="button" onClick={loadMorePools} disabled={loadingMore}>
+                  {loadingMore ? "Loading next page…" : "Load more pools"}
+                </button>
+                <small>Loads the next provider page; duplicate pool addresses are discarded.</small>
+              </div>
+            )}
+            {discoveryPage >= 10 && <p className="source-note">The 10-page discovery limit has been reached for this session.</p>}
+          </>
         )}
       </article>
-      <div className="source-note"><Database size={13} aria-hidden="true" /> Search uses GeckoTerminal's Solana pool search endpoint. Filters apply to the returned results.</div>
+      <div className="source-note"><Database size={13} aria-hidden="true" /> Search and pagination use GeckoTerminal's Solana pool endpoints. Filters, concentration and comparisons apply only to records returned and loaded in this workspace.</div>
     </div>
   );
 }
@@ -581,6 +832,8 @@ function TradeTable({ pool, compact = false }) {
   const [trades, setTrades] = useState([]);
   const [status, setStatus] = useState("loading");
   const [largeOnly, setLargeOnly] = useState(false);
+  const [sideFilter, setSideFilter] = useState("all");
+  const [sortBy, setSortBy] = useState("newest");
   const [visibleCount, setVisibleCount] = useState(25);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -603,10 +856,25 @@ function TradeTable({ pool, compact = false }) {
     return () => controller.abort();
   }, [pool?.address, refreshKey]);
 
-  const filteredTrades = useMemo(
-    () => trades.filter((trade) => !largeOnly || (trade.volumeUsd || 0) >= 10_000),
-    [trades, largeOnly]
-  );
+  const summary = useMemo(() => summarizeTradeActivity(trades), [trades]);
+  const filteredTrades = useMemo(() => trades
+    .filter((trade) => {
+      const side = String(trade.side || "").toLowerCase();
+      const matchesSide = sideFilter === "all" || side === sideFilter;
+      const matchesSize = !largeOnly ||
+        (Number.isFinite(trade.volumeUsd) && trade.volumeUsd >= 10_000);
+      return matchesSide && matchesSize;
+    })
+    .sort((a, b) => {
+      if (sortBy === "largest") {
+        const aVolume = Number.isFinite(a.volumeUsd) ? a.volumeUsd : -1;
+        const bVolume = Number.isFinite(b.volumeUsd) ? b.volumeUsd : -1;
+        return bVolume - aVolume;
+      }
+      const aTime = Number.isFinite(a.timestamp) ? a.timestamp : -1;
+      const bTime = Number.isFinite(b.timestamp) ? b.timestamp : -1;
+      return bTime - aTime;
+    }), [trades, largeOnly, sideFilter, sortBy]);
   const visibleTrades = useMemo(
     () => filteredTrades.slice(0, visibleCount),
     [filteredTrades, visibleCount]
@@ -614,7 +882,7 @@ function TradeTable({ pool, compact = false }) {
 
   useEffect(() => {
     setVisibleCount(25);
-  }, [pool?.address, largeOnly]);
+  }, [pool?.address, largeOnly, sideFilter, sortBy]);
 
   if (status === "loading") return <EmptyState title="Loading pool trades" description="Fetching recent trade records from GeckoTerminal." />;
   if (status === "error") {
@@ -625,10 +893,32 @@ function TradeTable({ pool, compact = false }) {
   return (
     <div className="trade-table-wrap">
       {!compact && (
-        <div className="trade-table-toolbar">
-          <span>Showing {visibleTrades.length} of {filteredTrades.length} trades</span>
-          <label className="trade-filter"><input type="checkbox" checked={largeOnly} onChange={(event) => setLargeOnly(event.target.checked)} /> Trades of $10K or more</label>
-        </div>
+        <>
+          <div className="trade-summary-grid">
+            <div><span>Returned records</span><strong>{summary.tradeCount.toLocaleString("en-US")}</strong><small>Provider response sample</small></div>
+            <div><span>Buy records</span><strong>{summary.buyCount.toLocaleString("en-US")}</strong><small>{formatUsd(summary.buyVolumeUsd)} known volume</small></div>
+            <div><span>Sell records</span><strong>{summary.sellCount.toLocaleString("en-US")}</strong><small>{formatUsd(summary.sellVolumeUsd)} known volume</small></div>
+            <div><span>Largest returned trade</span><strong>{formatUsd(summary.largestTradeUsd)}</strong><small>{summary.knownVolumeCount} of {summary.tradeCount} records have USD volume</small></div>
+          </div>
+          <p className="trade-summary-note">These totals describe only the trade records returned for this pool request. They are not complete 24H market totals or wallet-level trading histories.</p>
+          <div className="trade-table-toolbar">
+            <span>Showing {visibleTrades.length} of {filteredTrades.length} returned trades</span>
+            <label className="trade-filter">Side
+              <select value={sideFilter} onChange={(event) => setSideFilter(event.target.value)}>
+                <option value="all">All sides</option>
+                <option value="buy">Buys</option>
+                <option value="sell">Sells</option>
+              </select>
+            </label>
+            <label className="trade-filter">Sort
+              <select value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
+                <option value="newest">Newest first</option>
+                <option value="largest">Largest first</option>
+              </select>
+            </label>
+            <label className="trade-filter"><input type="checkbox" checked={largeOnly} onChange={(event) => setLargeOnly(event.target.checked)} /> Trades of $10K or more</label>
+          </div>
+        </>
       )}
       <div className="trade-table" role="table" aria-label={"Recent trades for " + pool.pair}>
         <div className="trade-table-head" role="row"><span role="columnheader">Time</span><span role="columnheader">Side</span><span role="columnheader">Volume (USD)</span><span role="columnheader">Wallet</span><span role="columnheader">Transaction</span></div>
@@ -645,7 +935,7 @@ function TradeTable({ pool, compact = false }) {
             </span>
           </div>
         ))}
-        {!visibleTrades.length && <EmptyState title="No trades match this filter" description="Turn off the large-trade filter to see the full returned list." />}
+        {!visibleTrades.length && <EmptyState title="No trades match this filter" description="Adjust the side or size filters to see more returned records." />}
       </div>
       {visibleTrades.length < filteredTrades.length && (
         <div className="trade-load-more">
@@ -657,7 +947,6 @@ function TradeTable({ pool, compact = false }) {
     </div>
   );
 }
-
 
 function shortAddress(address) {
   if (!address) return "—";
