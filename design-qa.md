@@ -26,7 +26,7 @@
 
 - Historical TVL charts and liquidity history: the current OHLCV endpoint supplies price and volume candles, not historical TVL snapshots.
 - Holder distribution, holder concentration, and holder analytics: no verified holder-data source is integrated.
-- Cross-pool liquidity-provider links and wallet clustering: no verified cross-pool LP event dataset is integrated.
+- Beneficial LP identity and wallet clustering: not inferred. Liquidity Radar reports same transaction-sender patterns from provider event records, not verified LP ownership or proof of funds moving between pools.
 - AI insights, exploit detection, security scores, and automated risk grades: no verified source or validated model is integrated.
 - Push, email, and external alert delivery: the current Market Signals page is informational and does not claim to notify users.
 - Wallet connection and wallet-specific actions: not part of the current live-data implementation.
@@ -94,7 +94,7 @@ This document describes the target and automated checks. A feature is marked ver
 - [x] Liquidity concentration reports top-pool share, top-five share, and loaded-set HHI; labels explicitly prevent network-wide interpretation.
 - [x] Trade Activity summarizes only returned records, exposes buy/sell counts and known volume coverage, and supports side, minimum-size, and sort controls.
 - [x] Vercel SPA rewrites cover /app and nested /app/* paths without matching /api routes.
-- [x] The CoinGecko API key is configured as a sensitive Production-only server-side environment variable; its value is not exposed in repository files.
+- [x] A sensitive Preview-only CoinGecko API key environment variable is configured for the hardening branch; the value is not exposed in repository files and Production settings remain unchanged.
 
 The hardening branch remains isolated and is not deployed or merged as part of this work.
 
