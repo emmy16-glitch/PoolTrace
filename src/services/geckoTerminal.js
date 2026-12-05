@@ -1,109 +1,168 @@
 const API_BASE = "https://api.geckoterminal.com/api/v2";
 const NETWORK = "solana";
+const API_VERSION = "20230203";
+const CACHE_TTL_MS = 55_000;
+const responseCache = new Map();
 
-function toNumber(value) {
-  const number = Number(value);
-  return Number.isFinite(number) ? number : 0;
+function number(value) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
 }
 
 export function formatUsd(value) {
-  const amount = toNumber(value);
-  if (amount >= 1e9) return "$" + (amount / 1e9).toFixed(2) + "B";
-  if (amount >= 1e6) return "$" + (amount / 1e6).toFixed(2) + "M";
-  if (amount >= 1e3) return "$" + (amount / 1e3).toFixed(1) + "K";
-  if (amount > 0 && amount < 0.01) return "$" + amount.toFixed(6);
-  return "$" + amount.toFixed(2);
+  const amount = number(value);
+  if (amount === null) return "—";
+  const absolute = Math.abs(amount);
+  const sign = amount < 0 ? "-" : "";
+  if (absolute >= 1e9) return sign + "$" + (absolute / 1e9).toFixed(2) + "B";
+  if (absolute >= 1e6) return sign + "$" + (absolute / 1e6).toFixed(2) + "M";
+  if (absolute >= 1e3) return sign + "$" + (absolute / 1e3).toFixed(1) + "K";
+  if (absolute > 0 && absolute < 0.01) return sign + "$" + absolute.toFixed(6);
+  return sign + "$" + absolute.toFixed(2);
 }
 
-function formatPrice(value) {
-  const price = toNumber(value);
-  if (!price) return "—";
-  if (price < 0.01) return "$" + price.toPrecision(3);
-  if (price < 1) return "$" + price.toFixed(4);
-  return "$" + price.toLocaleString("en-US", { maximumFractionDigits: 2 });
+export function formatPrice(value) {
+  const price = number(value);
+  if (price === null || price <= 0) return "—";
+  if (price < 0.0001) return "$" + price.toPrecision(4);
+  if (price < 1) return "$" + price.toFixed(5);
+  return "$" + price.toLocaleString("en-US", { maximumFractionDigits: 4 });
 }
 
-function formatAge(createdAt) {
+export function formatPercent(value) {
+  const change = number(value);
+  if (change === null) return "—";
+  return (change > 0 ? "+" : "") + change.toFixed(2) + "%";
+}
+
+export function formatAge(createdAt) {
   if (!createdAt) return "—";
   const created = new Date(createdAt).getTime();
   if (!Number.isFinite(created)) return "—";
-  const days = Math.max(0, Math.floor((Date.now() - created) / 86400000));
+  const days = Math.max(0, Math.floor((Date.now() - created) / 86_400_000));
   if (days >= 365) return (days / 365).toFixed(1) + "y";
   if (days >= 30) return Math.floor(days / 30) + "mo";
   return days + "d";
 }
 
-function relationshipId(pool, key) {
-  return pool.relationships?.[key]?.data?.id;
+function relationshipId(resource, key) {
+  return resource.relationships?.[key]?.data?.id || null;
 }
 
-function tokenSymbol(id, includedById) {
-  return includedById.get(id)?.attributes?.symbol || "";
+function mapIncluded(included = []) {
+  return new Map(included.map((resource) => [resource.id, resource]));
 }
 
-function dexName(pool, includedById) {
-  const id = relationshipId(pool, "dex");
-  const included = id ? includedById.get(id) : null;
-  const name = included?.attributes?.name || id || "Unknown DEX";
-  return name.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
+function mapPool(resource, includedById) {
+  const attributes = resource.attributes || {};
+  const baseId = relationshipId(resource, "base_token");
+  const quoteId = relationshipId(resource, "quote_token");
+  const baseToken = includedById.get(baseId)?.attributes || {};
+  const quoteToken = includedById.get(quoteId)?.attributes || {};
+  const dexId = relationshipId(resource, "dex");
+  const dexResource = includedById.get(dexId);
+  const dex = dexResource?.attributes?.name || dexId || "Unknown DEX";
+  const baseSymbol = baseToken.symbol || "";
+  const quoteSymbol = quoteToken.symbol || "";
+  const pair = baseSymbol && quoteSymbol
+    ? baseSymbol + "/" + quoteSymbol
+    : (attributes.name || "Unknown pool").replace(/\\s+\\d+(?:\\.\\d+)?%?$/, "");
+  const address = attributes.address || resource.id?.split("_").slice(1).join("_") || "";
+  const change = number(attributes.price_change_percentage?.h24);
+  const netBuyVolume = number(attributes.net_buy_volume_usd?.h24);
+  const volume = number(attributes.volume_usd?.h24);
+  const liquidity = number(attributes.reserve_in_usd);
+  const transactions = attributes.transactions?.h24 || {};
 
-function mapPool(pool, includedById) {
-  const attributes = pool.attributes || {};
-  const baseId = relationshipId(pool, "base_token");
-  const quoteId = relationshipId(pool, "quote_token");
-  const base = tokenSymbol(baseId, includedById);
-  const quote = tokenSymbol(quoteId, includedById);
-  const pair = base && quote ? base + "/" + quote : (attributes.name || "Unknown pool").replace(/\s+\d+(?:\.\d+)?%?$/, "");
-  const change = toNumber(attributes.price_change_percentage?.h24);
-  const netFlow = attributes.net_buy_volume_usd?.h24;
-  const poolAddress = attributes.address || pool.id?.split("_").slice(1).join("_") || "";
   return {
+    id: resource.id || address,
+    address,
     pair,
-    dex: dexName(pool, includedById),
-    liquidity: formatUsd(attributes.reserve_in_usd),
-    volume: formatUsd(attributes.volume_usd?.h24),
-    flow: netFlow == null ? "—" : (toNumber(netFlow) >= 0 ? "+" : "-") + formatUsd(Math.abs(toNumber(netFlow))),
-    age: formatAge(attributes.pool_created_at),
-    risk: "Unrated",
-    price: formatPrice(attributes.base_token_price_usd),
-    change: (change >= 0 ? "+" : "") + change.toFixed(2) + "%",
-    token: base || pair.split("/")[0],
-    address: poolAddress,
-    liquidityUsd: toNumber(attributes.reserve_in_usd),
-    volumeUsd: toNumber(attributes.volume_usd?.h24),
-    priceUsd: toNumber(attributes.base_token_price_usd),
+    baseSymbol,
+    quoteSymbol,
+    baseTokenAddress: baseToken.address || baseId?.split("_").slice(1).join("_") || "",
+    quoteTokenAddress: quoteToken.address || quoteId?.split("_").slice(1).join("_") || "",
+    dex: dex.replace(/_/g, " ").replace(/\\b\\w/g, (letter) => letter.toUpperCase()),
+    liquidityUsd: liquidity,
+    volumeUsd: volume,
+    priceUsd: number(attributes.base_token_price_usd),
     priceChange24h: change,
+    netBuyVolumeUsd: netBuyVolume,
+    buys24h: number(transactions.buys),
+    sells24h: number(transactions.sells),
+    transactions24h:
+      (number(transactions.buys) || 0) + (number(transactions.sells) || 0),
     poolCreatedAt: attributes.pool_created_at || null,
-    transactions24h: toNumber(attributes.transactions?.h24?.buys) + toNumber(attributes.transactions?.h24?.sells),
+    age: formatAge(attributes.pool_created_at),
+    fdvUsd: number(attributes.fdv_usd),
+    marketCapUsd: number(attributes.market_cap_usd),
     source: "GeckoTerminal"
   };
 }
 
-async function requestJson(path, signal) {
-  const response = await fetch(API_BASE + path, {
-    signal,
-    headers: { Accept: "application/json" }
-  });
-  if (!response.ok) {
-    const error = new Error("Market data request failed (" + response.status + ")");
-    error.status = response.status;
-    throw error;
-  }
-  return response.json();
+function mapPools(payload) {
+  const includedById = mapIncluded(payload.included);
+  return (payload.data || [])
+    .map((resource) => mapPool(resource, includedById))
+    .filter((pool) => pool.address);
 }
 
-export async function fetchSolanaPools({ signal, page = 1 } = {}) {
-  const payload = await requestJson(
-    "/networks/" + NETWORK + "/pools?include=base_token,quote_token,dex&sort=h24_volume_usd_desc&page=" + page,
-    signal
-  );
-  const includedById = new Map((payload.included || []).map((item) => [item.id, item]));
-  const pools = (payload.data || [])
-    .map((pool) => mapPool(pool, includedById))
-    .filter((pool) => pool.address && pool.liquidityUsd > 0);
+async function requestJson(path, { signal } = {}) {
+  const cached = responseCache.get(path);
+  if (cached && Date.now() - cached.savedAt < CACHE_TTL_MS) return cached.data;
+
+  const response = await fetch(API_BASE + path, {
+    signal,
+    headers: {
+      Accept: "application/json;version=" + API_VERSION
+    }
+  });
+
+  if (!response.ok) {
+    const error = new Error(
+      response.status === 429
+        ? "The public market-data rate limit has been reached. Wait a moment and retry."
+        : "GeckoTerminal returned an error (" + response.status + ")."
+    );
+    error.status = response.status;
+    const retryAfter = response.headers.get("Retry-After");
+    if (retryAfter) error.retryAfter = retryAfter;
+    throw error;
+  }
+
+  const data = await response.json();
+  responseCache.set(path, { data, savedAt: Date.now() });
+  return data;
+}
+
+export async function fetchSolanaPools({ signal, page = 1, query = "" } = {}) {
+  const path = query.trim()
+    ? "/search/pools?query=" + encodeURIComponent(query.trim()) +
+      "&network=" + NETWORK + "&include=base_token,quote_token,dex&page=" + page
+    : "/networks/" + NETWORK +
+      "/pools?include=base_token,quote_token,dex&sort=h24_volume_usd_desc&page=" + page;
+
+  const payload = await requestJson(path, { signal });
   return {
-    pools,
+    pools: mapPools(payload),
+    fetchedAt: new Date().toISOString(),
+    source: "GeckoTerminal",
+    network: NETWORK,
+    page
+  };
+}
+
+export async function fetchSolanaPoolsByAddresses(addresses, { signal } = {}) {
+  const uniqueAddresses = [...new Set(addresses.filter(Boolean))].slice(0, 20);
+  if (!uniqueAddresses.length) {
+    return { pools: [], fetchedAt: new Date().toISOString(), source: "GeckoTerminal" };
+  }
+
+  const path = "/networks/" + NETWORK + "/pools/multi/" + uniqueAddresses.join(",") +
+    "?include=base_token,quote_token,dex";
+  const payload = await requestJson(path, { signal });
+  return {
+    pools: mapPools(payload),
     fetchedAt: new Date().toISOString(),
     source: "GeckoTerminal",
     network: NETWORK
@@ -112,12 +171,74 @@ export async function fetchSolanaPools({ signal, page = 1 } = {}) {
 
 export async function fetchSolanaPoolDetails(address, { signal } = {}) {
   if (!address) throw new Error("A pool address is required.");
-  const payload = await requestJson(
-    "/networks/" + NETWORK + "/pools/" + encodeURIComponent(address) + "?include=base_token,quote_token,dex",
-    signal
-  );
-  const includedById = new Map((payload.included || []).map((item) => [item.id, item]));
-  const pool = payload.data;
-  if (!pool) throw new Error("Pool details were not returned by the data provider.");
-  return mapPool(pool, includedById);
+  const path = "/networks/" + NETWORK + "/pools/" + encodeURIComponent(address) +
+    "?include=base_token,quote_token,dex";
+  const payload = await requestJson(path, { signal });
+  const pool = mapPools({ data: payload.data ? [payload.data] : [], included: payload.included })[0];
+  if (!pool) throw new Error("GeckoTerminal did not return this pool.");
+  return pool;
+}
+
+export async function fetchPoolOhlcv(address, { timeframe = "hour", aggregate = 1, limit = 24, signal } = {}) {
+  if (!address) throw new Error("A pool address is required.");
+  const params = new URLSearchParams({
+    aggregate: String(aggregate),
+    limit: String(limit),
+    currency: "usd",
+    token: "base"
+  });
+  const path = "/networks/" + NETWORK + "/pools/" + encodeURIComponent(address) +
+    "/ohlcv/" + timeframe + "?" + params.toString();
+  const payload = await requestJson(path, { signal });
+  const rows = payload.data?.attributes?.ohlcv_list || [];
+
+  return rows
+    .filter((row) => Array.isArray(row) && row.length >= 6)
+    .map(([timestamp, open, high, low, close, volume]) => ({
+      timestamp: number(timestamp),
+      time: new Date(Number(timestamp) * 1000).toLocaleString([], {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+      }),
+      open: number(open),
+      high: number(high),
+      low: number(low),
+      close: number(close),
+      volumeUsd: number(volume)
+    }))
+    .filter((candle) =>
+      candle.timestamp !== null &&
+      candle.open !== null &&
+      candle.high !== null &&
+      candle.low !== null &&
+      candle.close !== null
+    )
+    .sort((a, b) => a.timestamp - b.timestamp);
+}
+
+export async function fetchPoolTrades(address, { signal } = {}) {
+  if (!address) throw new Error("A pool address is required.");
+  const path = "/networks/" + NETWORK + "/pools/" + encodeURIComponent(address) + "/trades";
+  const payload = await requestJson(path, { signal });
+
+  return (payload.data || []).map((resource) => {
+    const attributes = resource.attributes || {};
+    const timestamp = attributes.block_timestamp ? new Date(attributes.block_timestamp).getTime() : null;
+    return {
+      id: resource.id || attributes.tx_hash,
+      side: attributes.kind || "trade",
+      volumeUsd: number(attributes.volume_in_usd),
+      fromAmount: number(attributes.from_token_amount),
+      toAmount: number(attributes.to_token_amount),
+      wallet: attributes.tx_from_address || "",
+      txHash: attributes.tx_hash || "",
+      timestamp,
+      time: timestamp
+        ? new Date(timestamp).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" })
+        : "—",
+      anomalous: attributes.is_anomalous === true
+    };
+  }).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
 }
