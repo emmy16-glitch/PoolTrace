@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   fetchPoolLiquidityEvents,
+  fetchSolanaPools,
   formatTokenAmount,
   isLiquidityEventsSupported
 } from "../src/services/geckoTerminal.js";
@@ -21,6 +22,55 @@ test("does not claim support for other Solana DEXes", () => {
   assert.equal(isLiquidityEventsSupported({ dexId: "raydium", dex: "Raydium" }), false);
   assert.equal(isLiquidityEventsSupported({ dexId: "orca", dex: "Orca" }), false);
   assert.equal(isLiquidityEventsSupported(null), false);
+});
+
+
+test("keeps transaction totals unavailable when either provider count is missing", async () => {
+  const originalFetch = global.fetch;
+  const tokenResources = [
+    { id: "solana_base", type: "token", attributes: { address: "base-address", symbol: "BASE" } },
+    { id: "solana_quote", type: "token", attributes: { address: "quote-address", symbol: "QUOTE" } },
+    { id: "raydium", type: "dex", attributes: { name: "Raydium" } }
+  ];
+  const poolResource = (address, transactions) => ({
+    id: "solana_" + address,
+    type: "pool",
+    attributes: {
+      address,
+      name: "BASE / QUOTE",
+      transactions: { h24: transactions }
+    },
+    relationships: {
+      base_token: { data: { id: "solana_base", type: "token" } },
+      quote_token: { data: { id: "solana_quote", type: "token" } },
+      dex: { data: { id: "raydium", type: "dex" } }
+    }
+  });
+
+  global.fetch = async () => ({
+    ok: true,
+    status: 200,
+    headers: { get: () => null },
+    async json() {
+      return {
+        data: [
+          poolResource("PoolWithMissingSells", { buys: 8 }),
+          poolResource("PoolWithCompleteCounts", { buys: 8, sells: 5 }),
+          poolResource("PoolWithNoCounts", {})
+        ],
+        included: tokenResources
+      };
+    }
+  });
+
+  try {
+    const result = await fetchSolanaPools({ page: 91 });
+    assert.equal(result.pools[0].transactions24h, null);
+    assert.equal(result.pools[1].transactions24h, 13);
+    assert.equal(result.pools[2].transactions24h, null);
+  } finally {
+    global.fetch = originalFetch;
+  }
 });
 
 test("formats real token amounts without rounding tiny amounts to zero", () => {
