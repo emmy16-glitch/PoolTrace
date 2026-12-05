@@ -3026,3 +3026,42 @@
   .trade-table-toolbar { align-items: flex-start; flex-direction: column; }
   .live-chart-area { height: 260px; }
 }
+
+
+/* Final spacing refinements for the live overview */
+.metric-card { align-items: center; }
+.metric-copy { flex: 1 1 auto; }
+.metric-note {
+  color: #7f89a5;
+  font-size: 9px;
+  line-height: 1.25;
+}
+.overview-top-grid {
+  min-height: 380px;
+  height: auto;
+}
+.overview-top-grid .chart-panel,
+.overview-top-grid .movements-panel {
+  min-height: 360px;
+  height: auto;
+}
+.overview-top-grid .movement-list {
+  flex: 0 0 auto;
+  align-content: start;
+  gap: 2px;
+}
+.overview-top-grid .movement-row {
+  min-height: 58px;
+}
+.live-chart-area { height: 300px; }
+@media (max-width: 900px) {
+  .overview-top-grid { min-height: 0; }
+  .overview-top-grid .chart-panel,
+  .overview-top-grid .movements-panel { min-height: 0; }
+}
+@media (max-width: 600px) {
+  .overview-top-grid { min-height: 0; }
+  .overview-top-grid .chart-panel { min-height: 310px; }
+  .overview-top-grid .movements-panel { min-height: 0; }
+  .live-chart-area { height: 260px; }
+}
