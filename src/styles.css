@@ -1037,3 +1037,40 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .hero-description { max-width: 100%; }
   .feature-description { white-space: normal; }
 }
+
+
+/* Demo video link placeholder — replace its URL when the walkthrough is ready */
+.desktop-nav .demo-video-placeholder {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 0;
+  color: rgba(246, 246, 255, .94);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+  cursor: default;
+}
+.demo-video-placeholder small {
+  color: #a89bbf;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.mobile-nav .demo-video-placeholder {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 13px;
+  border-radius: 11px;
+  color: #f4f1ff;
+  font-size: 15px;
+  text-align: left;
+  cursor: default;
+}
+.action-button.demo-video-placeholder {
+  cursor: default;
+}

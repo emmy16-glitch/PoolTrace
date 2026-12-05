@@ -23,6 +23,31 @@ function MenuIcon({ open }) {
   );
 }
 
+// Add the hosted walkthrough URL here once the demo video is ready.
+const DEMO_VIDEO_URL = "";
+
+function DemoVideoLink({ className = "", onClick }) {
+  if (DEMO_VIDEO_URL) {
+    return (
+      <a className={className} href={DEMO_VIDEO_URL} target="_blank" rel="noreferrer" onClick={onClick}>
+        <span>Demo video</span>
+        <ArrowRight />
+      </a>
+    );
+  }
+
+  return (
+    <span
+      className={className + " demo-video-placeholder"}
+      aria-disabled="true"
+      title="The demo video link will be added when the walkthrough is ready."
+    >
+      <span>Demo video</span>
+      <small>Coming soon</small>
+    </span>
+  );
+}
+
 function FeatureIcon({ type }) {
   if (type === "radar") {
     return (
@@ -144,7 +169,7 @@ function LandingPage() {
           <nav className="desktop-nav" aria-label="Main navigation">
             <a href="#features">Features</a>
             <a href="/app">Open workspace</a>
-            <a href="https://api.geckoterminal.com/docs/index.html" target="_blank" rel="noreferrer">Data source</a>
+            <DemoVideoLink />
           </nav>
 
           <button
@@ -162,7 +187,7 @@ function LandingPage() {
             <nav className="mobile-nav" id="mobile-navigation" aria-label="Mobile navigation">
               <a href="#features" onClick={() => setMenuOpen(false)}>Features</a>
               <a href="/app" onClick={() => setMenuOpen(false)}>Open workspace</a>
-              <a href="https://api.geckoterminal.com/docs/index.html" target="_blank" rel="noreferrer" onClick={() => setMenuOpen(false)}>Data source</a>
+              <DemoVideoLink onClick={() => setMenuOpen(false)} />
             </nav>
           )}
         </header>
@@ -184,10 +209,7 @@ function LandingPage() {
                   <span>Launch App</span>
                   <ArrowRight />
                 </button>
-                <a className="action-button secondary-button" href="https://api.geckoterminal.com/docs/index.html" target="_blank" rel="noreferrer">
-                  <span>Data source</span>
-                  <ArrowRight />
-                </a>
+                <DemoVideoLink className="action-button secondary-button" />
               </div>
             </div>
 
