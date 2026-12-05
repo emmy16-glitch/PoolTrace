@@ -417,7 +417,12 @@ try {
       if (await autoRefresh.getAttribute("aria-checked") !== "false") {
         throw new Error(viewport.name + ": automatic refresh preference did not change.");
       }
-      await page.getByRole("button", { name: "Clear saved pools" }).click();
+      const clearWatchlistButton = page.getByRole("button", { name: "Clear saved pools" });
+      if (viewport.name === "desktop-1536") {
+        await clearWatchlistButton.click();
+      } else if (!(await clearWatchlistButton.isDisabled())) {
+        throw new Error(viewport.name + ": clear-watchlist action should be disabled for an empty watchlist.");
+      }
       await assertNoOverflow(page, viewport, "workspace sections");
       if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
         await page.screenshot({ path: "artifacts/pooltrace-settings-" + viewport.name + ".png", fullPage: true });
