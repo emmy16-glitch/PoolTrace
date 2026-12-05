@@ -2,6 +2,9 @@ const API_BASE = "https://api.geckoterminal.com/api/v2";
 const NETWORK = "solana";
 const API_VERSION = "20230203";
 const CACHE_TTL_MS = 55_000;
+const STALE_CACHE_TTL_MS = 5 * 60_000;
+const MAX_CACHE_ENTRIES = 120;
+const MAX_RETRIES = 2;
 const responseCache = new Map();
 
 function number(value) {
@@ -110,35 +113,127 @@ function mapPools(payload) {
     .filter((pool) => pool.address);
 }
 
+function retryDelayMs(response, attempt) {
+  const retryAfter = response?.headers?.get("Retry-After");
+  if (retryAfter) {
+    const seconds = Number(retryAfter);
+    if (Number.isFinite(seconds)) return Math.min(4_000, Math.max(0, seconds * 1_000));
+    const date = Date.parse(retryAfter);
+    if (Number.isFinite(date)) return Math.min(4_000, Math.max(0, date - Date.now()));
+  }
+  return Math.min(2_000, 250 * (2 ** attempt));
+}
+
+function waitForRetry(milliseconds, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      const error = new Error("The request was aborted.");
+      error.name = "AbortError";
+      reject(error);
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, milliseconds);
+    const onAbort = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      const error = new Error("The request was aborted.");
+      error.name = "AbortError";
+      reject(error);
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+function rememberResponse(path, data, savedAt) {
+  responseCache.set(path, { data, savedAt });
+  while (responseCache.size > MAX_CACHE_ENTRIES) {
+    let oldestKey = null;
+    let oldestTime = Infinity;
+    for (const [key, value] of responseCache.entries()) {
+      if (value.savedAt < oldestTime) {
+        oldestTime = value.savedAt;
+        oldestKey = key;
+      }
+    }
+    if (oldestKey === null) break;
+    responseCache.delete(oldestKey);
+  }
+}
+
 async function requestJson(path, { signal } = {}) {
   const cached = responseCache.get(path);
-  if (cached && Date.now() - cached.savedAt < CACHE_TTL_MS) {
-    return { payload: cached.data, fetchedAt: new Date(cached.savedAt).toISOString(), cached: true };
+  const cacheAge = cached ? Date.now() - cached.savedAt : Infinity;
+  if (cached && cacheAge < CACHE_TTL_MS) {
+    return {
+      payload: cached.data,
+      fetchedAt: new Date(cached.savedAt).toISOString(),
+      cached: true,
+      stale: false
+    };
   }
 
-  const response = await fetch(API_BASE + path, {
-    signal,
-    headers: {
-      Accept: "application/json;version=" + API_VERSION
+  let lastError = null;
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
+    try {
+      const response = await fetch(API_BASE + path, {
+        signal,
+        headers: {
+          Accept: "application/json;version=" + API_VERSION
+        }
+      });
+
+      if (!response.ok) {
+        const error = new Error(
+          response.status === 429
+            ? "The public market-data rate limit has been reached. The request will be retried when possible."
+            : "GeckoTerminal returned an error (" + response.status + ")."
+        );
+        error.status = response.status;
+        const retryAfter = response.headers.get("Retry-After");
+        if (retryAfter) error.retryAfter = retryAfter;
+        const retryable = response.status === 429 || response.status >= 500;
+        if (retryable && attempt < MAX_RETRIES) {
+          await waitForRetry(retryDelayMs(response, attempt), signal);
+          continue;
+        }
+        throw error;
+      }
+
+      const data = await response.json();
+      const savedAt = Date.now();
+      rememberResponse(path, data, savedAt);
+      return {
+        payload: data,
+        fetchedAt: new Date(savedAt).toISOString(),
+        cached: false,
+        stale: false
+      };
+    } catch (error) {
+      if (error?.name === "AbortError" || signal?.aborted) throw error;
+      lastError = error;
+      const retryable = !Number.isFinite(error?.status) || error.status === 429 || error.status >= 500;
+      if (retryable && attempt < MAX_RETRIES) {
+        await waitForRetry(Math.min(2_000, 250 * (2 ** attempt)), signal);
+        continue;
+      }
+      break;
     }
-  });
-
-  if (!response.ok) {
-    const error = new Error(
-      response.status === 429
-        ? "The public market-data rate limit has been reached. Wait a moment and retry."
-        : "GeckoTerminal returned an error (" + response.status + ")."
-    );
-    error.status = response.status;
-    const retryAfter = response.headers.get("Retry-After");
-    if (retryAfter) error.retryAfter = retryAfter;
-    throw error;
   }
 
-  const data = await response.json();
-  const savedAt = Date.now();
-  responseCache.set(path, { data, savedAt });
-  return { payload: data, fetchedAt: new Date(savedAt).toISOString(), cached: false };
+  if (cached && Date.now() - cached.savedAt <= STALE_CACHE_TTL_MS) {
+    return {
+      payload: cached.data,
+      fetchedAt: new Date(cached.savedAt).toISOString(),
+      cached: true,
+      stale: true,
+      refreshError: lastError?.message || "The provider could not refresh this response."
+    };
+  }
+
+  throw lastError || new Error("GeckoTerminal could not return market data.");
 }
 
 export async function fetchSolanaPools({ signal, page = 1, query = "" } = {}) {
@@ -148,10 +243,13 @@ export async function fetchSolanaPools({ signal, page = 1, query = "" } = {}) {
     : "/networks/" + NETWORK +
       "/pools?include=base_token,quote_token,dex&sort=h24_volume_usd_desc&page=" + page;
 
-  const { payload, fetchedAt } = await requestJson(path, { signal });
+  const { payload, fetchedAt, cached, stale, refreshError } = await requestJson(path, { signal });
   return {
     pools: mapPools(payload),
     fetchedAt,
+    cached,
+    stale,
+    refreshError: refreshError || null,
     source: "GeckoTerminal",
     network: NETWORK,
     page
@@ -166,10 +264,13 @@ export async function fetchSolanaPoolsByAddresses(addresses, { signal } = {}) {
 
   const path = "/networks/" + NETWORK + "/pools/multi/" + uniqueAddresses.join(",") +
     "?include=base_token,quote_token,dex";
-  const { payload, fetchedAt } = await requestJson(path, { signal });
+  const { payload, fetchedAt, cached, stale, refreshError } = await requestJson(path, { signal });
   return {
     pools: mapPools(payload),
     fetchedAt,
+    cached,
+    stale,
+    refreshError: refreshError || null,
     source: "GeckoTerminal",
     network: NETWORK
   };
@@ -336,6 +437,7 @@ export async function fetchPoolLiquidityEvents(address, {
     );
     error.code = payload?.error?.code || "LIQUIDITY_EVENTS_REQUEST_FAILED";
     error.status = response.status;
+    error.retryAfter = payload?.error?.retryAfter || null;
     throw error;
   }
 
