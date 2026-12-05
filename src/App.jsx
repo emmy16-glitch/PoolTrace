@@ -122,52 +122,15 @@ function SolanaArtwork() {
 }
 
 const features = [
-  {
-    id: "radar",
-    title: "DEX Overview",
-    description: "Compare loaded DEX data",
-    detail: "Compare reported liquidity and 24-hour volume grouped by DEX, using only the pools returned by the live data provider."
-  },
-  {
-    id: "explorer",
-    title: "Live Pool Explorer",
-    description: "Search and filter pools",
-    detail: "Search Solana pools and compare provider-reported liquidity, 24-hour volume, price, price change, and pool age."
-  },
-  {
-    id: "events",
-    title: "Liquidity & Trade Activity",
-    description: "Swaps, additions and removals",
-    detail: "Inspect recent swaps and provider-reported liquidity add/remove events. Liquidity-event coverage currently includes PumpSwap and Meteora DAMM v2 pools only."
-  },
-  {
-    id: "watchtower",
-    title: "Market Signals",
-    description: "Transparent thresholds",
-    detail: "See simple signals calculated from live price movement, trading volume relative to TVL, and net buy volume. These are not security audits."
-  }
+  { id: "radar", title: "DEX Overview", description: "Compare reported liquidity and volume" },
+  { id: "explorer", title: "Live Pool Explorer", description: "Search and filter Solana pools" },
+  { id: "events", title: "Liquidity & Trade Activity", description: "Inspect swaps and supported LP events" },
+  { id: "watchtower", title: "Market Signals", description: "Understand transparent market thresholds" }
 ];
 
 function LandingPage() {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [modal, setModal] = useState(null);
-  const [selectedFeature, setSelectedFeature] = useState(null);
-
-  const closeModal = () => {
-    setModal(null);
-    setSelectedFeature(null);
-  };
-
-  const openFeature = (feature) => {
-    setSelectedFeature(feature);
-    setModal("feature");
-  };
-
-  const goToFeatures = () => {
-    setMenuOpen(false);
-    document.getElementById("features")?.scrollIntoView({ behavior: "smooth", block: "center" });
-  };
 
   return (
     <>
@@ -180,7 +143,7 @@ function LandingPage() {
 
           <nav className="desktop-nav" aria-label="Main navigation">
             <a href="#features">Features</a>
-            <a href="#features">Explore</a>
+            <a href="/app">Open workspace</a>
             <a href="https://api.geckoterminal.com/docs/index.html" target="_blank" rel="noreferrer">Data source</a>
           </nav>
 
@@ -189,16 +152,17 @@ function LandingPage() {
             type="button"
             aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
             aria-expanded={menuOpen}
+            aria-controls="mobile-navigation"
             onClick={() => setMenuOpen((value) => !value)}
           >
             <MenuIcon open={menuOpen} />
           </button>
 
           {menuOpen && (
-            <nav className="mobile-nav" aria-label="Mobile navigation">
+            <nav className="mobile-nav" id="mobile-navigation" aria-label="Mobile navigation">
               <a href="#features" onClick={() => setMenuOpen(false)}>Features</a>
-              <a href="#features" onClick={() => setMenuOpen(false)}>Explore</a>
-              <a href="https://api.geckoterminal.com/docs/index.html" target="_blank" rel="noreferrer">Data source</a>
+              <a href="/app" onClick={() => setMenuOpen(false)}>Open workspace</a>
+              <a href="https://api.geckoterminal.com/docs/index.html" target="_blank" rel="noreferrer" onClick={() => setMenuOpen(false)}>Data source</a>
             </nav>
           )}
         </header>
@@ -206,11 +170,6 @@ function LandingPage() {
         <main id="top">
           <section className="hero" aria-labelledby="hero-title">
             <div className="hero-copy">
-              <div className="eyebrow">
-                <span className="eyebrow-mark"><MiniSolanaMark /></span>
-                <span>Built for Solana</span>
-              </div>
-
               <h1 id="hero-title">
                 <span>Pool</span><span className="gradient-word">Trace</span>
               </h1>
@@ -239,45 +198,19 @@ function LandingPage() {
 
           <section className="feature-grid" id="features" aria-label="PoolTrace features">
             {features.map((feature) => (
-              <button
-                className="feature-item"
-                type="button"
-                key={feature.id}
-                onClick={() => openFeature(feature)}
-                aria-label={"Learn about " + feature.title}
-              >
-                <span className={"feature-icon feature-icon-" + feature.id}>
+              <article className="feature-item" key={feature.id}>
+                <span className={"feature-icon feature-icon-" + feature.id} aria-hidden="true">
                   <FeatureIcon type={feature.id} />
                 </span>
                 <span className="feature-copy">
                   <span className="feature-title">{feature.title}</span>
                   <span className="feature-description">{feature.description}</span>
                 </span>
-              </button>
+              </article>
             ))}
           </section>
         </main>
       </div>
-
-      {modal && (
-        <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
-          if (event.target === event.currentTarget) closeModal();
-        }}>
-          <section className="info-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-            <button className="modal-close" type="button" aria-label="Close dialog" onClick={closeModal}>
-              <MenuIcon open />
-            </button>
-            {modal === "feature" && selectedFeature && (
-              <>
-                <span className="modal-kicker">POOLTRACE FEATURE</span>
-                <h2 id="modal-title">{selectedFeature.title}</h2>
-                <p>{selectedFeature.detail}</p>
-                <button className="modal-action" type="button" onClick={closeModal}>Back to landing page</button>
-              </>
-            )}
-          </section>
-        </div>
-      )}
     </>
   );
 }
