@@ -285,9 +285,12 @@ try {
       launch: Boolean(document.querySelector(".primary-button")?.getBoundingClientRect().height),
       featureCount: document.querySelectorAll(".feature-item").length,
       hasDemoVideo: /demo video/i.test(document.querySelector(".hero-actions")?.textContent || ""),
-      dataSourceLink: [...document.querySelectorAll(".desktop-nav a, .hero-actions a")].some((link) => /data source/i.test(link.textContent || ""))
+      dataSourceLink: [...document.querySelectorAll(".desktop-nav a, .hero-actions a")].some((link) => /data source/i.test(link.textContent || "")),
+      coinGeckoCredit: [...document.querySelectorAll(".hero-data-credit a")].some((link) =>
+        link.textContent?.trim() === "Data by CoinGecko API" && link.href === "https://www.coingecko.com/en/api"
+      )
     }));
-    if (!landing.heading || !landing.launch || landing.featureCount !== 4 || !landing.hasDemoVideo || landing.dataSourceLink) {
+    if (!landing.heading || !landing.launch || landing.featureCount !== 4 || !landing.hasDemoVideo || landing.dataSourceLink || !landing.coinGeckoCredit) {
       throw new Error(viewport.name + ": landing page contains missing or unsupported content " + JSON.stringify(landing));
     }
     if (viewport.mobile) {
@@ -304,6 +307,10 @@ try {
     await page.waitForURL("**/app");
     await page.locator(".dashboard-shell").waitFor({ state: "visible" });
     await page.locator(".source-status.status-ready").waitFor({ state: "visible" });
+    const workspaceCredit = page.locator(".workspace-data-credit");
+    if (await workspaceCredit.textContent() !== "Data by CoinGecko API ↗" || !(await workspaceCredit.getAttribute("href"))?.includes("coingecko.com/en/api")) {
+      throw new Error(viewport.name + ": persistent CoinGecko data attribution is missing.");
+    }
 
     const overview = await page.evaluate(() => {
       const chartLabels = [...document.querySelectorAll(".live-chart-area .recharts-yAxis .recharts-cartesian-axis-tick-value")]
