@@ -203,7 +203,7 @@ function LandingPage() {
               <p className="hero-description">
                 Follow liquidity across Solana pools, verify provider-reported add/remove events, and investigate cross-pool activity with transaction-level evidence.
               </p>
-              <p className="hero-data-credit">Market data by CoinGecko API · Built for Solana liquidity providers and traders</p>
+              <p className="hero-data-credit"><a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data by CoinGecko API</a> · Built for Solana liquidity providers and traders</p>
 
               <div className="hero-actions">
                 <button className="action-button primary-button" type="button" onClick={() => navigate("/app")}>
