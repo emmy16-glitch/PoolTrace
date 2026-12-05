@@ -90,7 +90,7 @@ export default async function liquidityEventsHandler(request, response) {
         Accept: "application/json",
         "x-cg-pro-api-key": apiKey
       },
-      signal: AbortSignal.timeout(12_000)
+      signal: AbortSignal.timeout(8_000)
     });
   } catch (error) {
     const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
