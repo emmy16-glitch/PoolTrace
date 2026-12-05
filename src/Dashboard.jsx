@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Area,
   AreaChart,
@@ -30,7 +30,7 @@ import {
   List,
   MagnifyingGlass,
   ArrowClockwise,
-  ShareNetwork,
+  Copy,
   Star,
   Waves,
   WarningCircle,
@@ -120,7 +120,7 @@ function ChangePill({ value }) {
 function MetricCard({ icon: Icon, label, value, note, tone = "cyan" }) {
   return (
     <article className={"metric-card metric-" + tone}>
-      <span className="metric-icon"><Icon size={21} weight="duotone" /></span>
+      <span className="metric-icon" aria-hidden="true"><Icon size={21} weight="duotone" /></span>
       <div className="metric-copy">
         <span className="metric-label">{label}</span>
         <strong>{value}</strong>
@@ -146,23 +146,23 @@ function PanelHeading({ title, subtitle, action, onAction }) {
   );
 }
 
-function SourceStatus({ status, fetchedAt, onRefresh }) {
+function SourceStatus({ status, fetchedAt, onRefresh, hasData = false }) {
   const time = fetchedAt
     ? new Date(fetchedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })
     : null;
 
   return (
-    <div className={"source-status status-" + status} role="status">
-      <span className="source-status-dot" />
+    <div className={"source-status status-" + status} role="status" aria-live="polite">
+      <span className="source-status-dot" aria-hidden="true" />
       <span>
-        {status === "loading" && "Connecting to GeckoTerminal"}
+        {status === "loading" && (hasData ? "Refreshing GeckoTerminal data" : "Connecting to GeckoTerminal")}
         {status === "ready" && "Live data from GeckoTerminal"}
-        {status === "error" && "Live data request failed"}
+        {status === "error" && (hasData ? "Refresh failed · showing last successful data" : "Live data request failed")}
       </span>
-      {time && <span className="source-status-time">Response received {time}</span>}
+      {time && <span className="source-status-time">Last successful response {time}</span>}
       {status === "error" && (
         <button className="source-refresh" type="button" onClick={onRefresh}>
-          <ArrowClockwise size={13} /> Retry
+          <ArrowClockwise size={13} aria-hidden="true" /> Try again
         </button>
       )}
     </div>
@@ -186,7 +186,7 @@ function ChartTooltip({ active, payload, label, valueType = "usd" }) {
 function EmptyState({ title, description, icon: Icon = Database, action, onAction }) {
   return (
     <div className="empty-state">
-      <Icon size={25} />
+      <Icon size={25} aria-hidden="true" />
       <strong>{title}</strong>
       {description && <span>{description}</span>}
       {action && <button className="outline-button" type="button" onClick={onAction}>{action}</button>}
@@ -194,44 +194,56 @@ function EmptyState({ title, description, icon: Icon = Database, action, onActio
   );
 }
 
-function PoolTable({ pools, onOpenPool, watchlist = [], onToggleWatch }) {
+function PoolTable({
+  pools,
+  onOpenPool,
+  watchlist = [],
+  onToggleWatch,
+  emptyTitle = "No pools to display",
+  emptyDescription = "Try another search or remove some filters."
+}) {
   if (!pools.length) {
-    return <EmptyState title="No pools to display" description="Try another search or remove some filters." icon={MagnifyingGlass} />;
+    return <EmptyState title={emptyTitle} description={emptyDescription} icon={MagnifyingGlass} />;
   }
 
   return (
     <div className="table-scroll">
-      <div className={"pool-table " + (onToggleWatch ? "has-watch" : "")}>
-        <div className="pool-table-head">
-          <span>Pool</span><span>DEX</span><span>Liquidity</span><span>24H Volume</span><span>Price</span><span>24H Change</span><span>Age</span>
+      <div className={"pool-table " + (onToggleWatch ? "has-watch" : "")} role="table" aria-label="Solana liquidity pools">
+        <div className="pool-table-head" role="row">
+          <span role="columnheader">Pool</span><span role="columnheader">DEX</span><span role="columnheader">Liquidity</span><span role="columnheader">24H Volume</span><span role="columnheader">Price</span><span role="columnheader">24H Change</span><span role="columnheader">Age</span>
           {onToggleWatch && <span aria-hidden="true" />}
         </div>
-        {pools.map((pool) => (
-          <div className="pool-table-row" key={pool.address}>
-            <button className="pool-cell pool-identity" type="button" onClick={() => onOpenPool(pool)}>
-              <PairAvatar pair={pool.pair} />
-              <span><strong>{pool.pair}</strong><small>{pool.address.slice(0, 5)}…{pool.address.slice(-5)}</small></span>
-            </button>
-            <span className="pool-cell dex-name">{pool.dex}</span>
-            <span className="pool-cell">{formatUsd(pool.liquidityUsd)}</span>
-            <span className="pool-cell">{formatUsd(pool.volumeUsd)}</span>
-            <span className="pool-cell">{formatPrice(pool.priceUsd)}</span>
-            <span className="pool-cell"><ChangePill value={pool.priceChange24h} /></span>
-            <span className="pool-cell age-value">{formatAge(pool.poolCreatedAt)}</span>
-            {onToggleWatch && (
-              <button
-                className={"row-watch " + (watchlist.includes(pool.address) ? "is-saved" : "")}
-                type="button"
-                aria-label={(watchlist.includes(pool.address) ? "Remove " : "Add ") + pool.pair + " to watchlist"}
-                title={!watchlist.includes(pool.address) && watchlist.length >= 20 ? "Watchlist limit: 20 pools" : undefined}
-                disabled={!watchlist.includes(pool.address) && watchlist.length >= 20}
-                onClick={() => onToggleWatch(pool.address)}
-              >
-                <Star size={15} weight={watchlist.includes(pool.address) ? "fill" : "regular"} />
+        {pools.map((pool) => {
+          const isSaved = watchlist.includes(pool.address);
+          return (
+            <div className="pool-table-row" role="row" key={pool.address}>
+              <button className="pool-cell pool-identity" type="button" role="cell" onClick={() => onOpenPool(pool)} aria-label={"Open " + pool.pair + " pool details"}>
+                <PairAvatar pair={pool.pair} />
+                <span><strong>{pool.pair}</strong><small>{pool.address.slice(0, 5)}…{pool.address.slice(-5)}</small></span>
               </button>
-            )}
-          </div>
-        ))}
+              <span className="pool-cell dex-name" role="cell" data-label="DEX">{pool.dex}</span>
+              <span className="pool-cell" role="cell" data-label="Liquidity">{formatUsd(pool.liquidityUsd)}</span>
+              <span className="pool-cell" role="cell" data-label="24H volume">{formatUsd(pool.volumeUsd)}</span>
+              <span className="pool-cell" role="cell" data-label="Price">{formatPrice(pool.priceUsd)}</span>
+              <span className="pool-cell" role="cell" data-label="24H change"><ChangePill value={pool.priceChange24h} /></span>
+              <span className="pool-cell age-value" role="cell" data-label="Pool age">{formatAge(pool.poolCreatedAt)}</span>
+              {onToggleWatch && (
+                <button
+                  className={"row-watch " + (isSaved ? "is-saved" : "")}
+                  type="button"
+                  role="cell"
+                  aria-label={(isSaved ? "Remove " : "Add ") + pool.pair + " to watchlist"}
+                  aria-pressed={isSaved}
+                  title={!isSaved && watchlist.length >= 20 ? "Watchlist limit: 20 pools" : undefined}
+                  disabled={!isSaved && watchlist.length >= 20}
+                  onClick={() => onToggleWatch(pool.address)}
+                >
+                  <Star size={17} weight={isSaved ? "fill" : "regular"} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -265,7 +277,7 @@ function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
 
   return (
     <div className="page-content overview-page">
-      <SourceStatus status={status} fetchedAt={fetchedAt} onRefresh={onRefresh} />
+      <SourceStatus status={status} fetchedAt={fetchedAt} onRefresh={onRefresh} hasData={pools.length > 0} />
       <section className="metric-grid" aria-label="Live Solana pool metrics">
         <MetricCard icon={Waves} label="Loaded pool liquidity" value={status === "loading" && !pools.length ? "—" : formatUsd(totals.liquidity)} note={pools.length + " pools"} tone="cyan" />
         <MetricCard icon={ChartLineUp} label="Loaded pool 24H volume" value={status === "loading" && !pools.length ? "—" : formatUsd(totals.volume)} note="Rolling 24 hours" tone="violet" />
