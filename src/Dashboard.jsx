@@ -2110,6 +2110,7 @@ export default function Dashboard() {
             <div className="workspace-heading"><h1>{title}</h1><p>{subtitle}</p></div>
           </div>
           <div className="workspace-controls">
+            <a className="workspace-data-credit" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data by CoinGecko API ↗</a>
             <div className="chain-select"><MiniSolanaMark className="chain-solana-mark" />Solana</div>
             <button className="header-refresh" type="button" onClick={refreshPools} aria-label="Refresh live pool data"><ArrowClockwise size={16} /> Refresh</button>
           </div>
