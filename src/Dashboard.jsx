@@ -41,6 +41,9 @@ import { WaveLogo, MiniSolanaMark } from "./BrandMark.jsx";
 import {
   fetchPoolOhlcv,
   fetchPoolTrades,
+  fetchPoolLiquidityEvents,
+  formatTokenAmount,
+  isLiquidityEventsSupported,
   fetchSolanaPools,
   fetchSolanaPoolsByAddresses,
   formatAge,
@@ -54,6 +57,7 @@ const NAV_ITEMS = [
   { id: "explorer", label: "Pool Explorer", icon: MagnifyingGlass },
   { id: "radar", label: "DEX Overview", icon: Waves },
   { id: "trades", label: "Trade Activity", icon: ChartLineUp },
+  { id: "liquidity", label: "Liquidity Events", icon: Waves },
   { id: "watchtower", label: "Market Signals", icon: BellRinging },
   { id: "watchlist", label: "Watchlist", icon: BookmarkSimple },
   { id: "settings", label: "Settings", icon: GearSix }
@@ -64,6 +68,7 @@ const PAGE_COPY = {
   explorer: ["Pool Explorer", "Search and compare live Solana liquidity pools"],
   radar: ["DEX Overview", "Compare liquidity and volume across DEXes in the loaded pool data"],
   trades: ["Trade Activity", "Inspect recent trades for a selected Solana pool"],
+  liquidity: ["Liquidity Events", "Verified liquidity additions and removals for supported Solana pools"],
   watchtower: ["Market Signals", "Transparent signals calculated from live pool metrics"],
   watchlist: ["Watchlist", "Your saved pools, refreshed from the data provider"],
   settings: ["Settings", "Data source and workspace preferences"]
@@ -463,6 +468,216 @@ function TradeTable({ pool, compact = false }) {
   );
 }
 
+
+function shortAddress(address) {
+  if (!address) return "—";
+  return address.length > 12 ? address.slice(0, 5) + "…" + address.slice(-5) : address;
+}
+
+function LiquidityEventRow({ event, pool }) {
+  const isAdd = event.kind === "add";
+  const kindLabel = isAdd ? "Liquidity added" : event.kind === "remove" ? "Liquidity removed" : "Liquidity event";
+  const baseSymbol = event.baseTokenAddress === pool.quoteTokenAddress
+    ? pool.quoteSymbol || "Quote"
+    : pool.baseSymbol || "Base";
+  const quoteSymbol = event.quoteTokenAddress === pool.baseTokenAddress
+    ? pool.baseSymbol || "Base"
+    : pool.quoteSymbol || "Quote";
+
+  return (
+    <div className="liquidity-event-row">
+      <div className="liquidity-event-kind">
+        <span className={"liquidity-kind kind-" + event.kind}>
+          {isAdd ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
+          {kindLabel}
+        </span>
+        <small>{event.time}</small>
+      </div>
+      <div className="liquidity-event-value">
+        <strong>{formatUsd(event.volumeUsd)}</strong>
+        <small>Combined USD value</small>
+      </div>
+      <div className="liquidity-event-assets">
+        <strong>{formatTokenAmount(event.baseTokenAmount)} {baseSymbol}</strong>
+        <small>{formatTokenAmount(event.quoteTokenAmount)} {quoteSymbol}</small>
+      </div>
+      <div className="liquidity-event-wallet">
+        <small>Initiated by</small>
+        {event.sender ? (
+          <a href={"https://solscan.io/account/" + encodeURIComponent(event.sender)} target="_blank" rel="noreferrer" title={event.sender}>
+            {shortAddress(event.sender)}
+          </a>
+        ) : <span>—</span>}
+      </div>
+      <div className="liquidity-event-transaction">
+        {event.txHash ? (
+          <a href={"https://solscan.io/tx/" + encodeURIComponent(event.txHash)} target="_blank" rel="noreferrer">
+            View transaction ↗
+          </a>
+        ) : <span>—</span>}
+      </div>
+    </div>
+  );
+}
+
+function LiquidityEventsPanel({ pool }) {
+  const [kind, setKind] = useState("all");
+  const [minimumUsd, setMinimumUsd] = useState("0");
+  const [events, setEvents] = useState([]);
+  const [nextCursor, setNextCursor] = useState(null);
+  const [status, setStatus] = useState("loading");
+  const [error, setError] = useState(null);
+  const [paginationError, setPaginationError] = useState("");
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [fetchedAt, setFetchedAt] = useState(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const supported = isLiquidityEventsSupported(pool);
+
+  useEffect(() => {
+    if (!supported) {
+      setEvents([]);
+      setNextCursor(null);
+      setError(null);
+      setStatus("unsupported");
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    setEvents([]);
+    setNextCursor(null);
+    setError(null);
+    setPaginationError("");
+    setStatus("loading");
+
+    fetchPoolLiquidityEvents(pool.address, {
+      kind: kind === "all" ? undefined : kind,
+      minimumUsd: Number(minimumUsd),
+      perPage: 20,
+      signal: controller.signal
+    }).then((result) => {
+      setEvents(result.events);
+      setNextCursor(result.nextCursor);
+      setFetchedAt(result.fetchedAt);
+      setStatus(result.events.length ? "ready" : "empty");
+    }).catch((requestError) => {
+      if (requestError.name !== "AbortError") {
+        setError(requestError);
+        setStatus("error");
+      }
+    });
+
+    return () => controller.abort();
+  }, [pool.address, supported, kind, minimumUsd, refreshKey]);
+
+  const loadMore = async () => {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    setPaginationError("");
+    try {
+      const result = await fetchPoolLiquidityEvents(pool.address, {
+        kind: kind === "all" ? undefined : kind,
+        minimumUsd: Number(minimumUsd),
+        cursor: nextCursor,
+        perPage: 20
+      });
+      setEvents((current) => {
+        const knownIds = new Set(current.map((event) => event.id));
+        return [...current, ...result.events.filter((event) => !knownIds.has(event.id))];
+      });
+      setNextCursor(result.nextCursor);
+      setFetchedAt(result.fetchedAt);
+    } catch (requestError) {
+      setPaginationError(requestError.message || "The next page could not be loaded.");
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  return (
+    <article className="dashboard-panel liquidity-events-panel">
+      <div className="liquidity-events-heading">
+        <div>
+          <h3>{pool.pair} liquidity events</h3>
+          <p>{pool.dex} · add and remove liquidity records</p>
+        </div>
+        {fetchedAt && <span className="liquidity-freshness">Fetched {new Date(fetchedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>}
+      </div>
+
+      {!supported ? (
+        <EmptyState
+          title="Liquidity events aren't available for this DEX"
+          description="The current CoinGecko Solana liquidity-events endpoint supports PumpSwap and Meteora DAMM v2. Swap trades are not substituted for liquidity-provider events."
+          icon={Database}
+        />
+      ) : (
+        <>
+          <div className="liquidity-events-toolbar">
+            <label className="filter-select">
+              <span>Event type</span>
+              <select value={kind} onChange={(event) => setKind(event.target.value)}>
+                <option value="all">Adds and removes</option>
+                <option value="add">Liquidity added</option>
+                <option value="remove">Liquidity removed</option>
+              </select>
+              <CaretDown size={13} />
+            </label>
+            <label className="filter-select">
+              <span>Minimum USD value</span>
+              <select value={minimumUsd} onChange={(event) => setMinimumUsd(event.target.value)}>
+                <option value="0">Any value</option>
+                <option value="1000">$1,000+</option>
+                <option value="10000">$10,000+</option>
+                <option value="100000">$100,000+</option>
+              </select>
+              <CaretDown size={13} />
+            </label>
+            <button className="outline-button" type="button" onClick={() => setRefreshKey((value) => value + 1)}>
+              <ArrowClockwise size={14} /> Refresh events
+            </button>
+          </div>
+
+          {status === "loading" && <EmptyState title="Loading liquidity events" description="Requesting verified add/remove records from CoinGecko Pro." />}
+          {status === "error" && (
+            <EmptyState
+              title={error?.code === "PROVIDER_NOT_CONFIGURED" ? "Liquidity event provider not configured" : "Liquidity events could not be loaded"}
+              description={error?.code === "PROVIDER_NOT_CONFIGURED"
+                ? "This deployment needs the server-side COINGECKO_API_KEY environment variable. The key is never sent to the browser."
+                : error?.message || "The provider did not return event data."}
+              action="Try again"
+              onAction={() => setRefreshKey((value) => value + 1)}
+              icon={WarningCircle}
+            />
+          )}
+          {status === "empty" && (
+            <EmptyState
+              title="No liquidity events returned"
+              description="The provider returned a valid empty result for this pool and filter. This is not treated as an error."
+              icon={Waves}
+            />
+          )}
+          {status === "ready" && (
+            <>
+              <div className="liquidity-event-list">
+                {events.map((event) => <LiquidityEventRow key={event.id} event={event} pool={pool} />)}
+              </div>
+              {paginationError && <p className="inline-error">{paginationError} Refresh the event list to restart pagination.</p>}
+              {nextCursor && (
+                <div className="liquidity-load-more">
+                  <button className="outline-button" type="button" onClick={loadMore} disabled={loadingMore}>
+                    {loadingMore ? "Loading…" : "Load more events"}
+                    {!loadingMore && <ArrowDownRight size={14} />}
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </>
+      )}
+      <div className="source-note"><Database size={13} /> CoinGecko Pro liquidity events · available history starts May 2026 · token amounts are positive; event type indicates add or remove.</div>
+    </article>
+  );
+}
+
 function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
   const [activeTab, setActiveTab] = useState("Overview");
   const [chartMetric, setChartMetric] = useState("Price");
@@ -516,7 +731,7 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
       </div>
 
       <nav className="detail-tabs" aria-label="Pool detail sections">
-        {["Overview", "Trades"].map((tab) => (
+        {["Overview", "Trades", "Liquidity Events"].map((tab) => (
           <button key={tab} className={activeTab === tab ? "active" : ""} type="button" onClick={() => setActiveTab(tab)}>{tab}</button>
         ))}
       </nav>
@@ -576,13 +791,15 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
             </article>
           </div>
         </div>
-      ) : (
+      ) : activeTab === "Trades" ? (
         <article className="dashboard-panel tab-content-panel">
           <PanelHeading title="Recent trades" subtitle={detail.pair + " · provider-reported trades from the past 24 hours"} />
           <TradeTable pool={detail} />
         </article>
+      ) : (
+        <LiquidityEventsPanel pool={detail} />
       )}
-      <div className="source-note"><Database size={13} /> Historical price and volume are provider OHLCV data. Historical TVL is not supplied by this chart endpoint.</div>
+      {activeTab === "Overview" && <div className="source-note"><Database size={13} /> Historical price and volume are provider OHLCV data. Historical TVL is not supplied by this chart endpoint.</div>}
     </div>
   );
 }
@@ -735,6 +952,74 @@ function MarketSignalsPage({ pools, onOpenPool }) {
           <li>Absolute 24H net buy volume of at least $250,000, when the provider supplies that field.</li>
         </ul>
       </article>
+    </div>
+  );
+}
+
+
+function LiquidityEventsPage({ pools, onOpenPool }) {
+  const supportedPools = useMemo(() => pools.filter(isLiquidityEventsSupported), [pools]);
+  const [selectedAddress, setSelectedAddress] = useState("");
+
+  useEffect(() => {
+    if (!supportedPools.length) {
+      setSelectedAddress("");
+      return;
+    }
+    if (!supportedPools.some((pool) => pool.address === selectedAddress)) {
+      setSelectedAddress(supportedPools[0].address);
+    }
+  }, [supportedPools, selectedAddress]);
+
+  const selectedPool = supportedPools.find((pool) => pool.address === selectedAddress) || null;
+
+  if (!pools.length) {
+    return (
+      <div className="page-content">
+        <article className="dashboard-panel">
+          <EmptyState title="No live pools to inspect" description="Load the live Solana pool list before requesting liquidity events." />
+        </article>
+      </div>
+    );
+  }
+
+  if (!supportedPools.length) {
+    return (
+      <div className="page-content">
+        <article className="dashboard-panel">
+          <EmptyState
+            title="No supported pools in the loaded list"
+            description="The current CoinGecko liquidity-events endpoint supports PumpSwap and Meteora DAMM v2 pools. No pools from those DEXes are present in the current top-pools response."
+            icon={Waves}
+          />
+        </article>
+      </div>
+    );
+  }
+
+  return (
+    <div className="page-content liquidity-page">
+      <div className="page-toolbar liquidity-page-toolbar">
+        <div className="toolbar-copy">
+          <strong>Pool liquidity activity</strong>
+          <span>{supportedPools.length} supported pools in the current loaded list</span>
+        </div>
+        <label className="filter-select">
+          <span>Pool</span>
+          <select value={selectedAddress} onChange={(event) => setSelectedAddress(event.target.value)}>
+            {supportedPools.map((pool) => (
+              <option key={pool.address} value={pool.address}>{pool.pair} · {pool.dex}</option>
+            ))}
+          </select>
+          <CaretDown size={13} />
+        </label>
+        {selectedPool && (
+          <button className="outline-button" type="button" onClick={() => onOpenPool(selectedPool)}>
+            Open pool <ArrowRight size={14} />
+          </button>
+        )}
+      </div>
+      {selectedPool && <LiquidityEventsPanel key={selectedPool.address} pool={selectedPool} />}
     </div>
   );
 }
@@ -919,6 +1204,7 @@ export default function Dashboard() {
         {activePage === "pool-detail" && selectedPool && <PoolDetailPage pool={selectedPool} onBack={() => navigateTo("explorer")} watchlist={watchlist} onToggleWatch={toggleWatch} />}
         {activePage === "radar" && <DexOverviewPage pools={pools} />}
         {activePage === "trades" && <TradeActivityPage pools={pools} />}
+        {activePage === "liquidity" && <LiquidityEventsPage pools={pools} onOpenPool={openPool} />}
         {activePage === "watchtower" && <MarketSignalsPage pools={pools} onOpenPool={openPool} />}
         {activePage === "watchlist" && <WatchlistPage watchlist={watchlist} onToggleWatch={toggleWatch} onOpenPool={openPool} />}
         {activePage === "settings" && <SettingsPage autoRefresh={autoRefresh} onToggleAutoRefresh={() => setAutoRefresh((value) => !value)} watchlistCount={watchlist.length} onClearWatchlist={() => setWatchlist([])} fetchedAt={fetchedAt} />}
