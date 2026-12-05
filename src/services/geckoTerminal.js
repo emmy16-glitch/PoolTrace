@@ -254,8 +254,9 @@ export function isLiquidityEventsSupported(pool) {
   const dex = (String(pool.dexId || "") + " " + String(pool.dex || ""))
     .toLowerCase()
     .replace(/[_-]+/g, " ");
-  const isPumpSwap = /pump\\s*swap/.test(dex);
-  const isMeteoraDammV2 = /meteora/.test(dex) && /damm/.test(dex) && /v2/.test(dex);
+  const compactDex = dex.replaceAll(" ", "");
+  const isPumpSwap = compactDex.includes("pumpswap");
+  const isMeteoraDammV2 = compactDex.includes("meteora") && compactDex.includes("dammv2");
   return isPumpSwap || isMeteoraDammV2;
 }
 
