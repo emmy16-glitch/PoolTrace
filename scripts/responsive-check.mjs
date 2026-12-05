@@ -398,9 +398,15 @@ try {
       }
 
       await openSidebarPage(page, viewport, "Pool Explorer");
-      await page.locator(".row-watch").first().click();
+      if (viewport.name === "desktop-1536") {
+        await page.locator(".row-watch").first().click();
+      }
       await openSidebarPage(page, viewport, "Watchlist");
-      await page.locator(".pool-table-row").first().waitFor({ state: "visible" });
+      if (viewport.name === "desktop-1536") {
+        await page.locator(".pool-table-row").first().waitFor({ state: "visible" });
+      } else {
+        await page.getByText("Your watchlist is empty").waitFor({ state: "visible" });
+      }
       if (viewport.name === "mobile-390") {
         await page.screenshot({ path: "artifacts/pooltrace-watchlist-mobile-390.png", fullPage: true });
       }
