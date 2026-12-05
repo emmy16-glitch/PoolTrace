@@ -812,7 +812,12 @@ function PoolExplorerPage({ pools, status, fetchedAt, onRefresh, watchlist, onTo
           <label className="filter-select"><span>Sort by</span><select aria-label="Sort pools by" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="volume">24H volume</option><option value="liquidity">Liquidity</option><option value="change">Price change</option><option value="age">Newest pools</option></select><CaretDown size={13} aria-hidden="true" /></label>
         </form>
         <div className="explorer-summary">
-          <span><Funnel size={14} aria-hidden="true" /> {searchResults !== null ? "Search results" : "Top pools"} · <strong>{filteredPools.length}</strong> shown · page {discoveryPage} of up to 10</span>
+          <div className="explorer-summary-copy">
+            <Funnel size={14} aria-hidden="true" />
+            <span>{searchResults !== null ? "Search results" : "Top pools"}</span>
+            <strong>{filteredPools.length} shown</strong>
+            <span>Page {discoveryPage} of up to 10</span>
+          </div>
           <button type="button" onClick={resetFilters}>Reset filters</button>
         </div>
         {searchStatus === "error" && <p className="inline-error" role="status">Pool search failed. Your loaded top-pool list is still available.</p>}
