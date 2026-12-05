@@ -108,6 +108,21 @@ PoolTrace is built around actual Solana DEX pools and Solana transaction referen
 - Liquidity Radar correlates provider-reported event records across supported Solana pools; it does not claim beneficial wallet ownership or prove that funds moved directly between pools.
 - The current product is read-only. It does not request wallet signatures, submit transactions, or custody user assets.
 
+
+## Product interface
+
+PoolTrace uses a shared visual system across its public landing page and analytics workspace:
+
+- Consistent dark navy surfaces, violet/cyan accent colours, typography, spacing, borders, focus states and button treatments.
+- Workspace navigation grouped into Workspace, Explore, Intelligence and Saved.
+- Landing page positioning and product explanation organised around Discover, Monitor and Verify.
+- Responsive metric cards, charts, filters, event records and pool comparison cards for desktop and mobile.
+- Mobile pool comparison actions remain visible without requiring horizontal scrolling.
+- Keyboard skip links and visible focus states support more accessible navigation.
+- Provider attribution is visible in the landing page and workspace header.
+
+The interface is designed to explain the source and limitations of its data. It does not imply that provider-reported activity is a security verdict or a recommendation to trade.
+
 ## Stack
 
 - React 18 and Vite 6
