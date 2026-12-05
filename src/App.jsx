@@ -147,10 +147,10 @@ function SolanaArtwork() {
 }
 
 const features = [
-  { id: "radar", title: "DEX Overview", description: "Compare reported liquidity and volume" },
-  { id: "explorer", title: "Live Pool Explorer", description: "Search and filter Solana pools" },
-  { id: "events", title: "Liquidity & Trade Activity", description: "Inspect swaps and supported LP events" },
-  { id: "watchtower", title: "Market Signals", description: "Understand transparent market thresholds" }
+  { id: "radar", title: "Liquidity Radar", description: "Trace add/remove events and cross-pool sender patterns" },
+  { id: "explorer", title: "Live Pool Explorer", description: "Discover and compare Solana liquidity pools" },
+  { id: "events", title: "Event Evidence", description: "Inspect provider-reported LP activity and Solscan transactions" },
+  { id: "watchtower", title: "Evidence-Based Signals", description: "See transparent triggers, thresholds and data coverage" }
 ];
 
 function LandingPage() {
@@ -199,10 +199,11 @@ function LandingPage() {
                 <span>Pool</span><span className="gradient-word">Trace</span>
               </h1>
 
-              <p className="hero-subtitle">Solana Pool & Trade Data</p>
+              <p className="hero-subtitle">Solana Liquidity Intelligence</p>
               <p className="hero-description">
-                Explore live Solana pools, compare reported liquidity, inspect historical prices, and review recent trades.
+                Follow liquidity across Solana pools, verify provider-reported add/remove events, and investigate cross-pool activity with transaction-level evidence.
               </p>
+              <p className="hero-data-credit">Market data by CoinGecko API · Built for Solana liquidity providers and traders</p>
 
               <div className="hero-actions">
                 <button className="action-button primary-button" type="button" onClick={() => navigate("/app")}>
