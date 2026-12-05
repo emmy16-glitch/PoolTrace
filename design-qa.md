@@ -115,3 +115,19 @@ The hardening branch remains isolated and is not deployed or merged as part of t
 
 - [x] Liquidity Radar exports a UTF-8 CSV evidence report with source attribution, pool/event metadata, sender, transaction hash, and Solscan URLs.
 - [x] CSV output escapes commas and quotes and preserves a header-only report for an empty event sample.
+
+
+## Product-wide visual and interaction refresh
+
+- [x] Shared visual tokens are loaded after the landing and workspace styles.
+- [x] Landing page hierarchy, CTA language, feature cards, methodology and footer are aligned.
+- [x] Inactive demo-video placeholders are replaced with working platform navigation.
+- [x] Workspace navigation is grouped into Workspace, Explore, Intelligence and Saved.
+- [x] Page headings, buttons, filters, panels, metrics, typography and data-source attribution use shared visual rules.
+- [x] Settings content uses the full workspace width rather than an isolated narrow column.
+- [x] Mobile metric cards, event panels and Liquidity Radar panels use consistent spacing and readable labels.
+- [x] Pool comparison tables collapse into responsive cards, including watchlist and compare actions.
+- [x] Keyboard skip links and visible focus styles are present.
+- [x] Responsive checks verify landing methodology navigation, feature-copy fit, grouped navigation and mobile pool-card layout.
+- [ ] Review the final deployed preview on a real phone and tablet before production promotion.
+
