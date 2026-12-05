@@ -81,3 +81,7 @@ This document describes the target and automated checks. A feature is marked ver
 - [x] Provider resilience: bounded cache, retry/backoff for transient failures, stale-data fallback with an explicit stale state, and hidden-tab refresh pause.
 - [x] CoinGecko key handling: server-side Demo/Paid plan detection, correct authentication headers and base URLs, and clear Analyst+ plan messaging.
 - [x] Deployment safety: Vercel Git deployment is disabled for the hardening work branch; production main is not changed.
+
+
+- [x] Freshness policy is endpoint-aware: cached pool lists/search/watchlists are labelled stale; pool detail, candles and trades do not silently reuse stale records.
+- [x] Rate-limit handling respects short Retry-After values and avoids retrying early when the provider asks for a longer wait.

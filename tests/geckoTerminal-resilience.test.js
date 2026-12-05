@@ -73,3 +73,39 @@ test("does not hide a non-transient client error behind stale cached data", asyn
   );
   assert.equal(calls, 2);
 });
+
+
+test("does not retry a rate limit before a long Retry-After interval", async () => {
+  let calls = 0;
+  global.fetch = async () => {
+    calls += 1;
+    return jsonResponse(429, {}, { "Retry-After": "30" });
+  };
+
+  await assert.rejects(
+    () => fetchSolanaPools({ page: 994 }),
+    (error) => error.status === 429
+  );
+  assert.equal(calls, 1);
+});
+
+test("does not serve cached trades as if they were current", async () => {
+  let calls = 0;
+  global.fetch = async () => {
+    calls += 1;
+    if (calls === 1) return jsonResponse(200, { data: [] });
+    return jsonResponse(503, {}, { "Retry-After": "0" });
+  };
+
+  const address = "So11111111111111111111111111111111111111112";
+  const { fetchPoolTrades } = await import("../src/services/geckoTerminal.js");
+  await fetchPoolTrades(address);
+  const baseNow = originalNow();
+  Date.now = () => baseNow + 60_000;
+
+  await assert.rejects(
+    () => fetchPoolTrades(address),
+    (error) => error.status === 503
+  );
+  assert.equal(calls, 4);
+});

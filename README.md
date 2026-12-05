@@ -83,3 +83,6 @@ The API key is read only by the serverless route from `COINGECKO_API_KEY`. It is
 - Market Signals include explicit evidence and trigger rules for price movement, volume-to-reported-liquidity turnover, net trading flow, and transaction-count skew. Transaction-count skew is not described as trade-size or volume imbalance.
 - CoinGecko key type is detected server-side. Demo and paid keys use their matching API hosts and headers; the Analyst+ liquidity-events endpoint returns a clear upgrade message when a Demo key is detected.
 - These improvements do not add fabricated market data, wallet clustering, historical TVL, or automated security scores.
+
+
+Freshness policy: stale fallback is limited to the top-pool list, search results and saved-pool lookups, where the interface explicitly labels cached data. Pool detail, OHLCV and trade requests fail visibly rather than showing cached records as if they were current.

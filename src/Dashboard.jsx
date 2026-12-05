@@ -516,7 +516,7 @@ function PoolExplorerPage({ pools, watchlist, onToggleWatch, onOpenPool }) {
       const result = await fetchSolanaPools({ query: searchTerm, signal: controller.signal });
       if (!controller.signal.aborted) {
         setSearchResults(result.pools);
-        setSearchStatus("ready");
+        setSearchStatus(result.stale ? "stale" : "ready");
       }
     } catch (error) {
       if (error.name !== "AbortError" && !controller.signal.aborted) setSearchStatus("error");
@@ -558,6 +558,7 @@ function PoolExplorerPage({ pools, watchlist, onToggleWatch, onOpenPool }) {
           <button type="button" onClick={resetFilters}>Reset filters</button>
         </div>
         {searchStatus === "error" && <p className="inline-error" role="status">Pool search failed. Your loaded top-pool list is still available.</p>}
+        {searchStatus === "stale" && <p className="inline-error" role="status">GeckoTerminal could not refresh this search. Showing recent cached results instead.</p>}
         {searchStatus === "loading" ? (
           <EmptyState title="Searching live pools" description="Waiting for GeckoTerminal search results." />
         ) : (
@@ -566,8 +567,8 @@ function PoolExplorerPage({ pools, watchlist, onToggleWatch, onOpenPool }) {
             onOpenPool={onOpenPool}
             watchlist={watchlist}
             onToggleWatch={onToggleWatch}
-            emptyTitle={searchStatus === "ready" && searchResults?.length === 0 ? "No matching Solana pools" : "No pools match these filters"}
-            emptyDescription={searchStatus === "ready" && searchResults?.length === 0 ? "Try a different token symbol, pool address or name." : "Adjust the DEX, liquidity or volume filters and try again."}
+            emptyTitle={(searchStatus === "ready" || searchStatus === "stale") && searchResults?.length === 0 ? "No matching Solana pools" : "No pools match these filters"}
+            emptyDescription={(searchStatus === "ready" || searchStatus === "stale") && searchResults?.length === 0 ? "Try a different token symbol, pool address or name." : "Adjust the DEX, liquidity or volume filters and try again."}
           />
         )}
       </article>
@@ -1249,7 +1250,7 @@ function WatchlistPage({ watchlist, onToggleWatch, onOpenPool, refreshToken }) {
     fetchSolanaPoolsByAddresses(watchlist, { signal: controller.signal })
       .then((result) => {
         setSavedPools(result.pools);
-        setStatus(result.pools.length ? "ready" : "empty");
+        setStatus(result.stale && result.pools.length ? "stale" : result.pools.length ? "ready" : "empty");
       })
       .catch((error) => {
         if (error.name !== "AbortError") setStatus("error");
@@ -1285,6 +1286,9 @@ function WatchlistPage({ watchlist, onToggleWatch, onOpenPool, refreshToken }) {
           />
         ) : (
           <>
+            {status === "stale" && (
+              <p className="inline-error" role="status">GeckoTerminal could not refresh the saved pools. The table is showing recent cached records.</p>
+            )}
             {unresolvedCount > 0 && (
               <p className="inline-error" role="status">
                 GeckoTerminal returned {savedPools.length} of {watchlist.length} saved pools. The remaining addresses are still saved and were not deleted.

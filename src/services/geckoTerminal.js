@@ -124,9 +124,15 @@ function retryDelayMs(response, attempt) {
   const retryAfter = response?.headers?.get("Retry-After");
   if (retryAfter) {
     const seconds = Number(retryAfter);
-    if (Number.isFinite(seconds)) return Math.min(4_000, Math.max(0, seconds * 1_000));
+    if (Number.isFinite(seconds)) {
+      const delay = Math.max(0, seconds * 1_000);
+      return delay <= 5_000 ? delay : null;
+    }
     const date = Date.parse(retryAfter);
-    if (Number.isFinite(date)) return Math.min(4_000, Math.max(0, date - Date.now()));
+    if (Number.isFinite(date)) {
+      const delay = Math.max(0, date - Date.now());
+      return delay <= 5_000 ? delay : null;
+    }
   }
   return Math.min(2_000, 250 * (2 ** attempt));
 }
@@ -170,7 +176,7 @@ function rememberResponse(path, data, savedAt) {
   }
 }
 
-async function requestJson(path, { signal } = {}) {
+async function requestJson(path, { signal, allowStale = true } = {}) {
   const cached = responseCache.get(path);
   const cacheAge = cached ? Date.now() - cached.savedAt : Infinity;
   if (cached && cacheAge < CACHE_TTL_MS) {
@@ -195,15 +201,16 @@ async function requestJson(path, { signal } = {}) {
       if (!response.ok) {
         const error = new Error(
           response.status === 429
-            ? "The public market-data rate limit has been reached. The request will be retried when possible."
+            ? "The public market-data rate limit has been reached. Wait before retrying."
             : "GeckoTerminal returned an error (" + response.status + ")."
         );
         error.status = response.status;
         const retryAfter = response.headers.get("Retry-After");
         if (retryAfter) error.retryAfter = retryAfter;
         const retryable = response.status === 429 || response.status >= 500;
-        if (retryable && attempt < MAX_RETRIES) {
-          await waitForRetry(retryDelayMs(response, attempt), signal);
+        const retryDelay = retryDelayMs(response, attempt);
+        if (retryable && attempt < MAX_RETRIES && retryDelay !== null) {
+          await waitForRetry(retryDelay, signal);
           continue;
         }
         throw error;
@@ -232,7 +239,7 @@ async function requestJson(path, { signal } = {}) {
 
   const canUseStaleCache = !Number.isFinite(lastError?.status) ||
     lastError.status === 429 || lastError.status >= 500;
-  if (cached && canUseStaleCache && Date.now() - cached.savedAt <= STALE_CACHE_TTL_MS) {
+  if (allowStale && cached && canUseStaleCache && Date.now() - cached.savedAt <= STALE_CACHE_TTL_MS) {
     return {
       payload: cached.data,
       fetchedAt: new Date(cached.savedAt).toISOString(),
@@ -289,7 +296,7 @@ export async function fetchSolanaPoolDetails(address, { signal } = {}) {
   if (!address) throw new Error("A pool address is required.");
   const path = "/networks/" + NETWORK + "/pools/" + encodeURIComponent(address) +
     "?include=base_token,quote_token,dex";
-  const { payload } = await requestJson(path, { signal });
+  const { payload } = await requestJson(path, { signal, allowStale: false });
   const pool = mapPools({ data: payload.data ? [payload.data] : [], included: payload.included })[0];
   if (!pool) throw new Error("GeckoTerminal did not return this pool.");
   return pool;
@@ -305,7 +312,7 @@ export async function fetchPoolOhlcv(address, { timeframe = "hour", aggregate = 
   });
   const path = "/networks/" + NETWORK + "/pools/" + encodeURIComponent(address) +
     "/ohlcv/" + timeframe + "?" + params.toString();
-  const { payload } = await requestJson(path, { signal });
+  const { payload } = await requestJson(path, { signal, allowStale: false });
   const rows = payload.data?.attributes?.ohlcv_list || [];
 
   return rows
@@ -337,7 +344,7 @@ export async function fetchPoolOhlcv(address, { timeframe = "hour", aggregate = 
 export async function fetchPoolTrades(address, { signal } = {}) {
   if (!address) throw new Error("A pool address is required.");
   const path = "/networks/" + NETWORK + "/pools/" + encodeURIComponent(address) + "/trades";
-  const { payload } = await requestJson(path, { signal });
+  const { payload } = await requestJson(path, { signal, allowStale: false });
 
   return (payload.data || []).map((resource) => {
     const attributes = resource.attributes || {};
