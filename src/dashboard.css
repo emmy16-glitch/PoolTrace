@@ -4096,3 +4096,7 @@
 @media (max-width: 1024px) {
   .dashboard-shell .pool-identity { gap: 14px; }
 }
+
+@media (max-width: 640px) {
+  .dashboard-shell .live-dex-chart { height: 250px; }
+}
