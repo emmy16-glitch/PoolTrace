@@ -61,6 +61,7 @@ import {
 } from "./services/marketSignals.js";
 import {
   buildLiquidityIntelligence,
+  buildLiquidityRadarCsv,
   scanSupportedPoolLiquidityEvents
 } from "./services/liquidityIntelligence.js";
 
@@ -1591,6 +1592,22 @@ function LiquidityRadarPage({ pools, onOpenPool }) {
       })
     : "Time unavailable";
 
+  const exportEvidenceCsv = () => {
+    if (!scanData || !intelligence.events.length) return;
+    const csv = buildLiquidityRadarCsv(scanData.scans, {
+      completedAt: scanData.completedAt
+    });
+    const blob = new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+    const url = window.URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "pooltrace-liquidity-evidence-" + new Date().toISOString().slice(0, 10) + ".csv";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+  };
+
   const errorTitle = error?.code === "PROVIDER_NOT_CONFIGURED"
     ? "CoinGecko event data is not configured"
     : error?.code === "PLAN_UPGRADE_REQUIRED"
@@ -1793,15 +1810,25 @@ function LiquidityRadarPage({ pools, onOpenPool }) {
             />
             <div className="radar-event-toolbar">
               <span>{visibleEvents.length} events shown</span>
-              <label className="filter-select">
+              <div className="radar-event-actions">
+                <label className="filter-select">
                 <span>Event type</span>
                 <select value={eventFilter} onChange={(event) => setEventFilter(event.target.value)}>
                   <option value="all">Adds and removes</option>
                   <option value="add">Adds only</option>
                   <option value="remove">Removes only</option>
                 </select>
-                <CaretDown size={13} />
-              </label>
+                  <CaretDown size={13} />
+                </label>
+                <button
+                  className="radar-export-button"
+                  type="button"
+                  onClick={exportEvidenceCsv}
+                  disabled={!intelligence.events.length}
+                >
+                  Export evidence CSV
+                </button>
+              </div>
             </div>
             {!visibleEvents.length ? (
               <EmptyState title="No events in this filter" description="The successful provider responses contained no matching liquidity events." icon={Waves} />
