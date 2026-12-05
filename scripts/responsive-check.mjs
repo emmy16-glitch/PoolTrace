@@ -21,14 +21,15 @@ const tokens = [
   { id: "solana_jup", type: "token", attributes: { address: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN", name: "Jupiter", symbol: "JUP" } },
   { id: "raydium", type: "dex", attributes: { name: "Raydium" } },
   { id: "orca", type: "dex", attributes: { name: "Orca" } },
-  { id: "meteora", type: "dex", attributes: { name: "Meteora" } }
+  { id: "meteora_damm_v2", type: "dex", attributes: { name: "Meteora DAMM v2" } },
+  { id: "pump_swap", type: "dex", attributes: { name: "PumpSwap" } }
 ];
 
 const poolRows = [
   { address: "PoolSOLUSDC111111111111111111111111111111", base: "solana_sol", quote: "solana_usdc", dex: "raydium", name: "SOL / USDC", tvl: "42000000", volume: "58000000", price: "182.45", change: "2.4", buys: 4200, sells: 3800, net: "1250000", created: "2024-02-10T12:00:00Z" },
   { address: "PoolWIFSOL11111111111111111111111111111111", base: "solana_wif", quote: "solana_sol", dex: "orca", name: "WIF / SOL", tvl: "8500000", volume: "21000000", price: "2.85", change: "12.6", buys: 6200, sells: 5100, net: "720000", created: "2024-08-15T12:00:00Z" },
-  { address: "PoolBONKSOL1111111111111111111111111111111", base: "solana_bonk", quote: "solana_sol", dex: "meteora", name: "BONK / SOL", tvl: "6100000", volume: "4500000", price: "0.000025", change: "-3.2", buys: 900, sells: 1050, net: "-180000", created: "2025-01-20T12:00:00Z" },
-  { address: "PoolJUPSOL11111111111111111111111111111111", base: "solana_jup", quote: "solana_sol", dex: "raydium", name: "JUP / SOL", tvl: "12500000", volume: "8200000", price: "0.91", change: "1.1", buys: 1300, sells: 1200, net: "65000", created: "2024-04-11T12:00:00Z" }
+  { address: "PoolBONKSOL1111111111111111111111111111111", base: "solana_bonk", quote: "solana_sol", dex: "meteora_damm_v2", name: "BONK / SOL", tvl: "6100000", volume: "4500000", price: "0.000025", change: "-3.2", buys: 900, sells: 1050, net: "-180000", created: "2025-01-20T12:00:00Z" },
+  { address: "PoolJUPSOL11111111111111111111111111111111", base: "solana_jup", quote: "solana_sol", dex: "pump_swap", name: "JUP / SOL", tvl: "12500000", volume: "8200000", price: "0.91", change: "1.1", buys: 1300, sells: 1200, net: "65000", created: "2024-04-11T12:00:00Z" }
 ];
 
 function poolResource(row) {
@@ -76,7 +77,82 @@ const ohlcvPayload = {
   }
 };
 
+
+const liquidityEvents = [
+  {
+    id: "liquidity-event-add",
+    type: "liquidity_event",
+    attributes: {
+      block_number: 389001001,
+      tx_hash: "5P7sJLwQ3KnZ7RuFQfPf2bB9CHtQxk8V8fZQxR5yN3Lw",
+      tx_from_address: "7YttLkHn7w4A4v9jLwhsNgXQTS5xTjB5fTUgZwDVpD3a",
+      block_timestamp: "2026-12-05T10:32:18Z",
+      kind: "add",
+      base_token_address: "DezXAZ8z7PnrnRJjz3wXBoRgixCaJY8uB6sK8h",
+      base_token_amount: "125000000",
+      quote_token_address: "So11111111111111111111111111111111111111112",
+      quote_token_amount: "125.5",
+      base_token_price_in_usd: "0.000025",
+      quote_token_price_in_usd: "182.45",
+      volume_in_usd: "26043.63"
+    }
+  },
+  {
+    id: "liquidity-event-remove",
+    type: "liquidity_event",
+    attributes: {
+      block_number: 389000992,
+      tx_hash: "4K8mN3wQ7rP2xL9vB6cD1eF5gH0jT4yU8iO2pA6sD9fG3hJ7kL1mN5qR8tV2wX6",
+      tx_from_address: "9ZttLkHn7w4A4v9jLwhsNgXQTS5xTjB5fTUgZwDVpD3b",
+      block_timestamp: "2026-12-05T10:27:18Z",
+      kind: "remove",
+      base_token_address: "DezXAZ8z7PnrnRJjz3wXBoRgixCaJY8uB6sK8h",
+      base_token_amount: "25000000",
+      quote_token_address: "So11111111111111111111111111111111111111112",
+      quote_token_amount: "25",
+      base_token_price_in_usd: "0.000025",
+      quote_token_price_in_usd: "182.45",
+      volume_in_usd: "5198.75"
+    }
+  },
+  {
+    id: "liquidity-event-next-page",
+    type: "liquidity_event",
+    attributes: {
+      block_number: 389000980,
+      tx_hash: "3P7sJLwQ3KnZ7RuFQfPf2bB9CHtQxk8V8fZQxR5yN3Lw",
+      tx_from_address: "8YttLkHn7w4A4v9jLwhsNgXQTS5xTjB5fTUgZwDVpD3c",
+      block_timestamp: "2026-12-05T10:22:18Z",
+      kind: "add",
+      base_token_address: "DezXAZ8z7PnrnRJjz3wXBoRgixCaJY8uB6sK8h",
+      base_token_amount: "50000000",
+      quote_token_address: "So11111111111111111111111111111111111111112",
+      quote_token_amount: "50",
+      base_token_price_in_usd: "0.000025",
+      quote_token_price_in_usd: "182.45",
+      volume_in_usd: "10397.5"
+    }
+  }
+];
+
 async function mockGeckoTerminal(page) {
+  await page.route("**/api/solana/pools/*/liquidity-events**", async (route) => {
+    const url = new URL(route.request().url());
+    const cursor = url.searchParams.get("cursor");
+    const payload = cursor
+      ? { data: [liquidityEvents[2]], meta: { next_cursor: null } }
+      : { data: liquidityEvents.slice(0, 2), meta: { next_cursor: "test-next-cursor" } };
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: {
+        "X-Data-Source": "CoinGecko Pro API",
+        "X-Data-Fetched-At": "2026-12-05T10:35:00Z"
+      },
+      body: JSON.stringify(payload)
+    });
+  });
+
   await page.route("https://api.geckoterminal.com/api/v2/**", async (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname;
@@ -198,7 +274,7 @@ try {
       })(),
       fakeText: /sample values|preview dataset|previous winners|ai insights/i.test(document.body.innerText)
     }));
-    if (overview.title !== "Overview" || overview.metricCards !== 4 || overview.navItems !== 7 || overview.chartBars < 1 || !overview.firstBar || overview.firstBar.width < 2 || overview.firstBar.height < 2 || overview.fakeText) {
+    if (overview.title !== "Overview" || overview.metricCards !== 4 || overview.navItems !== 8 || overview.chartBars < 1 || !overview.firstBar || overview.firstBar.width < 2 || overview.firstBar.height < 2 || overview.fakeText) {
       throw new Error(viewport.name + ": live overview check failed " + JSON.stringify(overview));
     }
     await assertNoOverflow(page, viewport, "overview");
@@ -223,15 +299,29 @@ try {
       if (await page.locator(".trade-table-row").count() !== 3) {
         throw new Error(viewport.name + ": pool trade feed did not render provider records.");
       }
+      await page.locator(".detail-tabs button").filter({ hasText: "Liquidity Events" }).click();
+      await page.getByText("Liquidity events aren't available for this DEX").waitFor({ state: "visible" });
 
       await openSidebarPage(page, viewport, "DEX Overview");
       await page.locator(".dex-summary-row").first().waitFor({ state: "visible" });
-      if (await page.locator(".dex-summary-row").count() !== 3) {
+      if (await page.locator(".dex-summary-row").count() !== 4) {
         throw new Error(viewport.name + ": DEX breakdown did not use the loaded pool set.");
       }
 
       await openSidebarPage(page, viewport, "Trade Activity");
       await page.locator(".trade-table-row").first().waitFor({ state: "visible" });
+
+      await openSidebarPage(page, viewport, "Liquidity Events");
+      await page.locator(".liquidity-event-row").first().waitFor({ state: "visible" });
+      if (await page.locator(".liquidity-event-row").count() !== 2) {
+        throw new Error(viewport.name + ": liquidity event page did not render provider event records.");
+      }
+      await page.getByRole("button", { name: "Load more events" }).click();
+      await page.locator(".liquidity-event-row").nth(2).waitFor({ state: "visible" });
+      if (await page.locator(".liquidity-event-row").count() !== 3) {
+        throw new Error(viewport.name + ": cursor pagination did not append the next liquidity event page.");
+      }
+      await assertNoOverflow(page, viewport, "liquidity events");
 
       await openSidebarPage(page, viewport, "Market Signals");
       await page.locator(".signal-row").first().waitFor({ state: "visible" });
