@@ -318,6 +318,7 @@ try {
       ) {
         throw new Error(viewport.name + ": pool table actions are not exposed as accessible buttons.");
       }
+      await page.getByRole("heading", { name: "Liquidity concentration" }).waitFor({ state: "visible" });
       await page.getByRole("button", { name: "Add WIF/SOL to comparison" }).click();
       await page.getByRole("heading", { name: "Cross-pool comparison" }).waitFor({ state: "visible" });
       if (await page.locator(".compare-row").count() < 2) {
@@ -328,6 +329,7 @@ try {
       if (await page.getByRole("button", { name: "Load more pools" }).count() !== 0) {
         throw new Error(viewport.name + ": duplicate provider pages were not stopped.");
       }
+      await assertNoOverflow(page, viewport, "pool explorer");
       await page.locator(".pool-identity").filter({ hasText: "WIF/SOL" }).click();
       await page.getByRole("heading", { name: "WIF/SOL" }).waitFor({ state: "visible" });
       await page.locator(".live-detail-chart .recharts-area").waitFor({ state: "visible" });
