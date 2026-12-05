@@ -500,6 +500,7 @@ function TradeTable({ pool, compact = false }) {
   const [trades, setTrades] = useState([]);
   const [status, setStatus] = useState("loading");
   const [largeOnly, setLargeOnly] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(25);
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -521,10 +522,18 @@ function TradeTable({ pool, compact = false }) {
     return () => controller.abort();
   }, [pool?.address, refreshKey]);
 
-  const visibleTrades = useMemo(
+  const filteredTrades = useMemo(
     () => trades.filter((trade) => !largeOnly || (trade.volumeUsd || 0) >= 10_000),
     [trades, largeOnly]
   );
+  const visibleTrades = useMemo(
+    () => filteredTrades.slice(0, visibleCount),
+    [filteredTrades, visibleCount]
+  );
+
+  useEffect(() => {
+    setVisibleCount(25);
+  }, [pool?.address, largeOnly]);
 
   if (status === "loading") return <EmptyState title="Loading pool trades" description="Fetching recent trade records from GeckoTerminal." />;
   if (status === "error") {
@@ -536,7 +545,7 @@ function TradeTable({ pool, compact = false }) {
     <div className="trade-table-wrap">
       {!compact && (
         <div className="trade-table-toolbar">
-          <span>{trades.length} recent trades returned</span>
+          <span>Showing {visibleTrades.length} of {filteredTrades.length} trades</span>
           <label className="trade-filter"><input type="checkbox" checked={largeOnly} onChange={(event) => setLargeOnly(event.target.checked)} /> Trades of $10K or more</label>
         </div>
       )}
@@ -557,6 +566,13 @@ function TradeTable({ pool, compact = false }) {
         ))}
         {!visibleTrades.length && <EmptyState title="No trades match this filter" description="Turn off the large-trade filter to see the full returned list." />}
       </div>
+      {visibleTrades.length < filteredTrades.length && (
+        <div className="trade-load-more">
+          <button className="outline-button" type="button" onClick={() => setVisibleCount((count) => Math.min(count + 25, filteredTrades.length))}>
+            Load more trades ({filteredTrades.length - visibleTrades.length} remaining)
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -881,7 +897,7 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
                           <XAxis dataKey="time" tick={{ fill: "#8990ac", fontSize: 9 }} tickLine={false} axisLine={false} minTickGap={28} />
                           <YAxis tick={{ fill: "#8990ac", fontSize: 9 }} tickLine={false} axisLine={false} tickFormatter={formatPrice} width={78} domain={["auto", "auto"]} />
                           <Tooltip content={<ChartTooltip valueType="price" />} />
-                          <Area type="monotone" dataKey="close" name="Close" stroke="#bd83ff" strokeWidth={2} fill="url(#poolPriceFill)" dot={false} />
+                          <Area type="monotone" dataKey="close" name="Close" stroke="#bd83ff" strokeWidth={2} fill="url(#poolPriceFill)" dot={false} isAnimationActive={false} />
                         </AreaChart>
                       ) : (
                         <BarChart data={chartData} margin={{ top: 10, right: 12, left: 4, bottom: 4 }}>
@@ -889,7 +905,7 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
                           <XAxis dataKey="time" tick={{ fill: "#8990ac", fontSize: 9 }} tickLine={false} axisLine={false} minTickGap={28} />
                           <YAxis tick={{ fill: "#8990ac", fontSize: 9 }} tickLine={false} axisLine={false} tickFormatter={formatUsd} width={78} />
                           <Tooltip content={<ChartTooltip />} />
-                          <Bar dataKey="volumeUsd" name="Volume" fill="#27c9b4" radius={[3, 3, 0, 0]} />
+                          <Bar dataKey="volumeUsd" name="Volume" fill="#27c9b4" radius={[3, 3, 0, 0]} isAnimationActive={false} />
                         </BarChart>
                       )}
                     </ResponsiveContainer>
@@ -951,7 +967,7 @@ function DexOverviewPage({ pools }) {
             <div className="live-dex-chart">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
-                  <Pie data={dexSummary.filter((dex) => dex.liquidityCount > 0)} dataKey="liquidityUsd" nameKey="name" innerRadius="58%" outerRadius="84%" paddingAngle={2} stroke="none">
+                  <Pie data={dexSummary.filter((dex) => dex.liquidityCount > 0)} dataKey="liquidityUsd" nameKey="name" innerRadius="58%" outerRadius="84%" paddingAngle={2} stroke="none" isAnimationActive={false}>
                     {dexSummary.filter((dex) => dex.liquidityCount > 0).map((dex, index) => <Cell key={dex.name} fill={CHART_COLORS[index % CHART_COLORS.length]} />)}
                   </Pie>
                   <Tooltip formatter={(value) => formatUsd(value)} />

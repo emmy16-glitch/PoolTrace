@@ -224,6 +224,7 @@ async function openSidebarPage(page, viewport, label) {
   await page.locator(".sidebar-link").filter({ hasText: label }).click();
   if (viewport.mobile) {
     await page.waitForFunction(() => !document.querySelector(".dashboard-sidebar")?.classList.contains("sidebar-open"));
+    await page.waitForTimeout(280);
   }
 }
 
@@ -291,6 +292,9 @@ try {
       if (await page.locator(".pool-table-row").count() !== 1) {
         throw new Error(viewport.name + ": live pool search did not return the WIF result.");
       }
+      if (viewport.name === "mobile-390") {
+        await page.screenshot({ path: "artifacts/pooltrace-explorer-mobile-390.png", fullPage: true });
+      }
       if (
         await page.getByRole("button", { name: "Open WIF/SOL pool details" }).count() !== 1 ||
         await page.getByRole("button", { name: "Add WIF/SOL to watchlist" }).count() !== 1
@@ -300,6 +304,10 @@ try {
       await page.locator(".pool-identity").filter({ hasText: "WIF/SOL" }).click();
       await page.getByRole("heading", { name: "WIF/SOL" }).waitFor({ state: "visible" });
       await page.locator(".live-detail-chart .recharts-area").waitFor({ state: "visible" });
+      if (viewport.name === "mobile-390") {
+        await page.waitForTimeout(650);
+        await page.screenshot({ path: "artifacts/pooltrace-detail-mobile-390.png", fullPage: true });
+      }
       await page.locator(".detail-tabs button").filter({ hasText: "Trades" }).click();
       await page.locator(".trade-table-row").first().waitFor({ state: "visible" });
       if (await page.locator(".trade-table-row").count() !== 3) {
@@ -316,9 +324,16 @@ try {
       if (await page.locator(".dex-summary-row").count() !== 4) {
         throw new Error(viewport.name + ": DEX breakdown did not use the loaded pool set.");
       }
+      if (viewport.name === "mobile-390") {
+        await page.waitForTimeout(650);
+        await page.screenshot({ path: "artifacts/pooltrace-dex-mobile-390.png", fullPage: true });
+      }
 
       await openSidebarPage(page, viewport, "Trade Activity");
       await page.locator(".trade-table-row").first().waitFor({ state: "visible" });
+      if (viewport.name === "mobile-390") {
+        await page.screenshot({ path: "artifacts/pooltrace-trades-mobile-390.png", fullPage: true });
+      }
 
       await openSidebarPage(page, viewport, "Liquidity Events");
       await page.locator(".liquidity-event-row").first().waitFor({ state: "visible" });
@@ -331,14 +346,23 @@ try {
         throw new Error(viewport.name + ": cursor pagination did not append the next liquidity event page.");
       }
       await assertNoOverflow(page, viewport, "liquidity events");
+      if (viewport.name === "mobile-390") {
+        await page.screenshot({ path: "artifacts/pooltrace-liquidity-mobile-390.png", fullPage: true });
+      }
 
       await openSidebarPage(page, viewport, "Market Signals");
       await page.locator(".signal-row").first().waitFor({ state: "visible" });
+      if (viewport.name === "mobile-390") {
+        await page.screenshot({ path: "artifacts/pooltrace-signals-mobile-390.png", fullPage: true });
+      }
 
       await openSidebarPage(page, viewport, "Pool Explorer");
       await page.locator(".row-watch").first().click();
       await openSidebarPage(page, viewport, "Watchlist");
       await page.locator(".pool-table-row").first().waitFor({ state: "visible" });
+      if (viewport.name === "mobile-390") {
+        await page.screenshot({ path: "artifacts/pooltrace-watchlist-mobile-390.png", fullPage: true });
+      }
 
       await openSidebarPage(page, viewport, "Settings");
       const autoRefresh = page.getByRole("switch");
