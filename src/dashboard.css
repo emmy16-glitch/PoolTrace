@@ -3404,3 +3404,108 @@
   .dashboard-sidebar { overflow-y: auto; }
   .sidebar-nav { margin-top: 24px; }
 }
+
+
+/* Final accessibility and live-data refinements */
+.status-empty .source-status-dot {
+  background: #e5ad58;
+  box-shadow: 0 0 9px rgba(229, 173, 88, .3);
+}
+.pool-identity-cell,
+.pool-watch-cell {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+}
+.pool-identity {
+  width: 100%;
+  min-height: 40px;
+}
+.pool-watch-cell {
+  justify-content: center;
+}
+.pool-table.has-watch .pool-table-head,
+.pool-table.has-watch .pool-table-row {
+  grid-template-columns: minmax(150px, 1.4fr) minmax(82px, .8fr) minmax(92px, .85fr) minmax(92px, .85fr) minmax(100px, .9fr) minmax(82px, .8fr) minmax(48px, .45fr) 40px;
+}
+.pool-table.has-watch .row-watch {
+  width: 40px;
+  height: 40px;
+}
+.dashboard-shell :is(.search-field, .filter-select) {
+  min-height: 44px;
+}
+.dashboard-shell .search-field input {
+  min-height: 42px;
+  font-size: 14px;
+}
+.dashboard-shell .filter-select span,
+.dashboard-shell .filter-select select {
+  font-size: 11px;
+}
+.dashboard-shell :is(.outline-button, .header-refresh, .source-refresh) {
+  min-height: 44px;
+  font-size: 11px;
+}
+.dashboard-shell .detail-tabs button {
+  min-height: 44px;
+  font-size: 11px;
+}
+.dashboard-shell .back-button {
+  width: 42px;
+  height: 42px;
+}
+.dashboard-shell .pool-table-head {
+  font-size: 11px;
+}
+.dashboard-shell .pool-table-row,
+.dashboard-shell .pool-cell {
+  font-size: 12px;
+}
+.dashboard-shell .pool-identity strong {
+  font-size: 12px;
+}
+.dashboard-shell .pool-identity small,
+.dashboard-shell .age-value {
+  font-size: 10px;
+}
+.dashboard-shell .trade-table-head {
+  font-size: 10px;
+}
+.dashboard-shell .trade-table-row,
+.dashboard-shell .trade-table-row strong {
+  font-size: 11px;
+}
+.dashboard-shell .source-note,
+.dashboard-shell .settings-footnote,
+.dashboard-shell .signal-copy > span,
+.dashboard-shell .signal-rules {
+  font-size: 11px;
+  line-height: 1.55;
+}
+.dashboard-shell .panel-heading p,
+.dashboard-shell .workspace-heading p,
+.dashboard-shell .metric-note {
+  font-size: 11px;
+}
+@media (max-width: 600px) {
+  .dashboard-shell .pool-table-row,
+  .dashboard-shell .pool-cell {
+    font-size: 11px;
+  }
+  .dashboard-shell .pool-identity strong {
+    font-size: 11px;
+  }
+  .dashboard-shell .pool-identity small {
+    font-size: 10px;
+  }
+  .dashboard-shell .source-note,
+  .dashboard-shell .settings-footnote,
+  .dashboard-shell .signal-copy > span,
+  .dashboard-shell .signal-rules {
+    font-size: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
