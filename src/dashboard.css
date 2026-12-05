@@ -4400,3 +4400,9 @@
     font-size: 13px;
   }
 }
+
+.concentration-metrics small {
+  color: #8990ac;
+  font-size: 9px;
+  line-height: 1.4;
+}
