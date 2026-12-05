@@ -166,3 +166,37 @@ export function formatFreshness(ageMs) {
   if (ageMs < 60 * 60_000) return Math.floor(ageMs / 60_000) + " min ago";
   return Math.floor(ageMs / 3_600_000) + " hr ago";
 }
+
+
+export function summarizeTradeActivity(trades = []) {
+  const records = Array.isArray(trades) ? trades : [];
+  const buys = records.filter((trade) => String(trade?.side || "").toLowerCase() === "buy");
+  const sells = records.filter((trade) => String(trade?.side || "").toLowerCase() === "sell");
+  const volumeSummary = (items) => {
+    const known = items.filter((trade) => finite(trade?.volumeUsd));
+    return {
+      count: known.length,
+      value: known.length
+        ? known.reduce((sum, trade) => sum + trade.volumeUsd, 0)
+        : null
+    };
+  };
+  const allVolume = volumeSummary(records);
+  const buyVolume = volumeSummary(buys);
+  const sellVolume = volumeSummary(sells);
+  const largest = records.reduce((current, trade) => {
+    if (!finite(trade?.volumeUsd)) return current;
+    return current === null || trade.volumeUsd > current ? trade.volumeUsd : current;
+  }, null);
+
+  return {
+    tradeCount: records.length,
+    buyCount: buys.length,
+    sellCount: sells.length,
+    knownVolumeCount: allVolume.count,
+    totalVolumeUsd: allVolume.value,
+    buyVolumeUsd: buyVolume.value,
+    sellVolumeUsd: sellVolume.value,
+    largestTradeUsd: largest
+  };
+}
