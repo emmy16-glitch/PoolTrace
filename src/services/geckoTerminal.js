@@ -83,6 +83,7 @@ function mapPool(resource, includedById) {
     quoteSymbol,
     baseTokenAddress: baseToken.address || baseId?.split("_").slice(1).join("_") || "",
     quoteTokenAddress: quoteToken.address || quoteId?.split("_").slice(1).join("_") || "",
+    dexId: dexId || "",
     dex: dex.replace(/_/g, " ").replace(/\\b\\w/g, (letter) => letter.toUpperCase()),
     liquidityUsd: liquidity,
     volumeUsd: volume,
@@ -245,4 +246,101 @@ export async function fetchPoolTrades(address, { signal } = {}) {
       anomalous: attributes.is_anomalous === true
     };
   }).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+}
+
+
+export function isLiquidityEventsSupported(pool) {
+  if (!pool) return false;
+  const dex = (String(pool.dexId || "") + " " + String(pool.dex || ""))
+    .toLowerCase()
+    .replace(/[_-]+/g, " ");
+  const isPumpSwap = /pump\\s*swap/.test(dex);
+  const isMeteoraDammV2 = /meteora/.test(dex) && /damm/.test(dex) && /v2/.test(dex);
+  return isPumpSwap || isMeteoraDammV2;
+}
+
+export function formatTokenAmount(value) {
+  const amount = number(value);
+  if (amount === null) return "—";
+  const absolute = Math.abs(amount);
+  if (absolute > 0 && absolute < 0.000001) return amount.toExponential(4);
+  return amount.toLocaleString("en-US", { maximumFractionDigits: 6 });
+}
+
+function mapLiquidityEvent(resource) {
+  const attributes = resource.attributes || {};
+  const timestamp = attributes.block_timestamp
+    ? new Date(attributes.block_timestamp).getTime()
+    : null;
+
+  return {
+    id: resource.id || attributes.tx_hash || String(attributes.block_number || ""),
+    kind: attributes.kind === "add" ? "add" : attributes.kind === "remove" ? "remove" : "unknown",
+    blockNumber: number(attributes.block_number),
+    txHash: attributes.tx_hash || "",
+    sender: attributes.tx_from_address || "",
+    timestamp: timestamp !== null && Number.isFinite(timestamp) ? timestamp : null,
+    time: timestamp !== null && Number.isFinite(timestamp)
+      ? new Date(timestamp).toLocaleString([], {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit"
+        })
+      : "—",
+    baseTokenAddress: attributes.base_token_address || "",
+    baseTokenAmount: attributes.base_token_amount ?? null,
+    quoteTokenAddress: attributes.quote_token_address || "",
+    quoteTokenAmount: attributes.quote_token_amount ?? null,
+    baseTokenPriceUsd: number(attributes.base_token_price_in_usd),
+    quoteTokenPriceUsd: number(attributes.quote_token_price_in_usd),
+    volumeUsd: number(attributes.volume_in_usd)
+  };
+}
+
+export async function fetchPoolLiquidityEvents(address, {
+  kind,
+  minimumUsd,
+  cursor,
+  perPage = 20,
+  signal
+} = {}) {
+  if (!address) throw new Error("A pool address is required.");
+
+  const params = new URLSearchParams({ per_page: String(perPage) });
+  if (kind === "add" || kind === "remove") params.set("kind", kind);
+  if (Number.isFinite(Number(minimumUsd)) && Number(minimumUsd) > 0) {
+    params.set("volume_in_usd_greater_than", String(Number(minimumUsd)));
+  }
+  if (cursor) params.set("cursor", cursor);
+
+  const response = await fetch(
+    "/api/solana/pools/" + encodeURIComponent(address) + "/liquidity-events?" + params.toString(),
+    { signal, headers: { Accept: "application/json" } }
+  );
+
+  let payload;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new Error("The liquidity-events service returned an unreadable response.");
+  }
+
+  if (!response.ok) {
+    const error = new Error(
+      payload?.error?.message || "Liquidity events could not be loaded."
+    );
+    error.code = payload?.error?.code || "LIQUIDITY_EVENTS_REQUEST_FAILED";
+    error.status = response.status;
+    throw error;
+  }
+
+  return {
+    events: (payload.data || []).map(mapLiquidityEvent),
+    nextCursor: payload.meta?.next_cursor || null,
+    fetchedAt: response.headers.get("X-Data-Fetched-At") || new Date().toISOString(),
+    source: response.headers.get("X-Data-Source") || "CoinGecko Pro API"
+  };
 }
