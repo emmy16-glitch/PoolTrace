@@ -97,3 +97,18 @@ This document describes the target and automated checks. A feature is marked ver
 - [x] The CoinGecko API key is configured as a sensitive Production-only server-side environment variable; its value is not exposed in repository files.
 
 The hardening branch remains isolated and is not deployed or merged as part of this work.
+
+
+## Long Tail hackathon feature: Liquidity Radar
+
+- [x] New Liquidity Radar workspace is a distinct feature, not a landing-page reskin.
+- [x] Scans up to ten supported pools ordered by current reported TVL, with at most two event requests in flight.
+- [x] Retrieves up to 50 recent CoinGecko liquidity events per pool and reports page/scan coverage.
+- [x] Large-removal observations require both a minimum event USD value and a minimum event-to-current-reported-TVL ratio.
+- [x] Possible cross-pool reallocation requires the same transaction sender to remove in one pool and later add in another within six hours.
+- [x] Sender matching is explicitly not described as beneficial LP identity, wallet clustering, or proof that the same funds moved.
+- [x] Event rows link to Solscan transaction and sender references.
+- [x] Missing TVL, missing event values, failed requests, and partial scan results remain explicit.
+- [x] Test fixtures for the Liquidity Radar exist only in the Playwright test runner and are not bundled into production.
+- [ ] Verify live CoinGecko Analyst+ event access in the deployed preview.
+- [ ] Record a real-data end-to-end demo and complete final submission materials.
