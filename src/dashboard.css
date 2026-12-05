@@ -1039,6 +1039,12 @@
   white-space: nowrap;
 }
 
+.risk-unrated {
+  border-color: rgba(137, 144, 172, .2);
+  background: rgba(89, 100, 126, .16);
+  color: #aab1c8;
+}
+
 .risk-low {
   border-color: rgba(30, 207, 144, .16);
   background: rgba(16, 146, 101, .17);
