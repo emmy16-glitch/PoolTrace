@@ -248,10 +248,16 @@ try {
       heading: Boolean(document.querySelector("#hero-title")?.getBoundingClientRect().height),
       launch: Boolean(document.querySelector(".primary-button")?.getBoundingClientRect().height),
       featureCount: document.querySelectorAll(".feature-item").length,
-      hasDemoButton: /watch demo/i.test(document.body.innerText)
+      hasDemoVideo: /demo video/i.test(document.querySelector(".hero-actions")?.textContent || ""),
+      dataSourceLink: [...document.querySelectorAll(".desktop-nav a, .hero-actions a")].some((link) => /data source/i.test(link.textContent || ""))
     }));
-    if (!landing.heading || !landing.launch || landing.featureCount !== 4 || landing.hasDemoButton) {
+    if (!landing.heading || !landing.launch || landing.featureCount !== 4 || !landing.hasDemoVideo || landing.dataSourceLink) {
       throw new Error(viewport.name + ": landing page contains missing or unsupported content " + JSON.stringify(landing));
+    }
+    if (viewport.mobile) {
+      await page.locator(".mobile-menu-button").click();
+      await page.locator(".mobile-nav .demo-video-placeholder").waitFor({ state: "visible" });
+      await page.locator(".mobile-menu-button").click();
     }
     await assertNoOverflow(page, viewport, "landing");
     if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
@@ -263,19 +269,29 @@ try {
     await page.locator(".dashboard-shell").waitFor({ state: "visible" });
     await page.locator(".source-status.status-ready").waitFor({ state: "visible" });
 
-    const overview = await page.evaluate(() => ({
-      title: document.querySelector(".workspace-heading h1")?.textContent?.trim(),
-      metricCards: document.querySelectorAll(".metric-card").length,
-      navItems: document.querySelectorAll(".sidebar-link").length,
-      chartBars: document.querySelectorAll(".live-chart-area .recharts-bar-rectangle").length,
-      firstBar: (() => {
-        const rectangle = document.querySelector(".live-chart-area .recharts-bar-rectangle");
-        const bounds = rectangle?.getBoundingClientRect();
-        return bounds ? { width: bounds.width, height: bounds.height } : null;
-      })(),
-      fakeText: /sample values|preview dataset|previous winners|ai insights/i.test(document.body.innerText)
-    }));
-    if (overview.title !== "Overview" || overview.metricCards !== 4 || overview.navItems !== 8 || overview.chartBars < 1 || !overview.firstBar || overview.firstBar.width < 2 || overview.firstBar.height < 2 || overview.fakeText) {
+    const overview = await page.evaluate(() => {
+      const chartLabels = [...document.querySelectorAll(".live-chart-area .recharts-yAxis .recharts-cartesian-axis-tick-value")]
+        .map((node) => {
+          const bounds = node.getBoundingClientRect();
+          return { text: node.textContent?.trim(), top: bounds.top, bottom: bounds.bottom };
+        })
+        .sort((a, b) => a.top - b.top);
+      return {
+        title: document.querySelector(".workspace-heading h1")?.textContent?.trim(),
+        metricCards: document.querySelectorAll(".metric-card").length,
+        navItems: document.querySelectorAll(".sidebar-link").length,
+        chartBars: document.querySelectorAll(".live-chart-area .recharts-bar-rectangle").length,
+        chartLabels: chartLabels.length,
+        chartLabelsOverlap: chartLabels.some((label, index) => index > 0 && label.top < chartLabels[index - 1].bottom + 1),
+        firstBar: (() => {
+          const rectangle = document.querySelector(".live-chart-area .recharts-bar-rectangle");
+          const bounds = rectangle?.getBoundingClientRect();
+          return bounds ? { width: bounds.width, height: bounds.height } : null;
+        })(),
+        fakeText: /sample values|preview dataset|previous winners|ai insights/i.test(document.body.innerText)
+      };
+    });
+    if (overview.title !== "Overview" || overview.metricCards !== 4 || overview.navItems !== 8 || overview.chartBars < 1 || overview.chartLabels < 1 || overview.chartLabelsOverlap || !overview.firstBar || overview.firstBar.width < 2 || overview.firstBar.height < 2 || overview.fakeText) {
       throw new Error(viewport.name + ": live overview check failed " + JSON.stringify(overview));
     }
     await assertNoOverflow(page, viewport, "overview");
