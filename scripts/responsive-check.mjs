@@ -327,7 +327,7 @@ try {
         fakeText: /sample values|preview dataset|previous winners|ai insights/i.test(document.body.innerText)
       };
     });
-    if (overview.title !== "Overview" || overview.metricCards !== 4 || overview.navItems !== 8 || overview.chartBars < 1 || overview.chartLabels < 1 || overview.chartLabelsOverlap || !overview.firstBar || overview.firstBar.width < 2 || overview.firstBar.height < 2 || overview.fakeText) {
+    if (overview.title !== "Overview" || overview.metricCards !== 4 || overview.navItems !== 9 || overview.chartBars < 1 || overview.chartLabels < 1 || overview.chartLabelsOverlap || !overview.firstBar || overview.firstBar.width < 2 || overview.firstBar.height < 2 || overview.fakeText) {
       throw new Error(viewport.name + ": live overview check failed " + JSON.stringify(overview));
     }
     await assertNoOverflow(page, viewport, "overview");
