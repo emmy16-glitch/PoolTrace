@@ -65,17 +65,39 @@ import {
   scanSupportedPoolLiquidityEvents
 } from "./services/liquidityIntelligence.js";
 
-const NAV_ITEMS = [
-  { id: "overview", label: "Overview", icon: House },
-  { id: "explorer", label: "Pool Explorer", icon: MagnifyingGlass },
-  { id: "radar", label: "DEX Overview", icon: Waves },
-  { id: "trades", label: "Trade Activity", icon: ChartLineUp },
-  { id: "liquidity", label: "Liquidity Events", icon: Waves },
-  { id: "liquidity-radar", label: "Liquidity Radar", icon: ChartLineUp },
-  { id: "watchtower", label: "Market Signals", icon: BellRinging },
-  { id: "watchlist", label: "Watchlist", icon: BookmarkSimple },
-  { id: "settings", label: "Settings", icon: GearSix }
+const NAV_GROUPS = [
+  {
+    label: "Workspace",
+    items: [
+      { id: "overview", label: "Overview", icon: House }
+    ]
+  },
+  {
+    label: "Explore",
+    items: [
+      { id: "explorer", label: "Pool Explorer", icon: MagnifyingGlass },
+      { id: "radar", label: "DEX Overview", icon: Waves },
+      { id: "trades", label: "Trade Activity", icon: ChartLineUp }
+    ]
+  },
+  {
+    label: "Intelligence",
+    items: [
+      { id: "liquidity", label: "Liquidity Events", icon: Waves },
+      { id: "liquidity-radar", label: "Liquidity Radar", icon: ChartLineUp },
+      { id: "watchtower", label: "Market Signals", icon: BellRinging }
+    ]
+  },
+  {
+    label: "Saved",
+    items: [
+      { id: "watchlist", label: "Watchlist", icon: BookmarkSimple },
+      { id: "settings", label: "Settings", icon: GearSix }
+    ]
+  }
 ];
+
+const NAV_ITEMS = NAV_GROUPS.flatMap((group) => group.items);
 
 const PAGE_COPY = {
   overview: ["Overview", "Live Solana pool activity from GeckoTerminal"],
@@ -2114,15 +2136,22 @@ export default function Dashboard() {
           <span>PoolTrace</span>
         </button>
         <nav className="sidebar-nav" aria-label="Workspace navigation">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button key={item.id} type="button" className={"sidebar-link " + (activeNav === item.id ? "active" : "")} aria-current={activeNav === item.id ? "page" : undefined} onClick={() => navigateTo(item.id)}>
-                <Icon size={18} weight={activeNav === item.id ? "fill" : "regular"} aria-hidden="true" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
+          {NAV_GROUPS.map((group) => (
+            <div className="sidebar-nav-group" key={group.label}>
+              <span className="sidebar-nav-label">{group.label}</span>
+              <div className="sidebar-nav-items">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button key={item.id} type="button" className={"sidebar-link " + (activeNav === item.id ? "active" : "")} aria-current={activeNav === item.id ? "page" : undefined} onClick={() => navigateTo(item.id)}>
+                      <Icon size={18} weight={activeNav === item.id ? "fill" : "regular"} aria-hidden="true" />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
         <div className="sidebar-bottom">
           <div className="sidebar-network"><span className="network-status-dot" /><span><strong>{dataStatus === "ready" ? "LIVE DATA" : dataStatus === "stale" ? "CACHED DATA" : dataStatus === "error" ? "DATA OFFLINE" : "CONNECTING"}</strong><small>GeckoTerminal · Solana</small></span></div>
@@ -2130,11 +2159,12 @@ export default function Dashboard() {
         </div>
       </aside>
 
-      <main className="dashboard-main">
+      <a className="skip-link workspace-skip-link" href="#workspace-content">Skip to workspace content</a>
+      <main className="dashboard-main" id="workspace-content">
         <header className="workspace-header">
           <div className="workspace-heading-wrap">
             <button className="mobile-sidebar-toggle" type="button" aria-label="Open workspace navigation" aria-controls="workspace-navigation" aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen(true)}><List size={21} aria-hidden="true" /></button>
-            <div className="workspace-heading"><h1>{title}</h1><p>{subtitle}</p></div>
+            <div className="workspace-heading"><span className="workspace-overline">POOLTRACE / SOLANA WORKSPACE</span><h1>{title}</h1><p>{subtitle}</p></div>
           </div>
           <div className="workspace-controls">
             <a className="workspace-data-credit" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data by CoinGecko API ↗</a>
