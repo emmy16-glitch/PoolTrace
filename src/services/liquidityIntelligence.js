@@ -257,3 +257,68 @@ export function buildLiquidityIntelligence(scans = [], { now = Date.now() } = {}
     }
   };
 }
+
+
+function csvCell(value) {
+  const text = value === null || value === undefined ? "" : String(value);
+  return '"' + text.replaceAll('"', '""') + '"';
+}
+
+export function buildLiquidityRadarCsv(scans = [], { completedAt = null } = {}) {
+  const header = [
+    "source",
+    "scan_completed_at",
+    "pool_pair",
+    "pool_dex",
+    "pool_address",
+    "event_id",
+    "event_type",
+    "block_timestamp",
+    "block_number",
+    "event_value_usd",
+    "current_reported_tvl_usd",
+    "event_to_current_tvl_pct",
+    "transaction_sender",
+    "transaction_hash",
+    "sender_url",
+    "transaction_url"
+  ];
+
+  const rows = [];
+  for (const scan of Array.isArray(scans) ? scans : []) {
+    if (scan?.status !== "success" || !scan.pool?.address) continue;
+    for (const event of Array.isArray(scan.events) ? scan.events : []) {
+      if (!event || (event.kind !== "add" && event.kind !== "remove")) continue;
+      const currentTvlUsd = finite(scan.pool.liquidityUsd) && scan.pool.liquidityUsd > 0
+        ? scan.pool.liquidityUsd
+        : null;
+      const eventToCurrentTvlPct = currentTvlUsd !== null && finite(event.volumeUsd)
+        ? (event.volumeUsd / currentTvlUsd) * 100
+        : null;
+      const timestamp = finite(event.timestamp) ? new Date(event.timestamp).toISOString() : "";
+
+      rows.push([
+        "CoinGecko API",
+        completedAt || "",
+        scan.pool.pair || "",
+        scan.pool.dex || "",
+        scan.pool.address,
+        event.id || "",
+        event.kind,
+        timestamp,
+        finite(event.blockNumber) ? event.blockNumber : "",
+        finite(event.volumeUsd) ? event.volumeUsd : "",
+        currentTvlUsd ?? "",
+        finite(eventToCurrentTvlPct) ? eventToCurrentTvlPct.toFixed(4) : "",
+        event.sender || "",
+        event.txHash || "",
+        event.sender ? "https://solscan.io/account/" + event.sender : "",
+        event.txHash ? "https://solscan.io/tx/" + event.txHash : ""
+      ]);
+    }
+  }
+
+  return [header, ...rows]
+    .map((row) => row.map(csvCell).join(","))
+    .join("\r\n") + "\r\n";
+}
