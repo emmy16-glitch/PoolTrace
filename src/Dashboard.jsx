@@ -54,6 +54,7 @@ import {
 import {
   buildDataQuality,
   buildMarketSignals,
+  buildPoolConcentration,
   formatFreshness,
   MARKET_SIGNAL_THRESHOLDS,
   summarizeTradeActivity
@@ -478,22 +479,7 @@ function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
 }
 
 function PoolConcentrationPanel({ pools }) {
-  const concentration = useMemo(() => {
-    const eligible = pools
-      .filter((pool) => Number.isFinite(pool.liquidityUsd) && pool.liquidityUsd > 0)
-      .sort((a, b) => b.liquidityUsd - a.liquidityUsd);
-    const totalLiquidity = eligible.reduce((sum, pool) => sum + pool.liquidityUsd, 0);
-    const shares = totalLiquidity > 0
-      ? eligible.map((pool) => (pool.liquidityUsd / totalLiquidity) * 100)
-      : [];
-    return {
-      eligible,
-      totalLiquidity,
-      topPoolShare: shares[0] ?? null,
-      topFiveShare: shares.slice(0, 5).reduce((sum, share) => sum + share, 0),
-      hhi: shares.reduce((sum, share) => sum + (share * share), 0)
-    };
-  }, [pools]);
+  const concentration = useMemo(() => buildPoolConcentration(pools), [pools]);
 
   if (!pools.length) return null;
 
@@ -503,29 +489,26 @@ function PoolConcentrationPanel({ pools }) {
         title="Liquidity concentration"
         subtitle="Distribution of provider-reported TVL across the pool records currently loaded here."
       />
-      {!concentration.eligible.length ? (
+      {!concentration.tvlPoolCount ? (
         <EmptyState title="Concentration cannot be calculated" description="No loaded pool has a positive, provider-reported liquidity value." />
       ) : (
         <>
           <div className="concentration-metrics">
-            <div><span>Loaded-set TVL</span><strong>{formatUsd(concentration.totalLiquidity)}</strong></div>
-            <div><span>Largest pool share</span><strong>{concentration.topPoolShare.toFixed(1)}%</strong></div>
-            <div><span>Top five pool share</span><strong>{concentration.topFiveShare.toFixed(1)}%</strong></div>
+            <div><span>Loaded-set TVL</span><strong>{formatUsd(concentration.totalLiquidityUsd)}</strong><small>{concentration.tvlPoolCount} of {concentration.poolCount} loaded pools report positive TVL</small></div>
+            <div><span>Largest pool share</span><strong>{concentration.topPoolSharePct.toFixed(1)}%</strong></div>
+            <div><span>Top five pool share</span><strong>{concentration.topFiveSharePct.toFixed(1)}%</strong></div>
             <div><span>HHI · loaded set</span><strong>{concentration.hhi.toFixed(0)} / 10,000</strong></div>
           </div>
           <div className="concentration-list">
-            {concentration.eligible.slice(0, 5).map((pool, index) => {
-              const share = (pool.liquidityUsd / concentration.totalLiquidity) * 100;
-              return (
-                <div className="concentration-row" key={pool.address}>
-                  <span className="concentration-rank">{index + 1}</span>
-                  <span className="concentration-pair"><strong>{pool.pair}</strong><small>{pool.dex}</small></span>
-                  <span className="concentration-track"><i style={{ width: share + "%" }} /></span>
-                  <strong>{share.toFixed(1)}%</strong>
-                  <small>{formatUsd(pool.liquidityUsd)}</small>
-                </div>
-              );
-            })}
+            {concentration.topPools.map((pool, index) => (
+              <div className="concentration-row" key={pool.address}>
+                <span className="concentration-rank">{index + 1}</span>
+                <span className="concentration-pair"><strong>{pool.pair}</strong><small>{pool.dex}</small></span>
+                <span className="concentration-track"><i style={{ width: pool.sharePct + "%" }} /></span>
+                <strong>{pool.sharePct.toFixed(1)}%</strong>
+                <small>{formatUsd(pool.liquidityUsd)}</small>
+              </div>
+            ))}
           </div>
         </>
       )}
