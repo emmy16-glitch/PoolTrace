@@ -608,10 +608,15 @@ function PoolExplorerPage({ pools, watchlist, onToggleWatch, onOpenPool }) {
   const searchControllerRef = useRef(null);
   const loadMoreControllerRef = useRef(null);
 
-  const sourcePools = useMemo(
-    () => searchResults !== null ? searchResults : [...pools, ...additionalPools],
-    [searchResults, pools, additionalPools]
-  );
+  const sourcePools = useMemo(() => {
+    const records = searchResults !== null ? searchResults : [...pools, ...additionalPools];
+    const seen = new Set();
+    return records.filter((pool) => {
+      if (!pool?.address || seen.has(pool.address)) return false;
+      seen.add(pool.address);
+      return true;
+    });
+  }, [searchResults, pools, additionalPools]);
   const comparePools = useMemo(
     () => sourcePools.filter((pool) => compareAddresses.includes(pool.address)),
     [sourcePools, compareAddresses]
