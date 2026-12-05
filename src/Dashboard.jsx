@@ -500,6 +500,7 @@ function TradeTable({ pool, compact = false }) {
   const [trades, setTrades] = useState([]);
   const [status, setStatus] = useState("loading");
   const [largeOnly, setLargeOnly] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(25);
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -521,10 +522,18 @@ function TradeTable({ pool, compact = false }) {
     return () => controller.abort();
   }, [pool?.address, refreshKey]);
 
-  const visibleTrades = useMemo(
+  const filteredTrades = useMemo(
     () => trades.filter((trade) => !largeOnly || (trade.volumeUsd || 0) >= 10_000),
     [trades, largeOnly]
   );
+  const visibleTrades = useMemo(
+    () => filteredTrades.slice(0, visibleCount),
+    [filteredTrades, visibleCount]
+  );
+
+  useEffect(() => {
+    setVisibleCount(25);
+  }, [pool?.address, largeOnly]);
 
   if (status === "loading") return <EmptyState title="Loading pool trades" description="Fetching recent trade records from GeckoTerminal." />;
   if (status === "error") {
@@ -536,7 +545,7 @@ function TradeTable({ pool, compact = false }) {
     <div className="trade-table-wrap">
       {!compact && (
         <div className="trade-table-toolbar">
-          <span>{trades.length} recent trades returned</span>
+          <span>Showing {visibleTrades.length} of {filteredTrades.length} trades</span>
           <label className="trade-filter"><input type="checkbox" checked={largeOnly} onChange={(event) => setLargeOnly(event.target.checked)} /> Trades of $10K or more</label>
         </div>
       )}
@@ -557,6 +566,13 @@ function TradeTable({ pool, compact = false }) {
         ))}
         {!visibleTrades.length && <EmptyState title="No trades match this filter" description="Turn off the large-trade filter to see the full returned list." />}
       </div>
+      {visibleTrades.length < filteredTrades.length && (
+        <div className="trade-load-more">
+          <button className="outline-button" type="button" onClick={() => setVisibleCount((count) => Math.min(count + 25, filteredTrades.length))}>
+            Load more trades ({filteredTrades.length - visibleTrades.length} remaining)
+          </button>
+        </div>
+      )}
     </div>
   );
 }
