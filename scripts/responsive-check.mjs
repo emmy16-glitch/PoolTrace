@@ -305,6 +305,7 @@ try {
       await page.getByRole("heading", { name: "WIF/SOL" }).waitFor({ state: "visible" });
       await page.locator(".live-detail-chart .recharts-area").waitFor({ state: "visible" });
       if (viewport.name === "mobile-390") {
+        await page.waitForTimeout(650);
         await page.screenshot({ path: "artifacts/pooltrace-detail-mobile-390.png", fullPage: true });
       }
       await page.locator(".detail-tabs button").filter({ hasText: "Trades" }).click();
@@ -324,6 +325,7 @@ try {
         throw new Error(viewport.name + ": DEX breakdown did not use the loaded pool set.");
       }
       if (viewport.name === "mobile-390") {
+        await page.waitForTimeout(650);
         await page.screenshot({ path: "artifacts/pooltrace-dex-mobile-390.png", fullPage: true });
       }
 
