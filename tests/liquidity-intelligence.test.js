@@ -174,14 +174,14 @@ test("exports an auditable CSV with source, pool, event and Solscan evidence", a
   assert.match(csv, /"CoinGecko API"/);
   assert.match(csv, /"SOL, USDC"/);
   assert.match(csv, /"Sender""Quoted/);
-  assert.match(csv, /"10\\.0000"/);
-  assert.match(csv, /https:\/\/solscan\\.io\/account\//);
-  assert.match(csv, /https:\/\/solscan\\.io\/tx\//);
+  assert.ok(csv.includes('"10.0000"'));
+  assert.ok(csv.includes("https://solscan.io/account/"));
+  assert.ok(csv.includes("https://solscan.io/tx/"));
 });
 
 test("CSV export contains a header even when no provider events were returned", async () => {
   const { buildLiquidityRadarCsv } = await import("../src/services/liquidityIntelligence.js");
   const csv = buildLiquidityRadarCsv([]);
   assert.match(csv, /^"source","scan_completed_at"/);
-  assert.equal(csv.split("\\r\\n").filter(Boolean).length, 1);
+  assert.equal(csv.split("\r\n").filter(Boolean).length, 1);
 });
