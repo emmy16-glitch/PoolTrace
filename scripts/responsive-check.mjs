@@ -139,9 +139,45 @@ async function mockGeckoTerminal(page) {
   await page.route("**/api/solana/pools/*/liquidity-events**", async (route) => {
     const url = new URL(route.request().url());
     const cursor = url.searchParams.get("cursor");
-    const payload = cursor
-      ? { data: [liquidityEvents[2]], meta: { next_cursor: null } }
-      : { data: liquidityEvents.slice(0, 2), meta: { next_cursor: "test-next-cursor" } };
+    const address = url.pathname.split("/api/solana/pools/")[1]?.split("/")[0];
+    const isRadarScan = url.searchParams.get("per_page") === "50";
+    let payload;
+
+    if (isRadarScan) {
+      const removalEvent = {
+        id: "radar-remove-bonk",
+        type: "liquidity_event",
+        attributes: {
+          ...liquidityEvents[1].attributes,
+          tx_from_address: "9ZttLkHn7w4A4v9jLwhsNgXQTS5xTjB5fTUgZwDVpD3b",
+          block_timestamp: "2026-12-05T10:27:18Z",
+          kind: "remove",
+          volume_in_usd: "750000"
+        }
+      };
+      const additionEvent = {
+        id: "radar-add-jup",
+        type: "liquidity_event",
+        attributes: {
+          ...liquidityEvents[0].attributes,
+          tx_from_address: "9ZttLkHn7w4A4v9jLwhsNgXQTS5xTjB5fTUgZwDVpD3b",
+          block_timestamp: "2026-12-05T10:35:18Z",
+          kind: "add",
+          volume_in_usd: "150000"
+        }
+      };
+      const events = address === poolRows[2].address
+        ? [removalEvent]
+        : address === poolRows[3].address
+          ? [additionEvent]
+          : [];
+      payload = { data: events, meta: { next_cursor: null } };
+    } else {
+      payload = cursor
+        ? { data: [liquidityEvents[2]], meta: { next_cursor: null } }
+        : { data: liquidityEvents.slice(0, 2), meta: { next_cursor: "test-next-cursor" } };
+    }
+
     await route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -389,6 +425,22 @@ try {
       await assertNoOverflow(page, viewport, "liquidity events");
       if (viewport.name === "mobile-390") {
         await page.screenshot({ path: "artifacts/pooltrace-liquidity-mobile-390.png", fullPage: true });
+      }
+
+      await openSidebarPage(page, viewport, "Liquidity Radar");
+      await page.locator(".liquidity-radar-controls .primary-button").click();
+      await page.getByText(/Scan complete · 2 of 2 selected pools returned successfully/).waitFor({ state: "visible" });
+      await page.getByRole("heading", { name: "Large liquidity removals" }).waitFor({ state: "visible" });
+      await page.getByRole("heading", { name: "Possible cross-pool reallocation" }).waitFor({ state: "visible" });
+      if (await page.locator(".radar-insight-card").count() !== 2) {
+        throw new Error(viewport.name + ": evidence-backed liquidity observations did not render.");
+      }
+      if (await page.locator(".radar-event-row").count() !== 2) {
+        throw new Error(viewport.name + ": cross-pool event evidence list did not render both pool events.");
+      }
+      await assertNoOverflow(page, viewport, "liquidity radar");
+      if (viewport.name === "mobile-390") {
+        await page.screenshot({ path: "artifacts/pooltrace-liquidity-radar-mobile-390.png", fullPage: true });
       }
 
       await openSidebarPage(page, viewport, "Market Signals");
