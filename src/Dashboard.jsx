@@ -897,7 +897,7 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
                           <XAxis dataKey="time" tick={{ fill: "#8990ac", fontSize: 9 }} tickLine={false} axisLine={false} minTickGap={28} />
                           <YAxis tick={{ fill: "#8990ac", fontSize: 9 }} tickLine={false} axisLine={false} tickFormatter={formatPrice} width={78} domain={["auto", "auto"]} />
                           <Tooltip content={<ChartTooltip valueType="price" />} />
-                          <Area type="monotone" dataKey="close" name="Close" stroke="#bd83ff" strokeWidth={2} fill="url(#poolPriceFill)" dot={false} />
+                          <Area type="monotone" dataKey="close" name="Close" stroke="#bd83ff" strokeWidth={2} fill="url(#poolPriceFill)" dot={false} isAnimationActive={false} />
                         </AreaChart>
                       ) : (
                         <BarChart data={chartData} margin={{ top: 10, right: 12, left: 4, bottom: 4 }}>
@@ -905,7 +905,7 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
                           <XAxis dataKey="time" tick={{ fill: "#8990ac", fontSize: 9 }} tickLine={false} axisLine={false} minTickGap={28} />
                           <YAxis tick={{ fill: "#8990ac", fontSize: 9 }} tickLine={false} axisLine={false} tickFormatter={formatUsd} width={78} />
                           <Tooltip content={<ChartTooltip />} />
-                          <Bar dataKey="volumeUsd" name="Volume" fill="#27c9b4" radius={[3, 3, 0, 0]} />
+                          <Bar dataKey="volumeUsd" name="Volume" fill="#27c9b4" radius={[3, 3, 0, 0]} isAnimationActive={false} />
                         </BarChart>
                       )}
                     </ResponsiveContainer>
@@ -967,7 +967,7 @@ function DexOverviewPage({ pools }) {
             <div className="live-dex-chart">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
-                  <Pie data={dexSummary.filter((dex) => dex.liquidityCount > 0)} dataKey="liquidityUsd" nameKey="name" innerRadius="58%" outerRadius="84%" paddingAngle={2} stroke="none">
+                  <Pie data={dexSummary.filter((dex) => dex.liquidityCount > 0)} dataKey="liquidityUsd" nameKey="name" innerRadius="58%" outerRadius="84%" paddingAngle={2} stroke="none" isAnimationActive={false}>
                     {dexSummary.filter((dex) => dex.liquidityCount > 0).map((dex, index) => <Cell key={dex.name} fill={CHART_COLORS[index % CHART_COLORS.length]} />)}
                   </Pie>
                   <Tooltip formatter={(value) => formatUsd(value)} />
