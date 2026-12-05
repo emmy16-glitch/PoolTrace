@@ -213,6 +213,7 @@ async function requestJson(path, { signal, allowStale = true } = {}) {
           await waitForRetry(retryDelay, signal);
           continue;
         }
+        error.retrySuppressed = retryable && retryDelay === null;
         throw error;
       }
 
@@ -228,7 +229,8 @@ async function requestJson(path, { signal, allowStale = true } = {}) {
     } catch (error) {
       if (error?.name === "AbortError" || signal?.aborted) throw error;
       lastError = error;
-      const retryable = !Number.isFinite(error?.status) || error.status === 429 || error.status >= 500;
+      const retryable = !error?.retrySuppressed &&
+        (!Number.isFinite(error?.status) || error.status === 429 || error.status >= 500);
       if (retryable && attempt < MAX_RETRIES) {
         await waitForRetry(Math.min(2_000, 250 * (2 ** attempt)), signal);
         continue;
