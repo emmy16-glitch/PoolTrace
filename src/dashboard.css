@@ -4100,3 +4100,21 @@
 @media (max-width: 640px) {
   .dashboard-shell .live-dex-chart { height: 250px; }
 }
+
+
+/* Category labels stay horizontal and readable in the mobile volume chart */
+.live-volume-chart-area {
+  min-width: 0;
+  overflow: hidden;
+}
+.live-volume-chart-area .recharts-cartesian-axis-tick-value {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 640px) {
+  .overview-top-grid .chart-panel {
+    min-height: 0;
+  }
+  .live-volume-chart-area {
+    min-height: 300px;
+  }
+}
