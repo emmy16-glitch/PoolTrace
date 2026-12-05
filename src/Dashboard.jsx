@@ -353,9 +353,10 @@ function PoolExplorerPage({ pools, watchlist, onToggleWatch, onOpenPool }) {
   const [dex, setDex] = useState("All");
   const [minimumLiquidity, setMinimumLiquidity] = useState("0");
   const [minimumVolume, setMinimumVolume] = useState("0");
+  const searchControllerRef = useRef(null);
 
-  const sourcePools = searchResults || pools;
-  const dexOptions = useMemo(() => [...new Set(pools.map((pool) => pool.dex))].sort(), [pools]);
+  const sourcePools = searchResults ?? pools;
+  const dexOptions = useMemo(() => [...new Set(sourcePools.map((pool) => pool.dex))].sort(), [sourcePools]);
   const filteredPools = useMemo(() => sourcePools.filter((pool) => {
     const matchesDex = dex === "All" || pool.dex === dex;
     const matchesLiquidity = (pool.liquidityUsd || 0) >= Number(minimumLiquidity);
@@ -363,8 +364,11 @@ function PoolExplorerPage({ pools, watchlist, onToggleWatch, onOpenPool }) {
     return matchesDex && matchesLiquidity && matchesVolume;
   }), [sourcePools, dex, minimumLiquidity, minimumVolume]);
 
+  useEffect(() => () => searchControllerRef.current?.abort(), []);
+
   const handleSearch = async (event) => {
     event.preventDefault();
+    searchControllerRef.current?.abort();
     const searchTerm = query.trim();
     if (!searchTerm) {
       setSearchResults(null);
@@ -373,17 +377,25 @@ function PoolExplorerPage({ pools, watchlist, onToggleWatch, onOpenPool }) {
     }
 
     const controller = new AbortController();
+    searchControllerRef.current = controller;
+    setSearchResults(null);
     setSearchStatus("loading");
     try {
       const result = await fetchSolanaPools({ query: searchTerm, signal: controller.signal });
-      setSearchResults(result.pools);
-      setSearchStatus("ready");
+      if (!controller.signal.aborted) {
+        setSearchResults(result.pools);
+        setSearchStatus("ready");
+      }
     } catch (error) {
-      if (error.name !== "AbortError") setSearchStatus("error");
+      if (error.name !== "AbortError" && !controller.signal.aborted) setSearchStatus("error");
+    } finally {
+      if (searchControllerRef.current === controller) searchControllerRef.current = null;
     }
   };
 
   const resetFilters = () => {
+    searchControllerRef.current?.abort();
+    searchControllerRef.current = null;
     setQuery("");
     setSearchResults(null);
     setSearchStatus("idle");
@@ -395,29 +407,37 @@ function PoolExplorerPage({ pools, watchlist, onToggleWatch, onOpenPool }) {
   return (
     <div className="page-content">
       <article className="dashboard-panel explorer-panel">
-        <form className="explorer-toolbar" onSubmit={handleSearch}>
+        <form className="explorer-toolbar" role="search" aria-label="Search Solana pools" onSubmit={handleSearch}>
           <label className="search-field">
-            <MagnifyingGlass size={17} />
+            <MagnifyingGlass size={17} aria-hidden="true" />
             <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search Solana pools or token symbols" aria-label="Search pools" />
           </label>
           <button className="outline-button" type="submit" disabled={searchStatus === "loading"}>
             {searchStatus === "loading" ? "Searching…" : "Search"}
           </button>
-          <label className="filter-select"><span>DEX</span><select value={dex} onChange={(event) => setDex(event.target.value)}><option value="All">All DEXes</option>{dexOptions.map((name) => <option key={name}>{name}</option>)}</select><CaretDown size={13} /></label>
-          <label className="filter-select"><span>Min. liquidity</span><select value={minimumLiquidity} onChange={(event) => setMinimumLiquidity(event.target.value)}><option value="0">Any</option><option value="100000">$100K+</option><option value="1000000">$1M+</option><option value="10000000">$10M+</option><option value="100000000">$100M+</option></select><CaretDown size={13} /></label>
-          <label className="filter-select"><span>Min. volume</span><select value={minimumVolume} onChange={(event) => setMinimumVolume(event.target.value)}><option value="0">Any</option><option value="100000">$100K+</option><option value="1000000">$1M+</option><option value="10000000">$10M+</option></select><CaretDown size={13} /></label>
+          <label className="filter-select"><span>DEX</span><select value={dex} onChange={(event) => setDex(event.target.value)}><option value="All">All DEXes</option>{dexOptions.map((name) => <option key={name}>{name}</option>)}</select><CaretDown size={13} aria-hidden="true" /></label>
+          <label className="filter-select"><span>Min. liquidity</span><select value={minimumLiquidity} onChange={(event) => setMinimumLiquidity(event.target.value)}><option value="0">Any</option><option value="100000">$100K+</option><option value="1000000">$1M+</option><option value="10000000">$10M+</option><option value="100000000">$100M+</option></select><CaretDown size={13} aria-hidden="true" /></label>
+          <label className="filter-select"><span>Min. volume</span><select value={minimumVolume} onChange={(event) => setMinimumVolume(event.target.value)}><option value="0">Any</option><option value="100000">$100K+</option><option value="1000000">$1M+</option><option value="10000000">$10M+</option></select><CaretDown size={13} aria-hidden="true" /></label>
         </form>
         <div className="explorer-summary">
-          <span><Funnel size={14} /> {searchResults ? "Search results" : "Top pools"} · <strong>{filteredPools.length}</strong> shown</span>
-          <button type="button" onClick={resetFilters}>Reset</button>
+          <span><Funnel size={14} aria-hidden="true" /> {searchResults !== null ? "Search results" : "Top pools"} · <strong>{filteredPools.length}</strong> shown</span>
+          <button type="button" onClick={resetFilters}>Reset filters</button>
         </div>
-        {searchStatus === "error" && <p className="inline-error">Pool search failed. The loaded top-pool list is still available.</p>}
-        {searchStatus === "ready" && searchResults?.length === 0 && <EmptyState title="No matching Solana pools" description="Try a different token symbol or pool name." icon={MagnifyingGlass} />}
-        {searchStatus === "loading" ? <EmptyState title="Searching live pools" description="Waiting for GeckoTerminal search results." /> : (
-          <PoolTable pools={filteredPools} onOpenPool={onOpenPool} watchlist={watchlist} onToggleWatch={onToggleWatch} />
+        {searchStatus === "error" && <p className="inline-error" role="status">Pool search failed. Your loaded top-pool list is still available.</p>}
+        {searchStatus === "loading" ? (
+          <EmptyState title="Searching live pools" description="Waiting for GeckoTerminal search results." />
+        ) : (
+          <PoolTable
+            pools={filteredPools}
+            onOpenPool={onOpenPool}
+            watchlist={watchlist}
+            onToggleWatch={onToggleWatch}
+            emptyTitle={searchStatus === "ready" && searchResults?.length === 0 ? "No matching Solana pools" : "No pools match these filters"}
+            emptyDescription={searchStatus === "ready" && searchResults?.length === 0 ? "Try a different token symbol, pool address or name." : "Adjust the DEX, liquidity or volume filters and try again."}
+          />
         )}
       </article>
-      <div className="source-note"><Database size={13} /> Search uses GeckoTerminal's Solana pool search endpoint. Filters apply to the returned results.</div>
+      <div className="source-note"><Database size={13} aria-hidden="true" /> Search uses GeckoTerminal's Solana pool search endpoint. Filters apply to the returned results.</div>
     </div>
   );
 }
@@ -426,6 +446,7 @@ function TradeTable({ pool, compact = false }) {
   const [trades, setTrades] = useState([]);
   const [status, setStatus] = useState("loading");
   const [largeOnly, setLargeOnly] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     if (!pool?.address) {
@@ -444,7 +465,7 @@ function TradeTable({ pool, compact = false }) {
         if (error.name !== "AbortError") setStatus("error");
       });
     return () => controller.abort();
-  }, [pool?.address]);
+  }, [pool?.address, refreshKey]);
 
   const visibleTrades = useMemo(
     () => trades.filter((trade) => !largeOnly || (trade.volumeUsd || 0) >= 10_000),
@@ -452,7 +473,9 @@ function TradeTable({ pool, compact = false }) {
   );
 
   if (status === "loading") return <EmptyState title="Loading pool trades" description="Fetching recent trade records from GeckoTerminal." />;
-  if (status === "error") return <EmptyState title="Trade data unavailable" description="The provider did not return trades for this pool." />;
+  if (status === "error") {
+    return <EmptyState title="Trade data unavailable" description="The provider could not return trades for this pool. Your other pool data is unchanged." action="Try again" onAction={() => setRefreshKey((value) => value + 1)} icon={WarningCircle} />;
+  }
   if (!trades.length) return <EmptyState title="No recent trades returned" description="There are no trade records in the provider response for this pool." />;
 
   return (
@@ -463,15 +486,15 @@ function TradeTable({ pool, compact = false }) {
           <label className="trade-filter"><input type="checkbox" checked={largeOnly} onChange={(event) => setLargeOnly(event.target.checked)} /> Trades of $10K or more</label>
         </div>
       )}
-      <div className="trade-table">
-        <div className="trade-table-head"><span>Time</span><span>Side</span><span>Volume (USD)</span><span>Wallet</span><span>Transaction</span></div>
+      <div className="trade-table" role="table" aria-label={"Recent trades for " + pool.pair}>
+        <div className="trade-table-head" role="row"><span role="columnheader">Time</span><span role="columnheader">Side</span><span role="columnheader">Volume (USD)</span><span role="columnheader">Wallet</span><span role="columnheader">Transaction</span></div>
         {visibleTrades.map((trade) => (
-          <div className="trade-table-row" key={trade.id}>
-            <span className="muted-cell">{trade.time}</span>
-            <span className={"trade-side " + (trade.side === "buy" ? "positive" : "negative")}>{trade.side}</span>
-            <strong>{formatUsd(trade.volumeUsd)}</strong>
-            <span className="sender-cell" title={trade.wallet}>{trade.wallet ? trade.wallet.slice(0, 5) + "…" + trade.wallet.slice(-5) : "—"}</span>
-            {trade.txHash ? <a href={"https://solscan.io/tx/" + trade.txHash} target="_blank" rel="noreferrer">View transaction ↗</a> : <span>—</span>}
+          <div className="trade-table-row" role="row" key={trade.id}>
+            <span className="muted-cell" role="cell" data-label="Time">{trade.time}</span>
+            <span className={"trade-side " + (trade.side === "buy" ? "positive" : "negative")} role="cell" data-label="Side">{trade.side}</span>
+            <strong role="cell" data-label="Volume (USD)">{formatUsd(trade.volumeUsd)}</strong>
+            <span className="sender-cell" role="cell" data-label="Wallet" title={trade.wallet}>{trade.wallet ? trade.wallet.slice(0, 5) + "…" + trade.wallet.slice(-5) : "—"}</span>
+            {trade.txHash ? <a role="cell" data-label="Transaction" href={"https://solscan.io/tx/" + encodeURIComponent(trade.txHash)} target="_blank" rel="noreferrer" aria-label={"View transaction " + trade.txHash}>View transaction ↗</a> : <span role="cell" data-label="Transaction">—</span>}
           </div>
         ))}
         {!visibleTrades.length && <EmptyState title="No trades match this filter" description="Turn off the large-trade filter to see the full returned list." />}
