@@ -550,7 +550,7 @@ function TradeTable({ pool, compact = false }) {
             <span className="sender-cell" role="cell" data-label="Wallet" title={trade.wallet}>{trade.wallet ? trade.wallet.slice(0, 5) + "…" + trade.wallet.slice(-5) : "—"}</span>
             <span role="cell" data-label="Transaction">
               {trade.txHash
-                ? <a href={"https://solscan.io/tx/" + encodeURIComponent(trade.txHash)} target="_blank" rel="noreferrer" aria-label={"View transaction " + trade.txHash}>View transaction ↗</a>
+                ? <a className="trade-transaction-link" href={"https://solscan.io/tx/" + encodeURIComponent(trade.txHash)} target="_blank" rel="noreferrer" aria-label={"View transaction " + trade.txHash}>Open in Solscan ↗</a>
                 : "—"}
             </span>
           </div>
