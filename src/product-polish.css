@@ -1088,3 +1088,42 @@ a { text-underline-offset: 3px; }
     transition-duration: .01ms !important;
   }
 }
+
+
+/* Final alignment: consistent navigation affordances and result summaries */
+.desktop-nav .nav-workspace-link svg,
+.mobile-nav a svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hero-visual .orbital-art { scale: 1.16; }
+.explorer-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.explorer-summary-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 230px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 9px;
+  color: #9aabc0;
+  font-size: 11px;
+}
+.explorer-summary-copy > svg { flex: 0 0 auto; color: #8fa1b9; }
+.explorer-summary-copy > span { color: #9aabc0; font-size: 11px; }
+.explorer-summary-copy > strong { color: #d2c5ff; font-size: 11px; }
+.explorer-summary > button { flex: 0 0 auto; margin-left: auto; }
+@media (max-width: 680px) {
+  .hero-visual .orbital-art { scale: 1; }
+  .explorer-summary { align-items: flex-start; gap: 8px; }
+  .explorer-summary-copy { flex-basis: 100%; gap: 5px 8px; }
+  .explorer-summary > button { margin-left: auto; }
+  .feature-description { font-size: 11px; }
+}
