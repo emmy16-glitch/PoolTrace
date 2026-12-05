@@ -4056,3 +4056,39 @@
   }
   .dashboard-shell .metric-label { min-height: 0; }
 }
+
+
+/* Small-screen pool labels and liquidity filters */
+.dashboard-shell .pool-identity strong {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.dashboard-shell .pool-identity > span {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.trade-load-more {
+  display: flex;
+  justify-content: center;
+  padding: 18px 0 4px;
+}
+.trade-load-more .outline-button {
+  min-width: 220px;
+}
+@media (max-width: 640px) {
+  .dashboard-shell .liquidity-events-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 12px;
+  }
+  .dashboard-shell .liquidity-events-toolbar .filter-select,
+  .dashboard-shell .liquidity-events-toolbar .outline-button {
+    width: 100%;
+    min-width: 0;
+  }
+  .trade-load-more .outline-button {
+    width: 100%;
+    min-width: 0;
+  }
+}
