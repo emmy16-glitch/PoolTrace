@@ -100,15 +100,15 @@ const NAV_GROUPS = [
 const NAV_ITEMS = NAV_GROUPS.flatMap((group) => group.items);
 
 const PAGE_COPY = {
-  overview: ["Overview", "Live Solana pool activity from GeckoTerminal"],
-  explorer: ["Pool Explorer", "Search and compare live Solana liquidity pools"],
-  radar: ["DEX Overview", "Compare liquidity and volume across DEXes in the loaded pool data"],
-  trades: ["Trade Activity", "Inspect recent trades for a selected Solana pool"],
-  liquidity: ["Liquidity Events", "Provider-reported liquidity additions and removals for supported Solana pools"],
-  "liquidity-radar": ["Liquidity Radar", "Cross-pool liquidity movement intelligence with transaction-level evidence"],
-  watchtower: ["Market Signals", "Transparent signals calculated from live pool metrics"],
-  watchlist: ["Watchlist", "Your saved pools, refreshed from the data provider"],
-  settings: ["Settings", "Data source and workspace preferences"]
+  overview: ["Overview", "A live view of the Solana pools returned by GeckoTerminal"],
+  explorer: ["Pool Explorer", "Search, filter and compare provider-reported Solana pools"],
+  radar: ["DEX Overview", "Compare reported liquidity and 24-hour volume across loaded DEX pools"],
+  trades: ["Trade Activity", "Review recent swap records for a selected Solana pool"],
+  liquidity: ["Liquidity Events", "Review provider-reported liquidity additions and removals"],
+  "liquidity-radar": ["Liquidity Radar", "Scan supported pools for large events and related sender patterns"],
+  watchtower: ["Market Signals", "Review transparent thresholds and supporting pool metrics"],
+  watchlist: ["Watchlist", "Keep selected Solana pools close at hand"],
+  settings: ["Settings", "Manage data refresh and review provider coverage"]
 };
 
 const CHART_COLORS = ["#a855f7", "#27c9b4", "#3b82f6", "#e6a23c", "#e66b9a", "#7782a8"];
