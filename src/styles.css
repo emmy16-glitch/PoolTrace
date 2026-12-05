@@ -1083,3 +1083,4 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   font-size: 9px;
   letter-spacing: .015em;
 }
+.hero-data-credit a { color: #a9c5ff; text-decoration: underline; text-underline-offset: 3px; }
