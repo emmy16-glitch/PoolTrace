@@ -85,3 +85,15 @@ This document describes the target and automated checks. A feature is marked ver
 
 - [x] Freshness policy is endpoint-aware: cached pool lists/search/watchlists are labelled stale; pool detail, candles and trades do not silently reuse stale records.
 - [x] Rate-limit handling respects short Retry-After values and avoids retrying early when the provider asks for a longer wait.
+
+
+## Expanded research workflow checks
+
+- [x] Pool Explorer requests subsequent provider pages on demand, caps discovery at ten pages, and removes duplicate pool addresses.
+- [x] Cross-pool comparison supports a maximum of three selected pools and displays only provider-backed or explicitly derived metrics.
+- [x] Liquidity concentration reports top-pool share, top-five share, and loaded-set HHI; labels explicitly prevent network-wide interpretation.
+- [x] Trade Activity summarizes only returned records, exposes buy/sell counts and known volume coverage, and supports side, minimum-size, and sort controls.
+- [x] Vercel SPA rewrites cover /app and nested /app/* paths without matching /api routes.
+- [x] The CoinGecko API key is configured as a sensitive Production-only server-side environment variable; its value is not exposed in repository files.
+
+The hardening branch remains isolated and is not deployed or merged as part of this work.
