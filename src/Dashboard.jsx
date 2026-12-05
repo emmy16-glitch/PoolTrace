@@ -23,7 +23,6 @@ import {
   CaretDown,
   ChartLineUp,
   Check,
-  Copy,
   Database,
   Funnel,
   GearSix,
@@ -148,7 +147,7 @@ function SourceStatus({ status, fetchedAt, onRefresh }) {
         {status === "ready" && "Live data from GeckoTerminal"}
         {status === "error" && "Live data request failed"}
       </span>
-      {time && <span className="source-status-time">Updated {time}</span>}
+      {time && <span className="source-status-time">Response received {time}</span>}
       {status === "error" && (
         <button className="source-refresh" type="button" onClick={onRefresh}>
           <ArrowClockwise size={13} /> Retry
@@ -674,7 +673,7 @@ function TradeActivityPage({ pools }) {
   );
 }
 
-function MarketSignalsPage({ pools }) {
+function MarketSignalsPage({ pools, onOpenPool }) {
   const signals = useMemo(() => {
     const results = [];
     pools.forEach((pool) => {
@@ -725,7 +724,7 @@ function MarketSignalsPage({ pools }) {
               <div className="signal-row" key={signal.id}>
                 <span className="signal-mark"><WarningCircle size={17} /></span>
                 <span className="signal-copy"><strong>{signal.title}</strong><small>{signal.pool.pair} · {signal.pool.dex}</small><span>{signal.detail}</span></span>
-                <button className="text-action" type="button" onClick={() => window.dispatchEvent(new CustomEvent("pooltrace:open-pool", { detail: signal.pool }))}>View pool <ArrowRight size={14} /></button>
+                <button className="text-action" type="button" onClick={() => onOpenPool(signal.pool)}>View pool <ArrowRight size={14} /></button>
               </div>
             ))}
           </div>
@@ -837,7 +836,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     const controller = new AbortController();
-    setDataStatus((current) => pools.length ? "ready" : "loading");
+    setDataStatus("loading");
     fetchSolanaPools({ signal: controller.signal })
       .then((result) => {
         setPools(result.pools);
@@ -855,16 +854,6 @@ export default function Dashboard() {
     const timer = window.setInterval(() => setRefreshKey((key) => key + 1), 60_000);
     return () => window.clearInterval(timer);
   }, [autoRefresh]);
-
-  useEffect(() => {
-    const handleOpenPool = (event) => {
-      setSelectedPool(event.detail);
-      setActivePage("pool-detail");
-      setMobileNavOpen(false);
-    };
-    window.addEventListener("pooltrace:open-pool", handleOpenPool);
-    return () => window.removeEventListener("pooltrace:open-pool", handleOpenPool);
-  }, []);
 
   const title = activePage === "pool-detail" ? "Pool Detail" : PAGE_COPY[activePage][0];
   const subtitle = activePage === "pool-detail" ? "Live pool metrics and provider OHLCV history" : PAGE_COPY[activePage][1];
@@ -931,7 +920,7 @@ export default function Dashboard() {
         {activePage === "pool-detail" && selectedPool && <PoolDetailPage pool={selectedPool} onBack={() => navigateTo("explorer")} watchlist={watchlist} onToggleWatch={toggleWatch} />}
         {activePage === "radar" && <DexOverviewPage pools={pools} />}
         {activePage === "trades" && <TradeActivityPage pools={pools} />}
-        {activePage === "watchtower" && <MarketSignalsPage pools={pools} />}
+        {activePage === "watchtower" && <MarketSignalsPage pools={pools} onOpenPool={openPool} />}
         {activePage === "watchlist" && <WatchlistPage watchlist={watchlist} onToggleWatch={toggleWatch} onOpenPool={openPool} />}
         {activePage === "settings" && <SettingsPage autoRefresh={autoRefresh} onToggleAutoRefresh={() => setAutoRefresh((value) => !value)} watchlistCount={watchlist.length} onClearWatchlist={() => setWatchlist([])} fetchedAt={fetchedAt} />}
       </main>
