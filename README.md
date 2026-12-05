@@ -23,10 +23,12 @@ This is the new, separately identifiable hackathon feature. The existing PoolTra
 ### Submission checklist
 
 - [ ] Public GitHub repository
+- [ ] Claim the complimentary CoinGecko Analyst key by 12 December 2026, 23:59 UTC
 - [ ] Public live demo with the server-side CoinGecko Analyst+ key configured
 - [ ] End-to-end live scan using real provider records
 - [ ] Demo video of no more than three minutes
 - [ ] README attribution and clear explanation of CoinGecko API usage
+- [ ] Add two to four screenshots or GIFs captured from real provider data, not test fixtures
 - [ ] Clear explanation of meaningful Solana integration
 - [ ] Submission completed on Superteam Earn before 15 December 2026, 23:59 UTC
 
@@ -40,6 +42,7 @@ This is the new, separately identifiable hackathon feature. The existing PoolTra
 - Pool-specific recent trade feed with wallet addresses and Solscan transaction links
 - Provider-reported liquidity additions and removals for supported PumpSwap and Meteora DAMM v2 pools through CoinGecko API
 - Cross-pool Liquidity Radar scanning up to 10 supported pools and up to 50 recent events per pool
+- Downloadable CSV evidence report with pool, event, sender, timestamp, TVL comparison, and Solscan references
 - Large-removal observations and possible same-sender remove-then-add sequences with Solscan evidence links
 - Event filters by add/remove type and minimum USD value
 - Cursor-based liquidity-event pagination
