@@ -590,7 +590,7 @@ function ComparePoolsPanel({ pools, onClear, onOpenPool }) {
   );
 }
 
-function PoolExplorerPage({ pools, watchlist, onToggleWatch, onOpenPool }) {
+function PoolExplorerPage({ pools, status, fetchedAt, onRefresh, watchlist, onToggleWatch, onOpenPool }) {
   const [query, setQuery] = useState("");
   const [searchResults, setSearchResults] = useState(null);
   const [searchStatus, setSearchStatus] = useState("idle");
@@ -604,6 +604,7 @@ function PoolExplorerPage({ pools, watchlist, onToggleWatch, onOpenPool }) {
   const [hasMore, setHasMore] = useState(pools.length > 0);
   const [loadingMore, setLoadingMore] = useState(false);
   const [paginationError, setPaginationError] = useState("");
+  const [paginationStale, setPaginationStale] = useState(false);
   const [compareAddresses, setCompareAddresses] = useState([]);
   const searchControllerRef = useRef(null);
   const loadMoreControllerRef = useRef(null);
@@ -673,6 +674,7 @@ function PoolExplorerPage({ pools, watchlist, onToggleWatch, onOpenPool }) {
     loadMoreControllerRef.current?.abort();
     setLoadingMore(false);
     setPaginationError("");
+    setPaginationStale(false);
     const searchTerm = query.trim();
     setCompareAddresses([]);
     setAdditionalPools([]);
@@ -722,6 +724,7 @@ function PoolExplorerPage({ pools, watchlist, onToggleWatch, onOpenPool }) {
         signal: controller.signal
       });
       if (controller.signal.aborted) return;
+      if (result.stale) setPaginationStale(true);
 
       const currentRecords = searchMode ? (searchResults || []) : [...pools, ...additionalPools];
       const knownAddresses = new Set(currentRecords.map((pool) => pool.address));
@@ -774,11 +777,14 @@ function PoolExplorerPage({ pools, watchlist, onToggleWatch, onOpenPool }) {
     setDiscoveryPage(1);
     setHasMore(pools.length > 0);
     setPaginationError("");
+    setPaginationStale(false);
     setCompareAddresses([]);
   };
 
   return (
     <div className="page-content">
+      <SourceStatus status={status} fetchedAt={fetchedAt} onRefresh={onRefresh} hasData={sourcePools.length > 0} />
+      {paginationStale && <p className="inline-error" role="status">At least one additional pool page is from recently cached provider data. Treat the loaded result set as stale until refreshed.</p>}
       <article className="dashboard-panel explorer-panel">
         <form className="explorer-toolbar" role="search" aria-label="Search Solana pools" onSubmit={handleSearch}>
           <label className="search-field">
@@ -901,9 +907,10 @@ function TradeTable({ pool, compact = false }) {
         <>
           <div className="trade-summary-grid">
             <div><span>Returned records</span><strong>{summary.tradeCount.toLocaleString("en-US")}</strong><small>Provider response sample</small></div>
-            <div><span>Buy records</span><strong>{summary.buyCount.toLocaleString("en-US")}</strong><small>{formatUsd(summary.buyVolumeUsd)} known volume</small></div>
-            <div><span>Sell records</span><strong>{summary.sellCount.toLocaleString("en-US")}</strong><small>{formatUsd(summary.sellVolumeUsd)} known volume</small></div>
-            <div><span>Largest returned trade</span><strong>{formatUsd(summary.largestTradeUsd)}</strong><small>{summary.knownVolumeCount} of {summary.tradeCount} records have USD volume</small></div>
+            <div><span>Known volume total</span><strong>{formatUsd(summary.totalVolumeUsd)}</strong><small>{summary.knownVolumeCount} records with USD volume</small></div>
+            <div><span>Buy activity</span><strong>{summary.buyCount.toLocaleString("en-US")}</strong><small>{formatUsd(summary.buyVolumeUsd)} known volume</small></div>
+            <div><span>Sell activity</span><strong>{summary.sellCount.toLocaleString("en-US")}</strong><small>{formatUsd(summary.sellVolumeUsd)} known volume</small></div>
+            <div><span>Largest returned trade</span><strong>{formatUsd(summary.largestTradeUsd)}</strong><small>Largest known USD amount</small></div>
           </div>
           <p className="trade-summary-note">These totals describe only the trade records returned for this pool request. They are not complete 24H market totals or wallet-level trading histories.</p>
           <div className="trade-table-toolbar">
@@ -1773,7 +1780,7 @@ export default function Dashboard() {
         </header>
 
         {activePage === "overview" && <OverviewPage pools={pools} status={dataStatus} fetchedAt={fetchedAt} onRefresh={refreshPools} onOpenPool={openPool} />}
-        {activePage === "explorer" && <PoolExplorerPage pools={pools} watchlist={watchlist} onToggleWatch={toggleWatch} onOpenPool={openPool} />}
+        {activePage === "explorer" && <PoolExplorerPage pools={pools} status={dataStatus} fetchedAt={fetchedAt} onRefresh={refreshPools} watchlist={watchlist} onToggleWatch={toggleWatch} onOpenPool={openPool} />}
         {activePage === "pool-detail" && currentSelectedPool && <PoolDetailPage pool={currentSelectedPool} onBack={() => navigateTo("explorer")} watchlist={watchlist} onToggleWatch={toggleWatch} />}
         {activePage === "radar" && <DexOverviewPage pools={pools} />}
         {activePage === "trades" && <TradeActivityPage pools={pools} />}
