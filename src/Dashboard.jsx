@@ -476,7 +476,8 @@ function shortAddress(address) {
 
 function LiquidityEventRow({ event, pool }) {
   const isAdd = event.kind === "add";
-  const kindLabel = isAdd ? "Liquidity added" : event.kind === "remove" ? "Liquidity removed" : "Liquidity event";
+  const isRemove = event.kind === "remove";
+  const kindLabel = isAdd ? "Liquidity added" : isRemove ? "Liquidity removed" : "Liquidity event";
   const baseSymbol = event.baseTokenAddress === pool.quoteTokenAddress
     ? pool.quoteSymbol || "Quote"
     : pool.baseSymbol || "Base";
@@ -488,7 +489,7 @@ function LiquidityEventRow({ event, pool }) {
     <div className="liquidity-event-row">
       <div className="liquidity-event-kind">
         <span className={"liquidity-kind kind-" + event.kind}>
-          {isAdd ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
+          {isAdd ? <ArrowUpRight size={14} /> : isRemove ? <ArrowDownRight size={14} /> : null}
           {kindLabel}
         </span>
         <small>{event.time}{event.blockNumber !== null ? " · Block " + event.blockNumber.toLocaleString() : ""}</small>
@@ -614,7 +615,7 @@ function LiquidityEventsPanel({ pool }) {
           <div className="liquidity-events-toolbar">
             <label className="filter-select">
               <span>Event type</span>
-              <select value={kind} onChange={(event) => setKind(event.target.value)}>
+              <select value={kind} disabled={loadingMore} onChange={(event) => setKind(event.target.value)}>
                 <option value="all">Adds and removes</option>
                 <option value="add">Liquidity added</option>
                 <option value="remove">Liquidity removed</option>
@@ -623,7 +624,7 @@ function LiquidityEventsPanel({ pool }) {
             </label>
             <label className="filter-select">
               <span>Minimum USD value</span>
-              <select value={minimumUsd} onChange={(event) => setMinimumUsd(event.target.value)}>
+              <select value={minimumUsd} disabled={loadingMore} onChange={(event) => setMinimumUsd(event.target.value)}>
                 <option value="0">Any value</option>
                 <option value="1000">$1,000+</option>
                 <option value="10000">$10,000+</option>
@@ -631,7 +632,7 @@ function LiquidityEventsPanel({ pool }) {
               </select>
               <CaretDown size={13} />
             </label>
-            <button className="outline-button" type="button" onClick={() => setRefreshKey((value) => value + 1)}>
+            <button className="outline-button" type="button" disabled={loadingMore} onClick={() => setRefreshKey((value) => value + 1)}>
               <ArrowClockwise size={14} /> Refresh events
             </button>
           </div>
@@ -689,7 +690,8 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
 
   useEffect(() => {
     setDetail(pool);
-  }, [pool]);
+    setActiveTab("Overview");
+  }, [pool.address]);
 
   useEffect(() => {
     const controller = new AbortController();
