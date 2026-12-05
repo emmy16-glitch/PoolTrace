@@ -153,3 +153,35 @@ test("scans only the ten highest-liquidity supported pools with bounded concurre
     global.fetch = originalFetch;
   }
 });
+
+
+test("exports an auditable CSV with source, pool, event and Solscan evidence", async () => {
+  const { buildLiquidityRadarCsv } = await import("../src/services/liquidityIntelligence.js");
+  const timestamp = 1_800_000_000_000;
+  const targetPool = pool("PoolA111111111111111111111111111111111", "PumpSwap", 1_000_000);
+  targetPool.pair = "SOL, USDC";
+  const sender = 'Sender"Quoted111111111111111111111111111111';
+  const csv = buildLiquidityRadarCsv([{
+    pool: targetPool,
+    status: "success",
+    events: [{
+      ...event("event-1", "remove", timestamp, 100_000, sender),
+      blockNumber: 12345
+    }]
+  }], { completedAt: new Date(timestamp + 1000).toISOString() });
+
+  assert.match(csv, /"source","scan_completed_at","pool_pair"/);
+  assert.match(csv, /"CoinGecko API"/);
+  assert.match(csv, /"SOL, USDC"/);
+  assert.match(csv, /"Sender""Quoted/);
+  assert.match(csv, /"10\\.0000"/);
+  assert.match(csv, /https:\/\/solscan\\.io\/account\//);
+  assert.match(csv, /https:\/\/solscan\\.io\/tx\//);
+});
+
+test("CSV export contains a header even when no provider events were returned", async () => {
+  const { buildLiquidityRadarCsv } = await import("../src/services/liquidityIntelligence.js");
+  const csv = buildLiquidityRadarCsv([]);
+  assert.match(csv, /^"source","scan_completed_at"/);
+  assert.equal(csv.split("\\r\\n").filter(Boolean).length, 1);
+});
