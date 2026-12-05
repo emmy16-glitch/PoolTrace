@@ -138,7 +138,7 @@ const features = [
     id: "events",
     title: "Liquidity & Trade Activity",
     description: "Swaps, additions and removals",
-    detail: "Inspect recent swaps and verified liquidity add/remove events. Liquidity-event coverage currently includes PumpSwap and Meteora DAMM v2 pools only."
+    detail: "Inspect recent swaps and provider-reported liquidity add/remove events. Liquidity-event coverage currently includes PumpSwap and Meteora DAMM v2 pools only."
   },
   {
     id: "watchtower",
