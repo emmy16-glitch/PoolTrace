@@ -70,7 +70,7 @@ The browser checks verify:
 
 ## Current verification status
 
-This document describes the target and automated checks. A feature is marked verified only after the latest branch's own build, API tests, responsive tests, and review complete successfully.
+Release verification (5 December 2026): the merged main release passed GitHub Actions production build, all 41 API tests, and Playwright responsive checks across seven viewports. The Production Vercel deployment is READY. The configured production CoinGecko key's current plan entitlement and live liquidity-events access still require a successful real-provider request; the automated API tests use test fixtures.
 
 
 ## Hardening additions
@@ -80,7 +80,7 @@ This document describes the target and automated checks. A feature is marked ver
 - [x] Pool Explorer: null-safe minimum filters and client-side sorting by volume, liquidity, absolute price movement, or newest pool.
 - [x] Provider resilience: bounded cache, retry/backoff for transient failures, stale-data fallback with an explicit stale state, and hidden-tab refresh pause.
 - [x] CoinGecko key handling: server-side Demo/Paid plan detection, correct authentication headers and base URLs, and clear Analyst+ plan messaging.
-- [x] Deployment safety: Vercel Git deployment is disabled for the hardening work branch; production main is not changed.
+- [x] Deployment safety: Vercel automatically deploys main; the former hardening branch is excluded from automatic deployments to prevent duplicate preview builds.
 
 
 - [x] Freshness policy is endpoint-aware: cached pool lists/search/watchlists are labelled stale; pool detail, candles and trades do not silently reuse stale records.
@@ -94,9 +94,9 @@ This document describes the target and automated checks. A feature is marked ver
 - [x] Liquidity concentration reports top-pool share, top-five share, and loaded-set HHI; labels explicitly prevent network-wide interpretation.
 - [x] Trade Activity summarizes only returned records, exposes buy/sell counts and known volume coverage, and supports side, minimum-size, and sort controls.
 - [x] Vercel SPA rewrites cover /app and nested /app/* paths without matching /api routes.
-- [x] A sensitive Preview-only CoinGecko API key environment variable is configured for the hardening branch; the value is not exposed in repository files and Production settings remain unchanged.
+- [x] Sensitive COINGECKO_API_KEY environment variables are configured in Vercel Production and in the branch-scoped hardening Preview environment. The values are not exposed in repository files or browser code.
 
-The hardening branch remains isolated and is not deployed or merged as part of this work.
+The hardening feature set was merged into main on 5 December 2026 and deployed to Production. The old hardening branch remains excluded from automatic Vercel deployments.
 
 
 ## Long Tail hackathon feature: Liquidity Radar
@@ -129,5 +129,5 @@ The hardening branch remains isolated and is not deployed or merged as part of t
 - [x] Pool comparison tables collapse into responsive cards, including watchlist and compare actions.
 - [x] Keyboard skip links and visible focus styles are present.
 - [x] Responsive checks verify landing methodology navigation, feature-copy fit, grouped navigation and mobile pool-card layout.
-- [ ] Review the final deployed preview on a real phone and tablet before production promotion.
+- [ ] Review the production deployment on a physical phone and tablet after release.
 
