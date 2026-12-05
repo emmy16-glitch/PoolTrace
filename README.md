@@ -86,3 +86,15 @@ The API key is read only by the serverless route from `COINGECKO_API_KEY`. It is
 
 
 Freshness policy: stale fallback is limited to the top-pool list, search results and saved-pool lookups, where the interface explicitly labels cached data. Pool detail, OHLCV and trade requests fail visibly rather than showing cached records as if they were current.
+
+
+## Expanded pool research workflow
+
+- Pool Explorer can request additional GeckoTerminal result pages, up to ten pages per session. Repeated pool addresses are discarded, and pagination stops when the provider returns no new records.
+- Cross-pool comparison supports up to three selected pools and compares only provider-reported fields: liquidity, 24H volume, volume-to-reported-TVL ratio, base-token price, price change, net trading flow, transactions, market cap, FDV, and pool age.
+- Liquidity concentration reports the largest-pool share, top-five share, and HHI across the currently loaded pool result set only. It is not a Solana-wide concentration estimate or a safety score.
+- Trade Activity summarizes the returned trade sample, separates buy and sell records, shows volume coverage, and supports side and size filters plus newest/largest sorting. Sample totals are not represented as complete market totals.
+- Vercel rewrites /app and nested /app/* requests to /index.html for BrowserRouter refresh support. API routes remain outside these rewrite patterns.
+- The supplied CoinGecko credential is stored as a sensitive Production-only COINGECKO_API_KEY environment variable. The serverless route remains the only consumer of this secret.
+
+These additions are implemented on the isolated hardening branch. They have not been deployed or merged.
