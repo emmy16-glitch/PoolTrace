@@ -270,7 +270,7 @@ try {
   browser = await chromium.launch({ headless: true });
 
   for (const viewport of viewports) {
-    const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height } });
+    const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height }, acceptDownloads: true });
     const page = await context.newPage();
     const pageErrors = [];
     page.on("pageerror", (error) => pageErrors.push(error.message));
@@ -437,6 +437,19 @@ try {
       }
       if (await page.locator(".radar-event-row").count() !== 2) {
         throw new Error(viewport.name + ": cross-pool event evidence list did not render both pool events.");
+      }
+      const exportButton = page.getByRole("button", { name: "Export evidence CSV" });
+      if (await exportButton.count() !== 1 || await exportButton.isDisabled()) {
+        throw new Error(viewport.name + ": auditable liquidity evidence export is not available.");
+      }
+      if (viewport.name === "desktop-1536") {
+        const [download] = await Promise.all([
+          page.waitForEvent("download"),
+          exportButton.click()
+        ]);
+        if (!download.suggestedFilename().endsWith(".csv")) {
+          throw new Error("Liquidity evidence export did not produce a CSV file.");
+        }
       }
       await assertNoOverflow(page, viewport, "liquidity radar");
       if (viewport.name === "mobile-390") {
