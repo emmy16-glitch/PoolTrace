@@ -80,6 +80,14 @@ function readStoredValue(key, fallback) {
   }
 }
 
+function readWatchlist() {
+  const saved = readStoredValue("pooltrace.watchlist", []);
+  if (!Array.isArray(saved)) return [];
+  return saved
+    .filter((address) => typeof address === "string" && address.length >= 32 && address.length <= 50 && !address.includes("/"))
+    .slice(0, 20);
+}
+
 function PairAvatar({ pair }) {
   const [base = "?", quote = "?"] = (pair || "?/?").split("/");
   return (
@@ -796,7 +804,7 @@ function SettingsPage({ autoRefresh, onToggleAutoRefresh, watchlistCount, onClea
       <article className="dashboard-panel settings-panel">
         <PanelHeading title="Watchlist management" subtitle="Remove all saved pool addresses from this browser." />
         <div className="settings-danger-row">
-          <span><strong>Clear watchlist</strong><small>This only removes saved addresses from this browser. It does not affect pools or wallets on-chain.</small></span>
+          <span><strong>Clear watchlist</strong><small>Up to 20 pool addresses are saved in this browser. Clearing them does not affect pools or wallets on-chain.</small></span>
           <button className="outline-button danger-button" type="button" onClick={onClearWatchlist} disabled={!watchlistCount}>Clear saved pools</button>
         </div>
       </article>
@@ -808,7 +816,7 @@ export default function Dashboard() {
   const [activePage, setActivePage] = useState("overview");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [selectedPool, setSelectedPool] = useState(null);
-  const [watchlist, setWatchlist] = useState(() => readStoredValue("pooltrace.watchlist", []));
+  const [watchlist, setWatchlist] = useState(() => readWatchlist());
   const [autoRefresh, setAutoRefresh] = useState(() => readStoredValue("pooltrace.autoRefresh", true));
   const [pools, setPools] = useState([]);
   const [dataStatus, setDataStatus] = useState("loading");
