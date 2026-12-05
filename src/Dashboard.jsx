@@ -112,8 +112,8 @@ function MetricCard({ icon: Icon, label, value, note, tone = "cyan" }) {
       <div className="metric-copy">
         <span className="metric-label">{label}</span>
         <strong>{value}</strong>
+        <small className="metric-note">{note}</small>
       </div>
-      <span className="metric-change">{note}</span>
     </article>
   );
 }
@@ -275,12 +275,12 @@ function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
               <PanelHeading title="Highest 24H volume" subtitle="Pools returned by the live provider" />
               <div className="live-chart-area">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={topPools} layout="vertical" margin={{ top: 8, right: 18, left: 12, bottom: 8 }}>
-                    <CartesianGrid stroke="#252744" strokeDasharray="3 4" horizontal={false} />
-                    <XAxis type="number" tick={{ fill: "#8990ac", fontSize: 10 }} tickFormatter={formatUsd} axisLine={false} tickLine={false} />
-                    <YAxis type="category" dataKey="pair" width={86} tick={{ fill: "#c9cce0", fontSize: 10 }} axisLine={false} tickLine={false} />
+                  <BarChart data={topPools} margin={{ top: 12, right: 12, left: 2, bottom: 4 }}>
+                    <CartesianGrid stroke="#252744" strokeDasharray="3 4" vertical={false} />
+                    <XAxis dataKey="pair" tick={{ fill: "#c9cce0", fontSize: 9 }} axisLine={false} tickLine={false} interval={0} />
+                    <YAxis tick={{ fill: "#8990ac", fontSize: 9 }} tickFormatter={formatUsd} axisLine={false} tickLine={false} width={78} />
                     <Tooltip content={<ChartTooltip />} />
-                    <Bar dataKey="volumeUsd" name="24H volume" fill="#a855f7" radius={[0, 5, 5, 0]} />
+                    <Bar dataKey="volumeUsd" name="24H volume" fill="#a855f7" radius={[5, 5, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
