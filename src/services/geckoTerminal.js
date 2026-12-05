@@ -74,6 +74,8 @@ function mapPool(resource, includedById) {
   const volume = number(attributes.volume_usd?.h24);
   const liquidity = number(attributes.reserve_in_usd);
   const transactions = attributes.transactions?.h24 || {};
+  const buys = number(transactions.buys);
+  const sells = number(transactions.sells);
 
   return {
     id: resource.id || address,
@@ -90,10 +92,9 @@ function mapPool(resource, includedById) {
     priceUsd: number(attributes.base_token_price_usd),
     priceChange24h: change,
     netBuyVolumeUsd: netBuyVolume,
-    buys24h: number(transactions.buys),
-    sells24h: number(transactions.sells),
-    transactions24h:
-      (number(transactions.buys) || 0) + (number(transactions.sells) || 0),
+    buys24h: buys,
+    sells24h: sells,
+    transactions24h: buys !== null && sells !== null ? buys + sells : null,
     poolCreatedAt: attributes.pool_created_at || null,
     age: formatAge(attributes.pool_created_at),
     fdvUsd: number(attributes.fdv_usd),

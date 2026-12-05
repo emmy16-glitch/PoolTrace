@@ -1,62 +1,73 @@
-# PoolTrace UI Design QA
+# PoolTrace UI and Data QA
 
-## Reference and target
+## Product constraints
 
-- Source of truth: the six-screen PoolTrace reference image supplied in the project conversation.
-- Landing-page constraint: no Connect Wallet action on the public landing page.
-- Workspace entry: Launch App opens `/app` and defaults to Overview.
-- Visual system: dark navy surfaces, violet illuminated borders and active states, cyan/teal data accents, Space Grotesk display type, Inter body type, and DM Mono data labels.
+- The public landing page is wallet-free. Wallet connection or wallet-specific actions must only be introduced inside the application and only when a real integration is ready.
+- Preserve the PoolTrace dark navy visual identity, violet active states, cyan/teal data accents, Space Grotesk display type, Inter body type, and DM Mono data labels.
+- The supplied reference images are visual direction only. Their sample prices, TVL, pool counts, risk scores, alerts, wallets, and event rows must never be copied into production.
+- Production screens show provider-backed values only. Missing values remain unavailable; they are not silently formatted as zero.
+- Aggregate values state their coverage and are limited to the pools returned by the current API response.
+- Desktop, tablet, and mobile layouts must remain usable without page-level horizontal overflow.
 
-## Screen review
+## Implemented live screens
 
-- [x] Overview: four liquidity metrics, TVL area chart, net-flow bars, and top liquidity movements.
-- [x] Pool Explorer: search, DEX/liquidity/volume/age filters, five reference rows, risk badges, and watchlist controls.
-- [x] Pool Detail: selected pool summary, watchlist/share actions, detail tabs, price/liquidity/volume chart modes, pool statistics, and recent events.
-- [x] Liquidity Radar: interactive SOL-to-DEX relationship graph, DEX liquidity donut, and net-flow panel.
-- [x] Event Intelligence: event category tabs, DEX/time filters, liquidity add/remove table, and sender-copy actions.
-- [x] Watchtower: severity filtering and alert cards.
-- [x] Watchlist: saved-pool list with add/remove controls.
-- [x] Settings: interactive alert-preference switches.
-- [x] Shared PoolTrace brand mark and Solana mark used across the landing page and workspace.
+- [x] Landing page: product identity, live-data scope, feature descriptions, and Launch App navigation; no wallet prompt or demo data.
+- [x] Overview: reported pool liquidity, 24H volume, transactions, returned-pool count, top pools, and DEX summaries from the current GeckoTerminal response.
+- [x] Pool Explorer: live search, DEX filter, minimum-liquidity and minimum-volume filters, and address-based watchlist actions.
+- [x] Pool Detail: current provider metrics, historical price and volume OHLCV, recent trades, and supported liquidity-event tab.
+- [x] DEX Overview: reported liquidity share and volume grouped by DEX, scoped to the current loaded pool set.
+- [x] Trade Activity: recent swaps for one selected pool, with wallet and Solscan transaction links.
+- [x] Liquidity Events: CoinGecko Pro add/remove events, minimum USD and event-type filters, sender/transaction links, and cursor pagination.
+- [x] Market Signals: transparent thresholds calculated only when the required provider metrics are present.
+- [x] Watchlist: up to 20 saved pool addresses, refreshed from GeckoTerminal.
+- [x] Settings: automatic refresh preference, data-source disclosure, provider coverage, and watchlist management.
 
-## Interaction checks
+## Explicitly deferred until verified data or a real integration exists
 
-- [x] Launch App navigates to `/app`.
-- [x] Sidebar navigation switches all workspace sections.
-- [x] Pool search filters the explorer and selecting a row opens Pool Detail.
-- [x] Pool detail tabs and chart metric controls switch views.
-- [x] Overview time-range controls update the displayed chart period.
-- [x] Network selector changes the selected network label.
-- [x] Liquidity Radar DEX filter changes the visible graph nodes.
-- [x] Event Intelligence tabs and DEX filter change the event list.
-- [x] Watchlist stars add/remove pools.
-- [x] Settings switches update their checked state.
-- [x] Mobile navigation opens and closes.
+- Historical TVL charts and liquidity history: the current OHLCV endpoint supplies price and volume candles, not historical TVL snapshots.
+- Holder distribution, holder concentration, and holder analytics: no verified holder-data source is integrated.
+- Cross-pool liquidity-provider links and wallet clustering: no verified cross-pool LP event dataset is integrated.
+- AI insights, exploit detection, security scores, and automated risk grades: no verified source or validated model is integrated.
+- Push, email, and external alert delivery: the current Market Signals page is informational and does not claim to notify users.
+- Wallet connection and wallet-specific actions: not part of the current live-data implementation.
+- DEX heatmaps and network-flow/Sankey charts: deferred until complete, comparable provider coverage supports them.
 
-## Responsive verification
+## Data integrity checks
 
-Automated Playwright checks cover 13 viewports:
+- GeckoTerminal API v2 supplies Solana pool discovery, search, current pool metrics, OHLCV history, and recent trades.
+- CoinGecko Pro supplies provider-reported liquidity add/remove events only for supported PumpSwap and Meteora DAMM v2 pools.
+- Liquidity-event amounts are positive token quantities; the provider's event kind determines whether liquidity was added or removed.
+- DEX totals and shares cover only the current loaded top-pools response. Missing TVL or volume fields are excluded and their reporting coverage is displayed.
+- A transaction total is shown only when both provider buy and sell counts are present.
+- Net buy volume is trading flow, not liquidity-provider flow.
+- Market signals are threshold-based observations, not security audits or exploit detections.
+- Test fixtures are isolated in automated tests and are not bundled into production.
 
-- Desktop: 1536×1024, 1536×730, 1440×900, 1366×768, 1280×800
-- Tablet: 1024×768, 768×1024
-- Mobile: 430×932, 414×896, 390×844, 375×812, 360×800, 320×740
+## Automated verification
 
-The checks assert:
+The GitHub Actions workflow runs:
 
-- no horizontal overflow on the landing page or workspace
-- landing hero and four feature tiles remain visible
-- Connect Wallet remains absent from the landing page and preview workspace
-- the four Overview metric cards and liquidity chart render
-- chart curves span their chart containers and the DEX donut renders
-- navigation, pool search, detail tabs, event tabs, and settings controls work
+- `npm run build`
+- `npm run test:api`
+- `npm run test:responsive`
 
-## Data and integration boundary
+The Playwright suite covers seven representative viewports:
 
-The current UI uses a labelled sample dataset for visual and interaction testing. Displayed values are not live market data. CoinGecko API access, Solana RPC/indexer ingestion, verified pool metadata, and production risk-alert calculations remain separate data-layer work.
+- Desktop: 1536×1024 and 1280×800
+- Tablet: 768×1024
+- Mobile: 430×932, 390×844, 360×800, and 320×740
 
-## Current QA result
+The browser checks verify:
 
-- Production build: passed
-- Responsive browser suite: passed
-- Browser console/page errors: none detected by the test suite
-- Reference screenshots: generated for desktop and mobile workspace screens
+- no page-level horizontal overflow on the landing page or workspace;
+- the landing page remains wallet-free and contains no demo button;
+- live Overview metrics and chart bars render from isolated API fixtures;
+- pool search opens a real pool detail state;
+- price history, trades, unsupported liquidity-event states, and DEX breakdown render;
+- liquidity-event filtering and cursor pagination work;
+- Market Signals, Watchlist, and Settings controls work;
+- browser runtime errors are absent.
+
+## Current verification status
+
+This document describes the target and automated checks. A feature is marked verified only after the latest branch's own build, API tests, responsive tests, and review complete successfully.

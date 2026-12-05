@@ -291,6 +291,12 @@ try {
       if (await page.locator(".pool-table-row").count() !== 1) {
         throw new Error(viewport.name + ": live pool search did not return the WIF result.");
       }
+      if (
+        await page.getByRole("button", { name: "Open WIF/SOL pool details" }).count() !== 1 ||
+        await page.getByRole("button", { name: "Add WIF/SOL to watchlist" }).count() !== 1
+      ) {
+        throw new Error(viewport.name + ": pool table actions are not exposed as accessible buttons.");
+      }
       await page.locator(".pool-identity").filter({ hasText: "WIF/SOL" }).click();
       await page.getByRole("heading", { name: "WIF/SOL" }).waitFor({ state: "visible" });
       await page.locator(".live-detail-chart .recharts-area").waitFor({ state: "visible" });
@@ -298,6 +304,9 @@ try {
       await page.locator(".trade-table-row").first().waitFor({ state: "visible" });
       if (await page.locator(".trade-table-row").count() !== 3) {
         throw new Error(viewport.name + ": pool trade feed did not render provider records.");
+      }
+      if (await page.getByRole("link", { name: /View transaction/ }).count() !== 3) {
+        throw new Error(viewport.name + ": trade transaction links lost their accessible link semantics.");
       }
       await page.locator(".detail-tabs button").filter({ hasText: "Liquidity Events" }).click();
       await page.getByText("Liquidity events aren't available for this DEX").waitFor({ state: "visible" });

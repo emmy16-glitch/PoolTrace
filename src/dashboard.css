@@ -1,15 +1,15 @@
 :root {
-  --workspace-bg: #050611;
-  --workspace-panel: #0b0d1c;
-  --workspace-panel-2: #101226;
-  --workspace-border: rgba(120, 87, 188, .27);
-  --workspace-border-strong: rgba(143, 83, 230, .48);
-  --workspace-text: #f5f4ff;
-  --workspace-muted: #9299b4;
-  --workspace-purple: #9147f5;
-  --workspace-cyan: #27c8ee;
-  --workspace-green: #19d99a;
-  --workspace-red: #ff647e;
+  --workspace-bg: var(--bg);
+  --workspace-panel: var(--panel);
+  --workspace-panel-2: var(--panel-raised);
+  --workspace-border: var(--border);
+  --workspace-border-strong: var(--border-strong);
+  --workspace-text: var(--text);
+  --workspace-muted: var(--muted);
+  --workspace-purple: var(--purple);
+  --workspace-cyan: var(--cyan);
+  --workspace-green: var(--green);
+  --workspace-red: var(--red);
 }
 
 .dashboard-shell {
@@ -3203,4 +3203,309 @@
   .liquidity-event-kind { grid-column: 1 / -1; }
   .liquidity-event-transaction { grid-column: auto; }
   .liquidity-freshness { font-size: 8px; }
+}
+
+
+/* PoolTrace workspace refinement: shared surfaces, readable type and responsive data */
+.dashboard-shell {
+  min-height: 100svh;
+  background:
+    radial-gradient(ellipse at 78% -12%, rgba(111, 79, 190, .10), transparent 38%),
+    var(--workspace-bg);
+  color: var(--workspace-text);
+}
+.dashboard-sidebar {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-right-color: var(--workspace-border);
+  background: linear-gradient(180deg, #0b1120, #080d18);
+  box-shadow: 8px 0 24px rgba(0, 0, 0, .18);
+}
+.dashboard-main {
+  width: auto;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.dashboard-panel {
+  border-color: var(--workspace-border);
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(15, 22, 36, .98), rgba(11, 17, 29, .99));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .16), inset 0 1px 0 rgba(255, 255, 255, .025);
+}
+.metric-card {
+  border-color: var(--workspace-border);
+  border-radius: 15px;
+  background: linear-gradient(145deg, #111a2b, #0c1422);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .15), inset 0 1px 0 rgba(255, 255, 255, .035);
+}
+.metric-card::after { opacity: .58; }
+.sidebar-link { min-height: 46px; font-size: 13px; }
+.sidebar-link.active {
+  border-color: rgba(155, 117, 255, .42);
+  background: linear-gradient(105deg, rgba(119, 82, 205, .88), rgba(72, 65, 157, .9));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .10);
+}
+.workspace-heading h1 { font-size: clamp(25px, 2vw, 31px); }
+.workspace-heading p,
+.panel-heading p { font-size: 11px; line-height: 1.5; }
+.metric-label { font-size: 11px; }
+.metric-note { font-size: 10px; line-height: 1.4; }
+.source-status { font-size: 11px; }
+.source-note { font-size: 10px; line-height: 1.55; }
+.filter-select span { font-size: 10px; }
+.filter-select select { font-size: 11px; }
+.search-field input { font-size: 12px; }
+.outline-button { min-height: 40px; font-size: 11px; }
+.header-refresh,
+.source-refresh { min-height: 40px; font-size: 11px; }
+.header-refresh:disabled,
+.source-refresh:disabled,
+.outline-button:disabled {
+  opacity: .58;
+  cursor: not-allowed;
+}
+.pool-table-head { font-size: 10px; }
+.pool-table-row { font-size: 11px; }
+.pool-cell { font-size: 11px; }
+.pool-identity strong { font-size: 12px; }
+.pool-identity small { font-size: 10px; }
+.age-value { font-size: 10px; }
+.change-pill { font-size: 11px; }
+.detail-stat-list > div { font-size: 11px; }
+.detail-stat-list strong { font-size: 11px; overflow-wrap: anywhere; }
+.settings-footnote { font-size: 11px; line-height: 1.65; }
+.setting-row small,
+.settings-danger-row small { font-size: 11px; line-height: 1.55; }
+.liquidity-event-kind small,
+.liquidity-event-value small,
+.liquidity-event-assets small,
+.liquidity-event-wallet small { font-size: 10px; }
+.liquidity-event-value strong,
+.liquidity-event-assets strong { font-size: 11px; }
+.signal-copy small,
+.signal-copy > span,
+.signal-rules { font-size: 11px; line-height: 1.55; }
+.trade-table-row { font-size: 11px; }
+.trade-table-row strong { font-size: 11px; }
+.dashboard-shell :is(button, a, input, select, [role="switch"]):focus-visible {
+  outline: 2px solid var(--workspace-cyan);
+  outline-offset: 3px;
+}
+.dashboard-shell :is(button, a, input, select) { -webkit-tap-highlight-color: transparent; }
+.dashboard-shell button:disabled { cursor: not-allowed; }
+.network-status-dot.network-ready { background: var(--workspace-green); }
+.network-status-dot.network-loading { background: #e6b45d; box-shadow: 0 0 9px rgba(230, 180, 93, .38); }
+.network-status-dot.network-error { background: var(--workspace-red); box-shadow: 0 0 9px rgba(240, 123, 141, .38); }
+.settings-confirm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.settings-confirm-copy { color: #f0a0ad; font-size: 11px; }
+.copy-feedback { color: var(--workspace-green); font-size: 11px; }
+.copy-feedback.is-error { color: var(--workspace-red); }
+
+@media (max-width: 680px) {
+  .table-scroll { overflow: visible; }
+  .pool-table,
+  .pool-table.has-watch { display: grid; min-width: 0; gap: 10px; }
+  .pool-table-head { display: none; }
+  .pool-table-row,
+  .pool-table.has-watch .pool-table-row {
+    position: relative;
+    min-width: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+    padding: 14px;
+    border: 1px solid var(--workspace-border);
+    border-radius: 14px;
+    background: linear-gradient(145deg, rgba(17, 26, 43, .98), rgba(11, 18, 31, .99));
+  }
+  .pool-table-row:hover { background: linear-gradient(145deg, rgba(17, 26, 43, .98), rgba(11, 18, 31, .99)); }
+  .pool-table-row .pool-identity {
+    grid-column: 1 / -1;
+    min-height: 42px;
+    padding-right: 48px;
+  }
+  .pool-table-row .pool-cell {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+  }
+  .pool-table-row .pool-cell:not(.pool-identity)::before {
+    display: block;
+    margin-bottom: 4px;
+    color: #8795ae;
+    content: attr(data-label);
+    font-family: var(--font-body), Inter, sans-serif;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: .045em;
+    text-transform: uppercase;
+  }
+  .pool-table-row .pool-cell .change-pill { font-size: 11px; }
+  .pool-table.has-watch .row-watch {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 40px;
+    height: 40px;
+    border: 1px solid rgba(155, 117, 255, .25);
+    border-radius: 10px;
+    background: rgba(155, 117, 255, .08);
+  }
+  .pool-table.has-watch .row-watch svg { width: 18px; height: 18px; }
+  .trade-table { display: grid; gap: 9px; overflow: visible; }
+  .trade-table-head { display: none; }
+  .trade-table-row {
+    min-width: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+    padding: 13px;
+    border: 1px solid var(--workspace-border);
+    border-radius: 13px;
+    background: rgba(17, 26, 43, .72);
+  }
+  .trade-table-row > * { min-width: 0; overflow-wrap: anywhere; }
+  .trade-table-row > [data-label]::before {
+    display: block;
+    margin-bottom: 4px;
+    color: #8795ae;
+    content: attr(data-label);
+    font-family: var(--font-body), Inter, sans-serif;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: .045em;
+    text-transform: uppercase;
+  }
+  .workspace-header { gap: 12px; }
+  .workspace-controls { gap: 8px; }
+  .dashboard-panel { border-radius: 14px; }
+  .detail-actions { flex-wrap: wrap; margin-left: 0; }
+  .detail-actions .outline-button { min-height: 40px; font-size: 10px; }
+  .settings-confirm-actions { width: 100%; }
+  .settings-confirm-actions .outline-button { flex: 1 1 auto; }
+}
+
+@media (pointer: coarse) {
+  .sidebar-link { min-height: 48px; }
+  .mobile-sidebar-toggle,
+  .header-refresh,
+  .source-refresh,
+  .outline-button,
+  .back-button,
+  .detail-tabs button,
+  .row-watch,
+  .toggle-switch { min-height: 44px; }
+  .row-watch { width: 44px; height: 44px; }
+  .toggle-switch { width: 44px; height: 26px; flex-basis: 44px; }
+  .toggle-switch i { top: 5px; left: 4px; }
+  .toggle-switch.on i { transform: translateX(18px); }
+}
+
+@media (max-height: 560px) and (max-width: 820px) {
+  .dashboard-sidebar { overflow-y: auto; }
+  .sidebar-nav { margin-top: 24px; }
+}
+
+
+/* Final accessibility and live-data refinements */
+.status-empty .source-status-dot {
+  background: #e5ad58;
+  box-shadow: 0 0 9px rgba(229, 173, 88, .3);
+}
+.pool-identity-cell,
+.pool-watch-cell {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+}
+.pool-identity {
+  width: 100%;
+  min-height: 40px;
+}
+.pool-watch-cell {
+  justify-content: center;
+}
+.pool-table.has-watch .pool-table-head,
+.pool-table.has-watch .pool-table-row {
+  grid-template-columns: minmax(150px, 1.4fr) minmax(82px, .8fr) minmax(92px, .85fr) minmax(92px, .85fr) minmax(100px, .9fr) minmax(82px, .8fr) minmax(48px, .45fr) 40px;
+}
+.pool-table.has-watch .row-watch {
+  width: 40px;
+  height: 40px;
+}
+.dashboard-shell :is(.search-field, .filter-select) {
+  min-height: 44px;
+}
+.dashboard-shell .search-field input {
+  min-height: 42px;
+  font-size: 14px;
+}
+.dashboard-shell .filter-select span,
+.dashboard-shell .filter-select select {
+  font-size: 11px;
+}
+.dashboard-shell :is(.outline-button, .header-refresh, .source-refresh) {
+  min-height: 44px;
+  font-size: 11px;
+}
+.dashboard-shell .detail-tabs button {
+  min-height: 44px;
+  font-size: 11px;
+}
+.dashboard-shell .back-button {
+  width: 42px;
+  height: 42px;
+}
+.dashboard-shell .pool-table-head {
+  font-size: 11px;
+}
+.dashboard-shell .pool-table-row,
+.dashboard-shell .pool-cell {
+  font-size: 12px;
+}
+.dashboard-shell .pool-identity strong {
+  font-size: 12px;
+}
+.dashboard-shell .pool-identity small,
+.dashboard-shell .age-value {
+  font-size: 10px;
+}
+.dashboard-shell .trade-table-head {
+  font-size: 10px;
+}
+.dashboard-shell .trade-table-row,
+.dashboard-shell .trade-table-row strong {
+  font-size: 11px;
+}
+.dashboard-shell .source-note,
+.dashboard-shell .settings-footnote,
+.dashboard-shell .signal-copy > span,
+.dashboard-shell .signal-rules {
+  font-size: 11px;
+  line-height: 1.55;
+}
+.dashboard-shell .panel-heading p,
+.dashboard-shell .workspace-heading p,
+.dashboard-shell .metric-note {
+  font-size: 11px;
+}
+@media (max-width: 600px) {
+  .dashboard-shell .pool-table-row,
+  .dashboard-shell .pool-cell {
+    font-size: 11px;
+  }
+  .dashboard-shell .pool-identity strong {
+    font-size: 11px;
+  }
+  .dashboard-shell .pool-identity small {
+    font-size: 10px;
+  }
+  .dashboard-shell .source-note,
+  .dashboard-shell .settings-footnote,
+  .dashboard-shell .signal-copy > span,
+  .dashboard-shell .signal-rules {
+    font-size: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
 }
