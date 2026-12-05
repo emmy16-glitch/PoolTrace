@@ -5,7 +5,7 @@ PoolTrace is a Solana DEX pool dashboard powered by live GeckoTerminal API v2 da
 ## What currently works
 
 - Live Solana top-pool discovery, ordered by reported 24-hour volume
-- Server-side pool search through GeckoTerminal
+- GeckoTerminal pool search for Solana tokens and pool names
 - Pool filters for DEX, minimum liquidity, and minimum 24-hour volume
 - Current pool liquidity, 24-hour volume, base-token price, price change, age, and transaction counts when supplied by the provider
 - Pool-specific historical price and volume charts from real OHLCV candles
