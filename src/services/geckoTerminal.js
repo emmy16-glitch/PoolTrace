@@ -6,7 +6,7 @@ function toNumber(value) {
   return Number.isFinite(number) ? number : 0;
 }
 
-function formatUsd(value) {
+export function formatUsd(value) {
   const amount = toNumber(value);
   if (amount >= 1e9) return "$" + (amount / 1e9).toFixed(2) + "B";
   if (amount >= 1e6) return "$" + (amount / 1e6).toFixed(2) + "M";
