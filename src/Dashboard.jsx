@@ -916,6 +916,10 @@ function DexOverviewPage({ pools }) {
   const dexSummary = useMemo(() => getDexSummary(pools), [pools]);
   const totalLiquidity = dexSummary.reduce((sum, dex) => sum + dex.liquidityUsd, 0);
   const totalVolume = dexSummary.reduce((sum, dex) => sum + dex.volumeUsd, 0);
+  const liquidityCount = dexSummary.reduce((sum, dex) => sum + dex.liquidityCount, 0);
+  const volumeCount = dexSummary.reduce((sum, dex) => sum + dex.volumeCount, 0);
+  const largestDex = dexSummary.find((dex) => dex.liquidityCount > 0);
+  const hasPositiveLiquidity = liquidityCount > 0 && totalLiquidity > 0;
 
   if (!pools.length) {
     return <div className="page-content"><article className="dashboard-panel"><EmptyState title="DEX breakdown unavailable" description="The breakdown will appear when live pool data is available." /></article></div>;
@@ -924,41 +928,48 @@ function DexOverviewPage({ pools }) {
   return (
     <div className="page-content">
       <section className="metric-grid">
-        <MetricCard icon={Waves} label="Loaded pool liquidity" value={formatUsd(totalLiquidity)} note={pools.length + " pools"} />
-        <MetricCard icon={ChartLineUp} label="Loaded 24H volume" value={formatUsd(totalVolume)} note="Rolling 24 hours" tone="violet" />
+        <MetricCard icon={Waves} label="Reported pool liquidity" value={liquidityCount ? formatUsd(totalLiquidity) : "—"} note={liquidityCount + " of " + pools.length + " pools report TVL"} />
+        <MetricCard icon={ChartLineUp} label="Reported 24H volume" value={volumeCount ? formatUsd(totalVolume) : "—"} note={volumeCount + " of " + pools.length + " pools report volume"} tone="violet" />
         <MetricCard icon={Database} label="DEXes represented" value={dexSummary.length.toString()} note="Current API page" tone="green" />
-        <MetricCard icon={Funnel} label="Largest DEX by TVL" value={dexSummary[0]?.name || "—"} note={formatUsd(dexSummary[0]?.liquidityUsd)} tone="blue" />
+        <MetricCard icon={Funnel} label="Largest DEX by reported TVL" value={largestDex?.name || "—"} note={largestDex ? formatUsd(largestDex.liquidityUsd) : "No reported TVL"} tone="blue" />
       </section>
       <div className="radar-layout live-dex-layout">
         <article className="dashboard-panel dex-share-panel">
-          <PanelHeading title="Liquidity share by DEX" subtitle="Share of liquidity across pools currently loaded" />
-          <div className="live-dex-chart">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie data={dexSummary} dataKey="liquidityUsd" nameKey="name" innerRadius="58%" outerRadius="84%" paddingAngle={2} stroke="none">
-                  {dexSummary.map((dex, index) => <Cell key={dex.name} fill={CHART_COLORS[index % CHART_COLORS.length]} />)}
-                </Pie>
-                <Tooltip formatter={(value) => formatUsd(value)} />
-              </PieChart>
-            </ResponsiveContainer>
-            <div className="live-dex-center"><strong>{formatUsd(totalLiquidity)}</strong><span>Loaded TVL</span></div>
-          </div>
+          <PanelHeading title="Liquidity share by DEX" subtitle="Share of reported liquidity across pools currently loaded" />
+          {hasPositiveLiquidity ? (
+            <div className="live-dex-chart">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={dexSummary.filter((dex) => dex.liquidityCount > 0)} dataKey="liquidityUsd" nameKey="name" innerRadius="58%" outerRadius="84%" paddingAngle={2} stroke="none">
+                    {dexSummary.filter((dex) => dex.liquidityCount > 0).map((dex, index) => <Cell key={dex.name} fill={CHART_COLORS[index % CHART_COLORS.length]} />)}
+                  </Pie>
+                  <Tooltip formatter={(value) => formatUsd(value)} />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="live-dex-center"><strong>{formatUsd(totalLiquidity)}</strong><span>Reported TVL</span></div>
+            </div>
+          ) : (
+            <EmptyState title="Liquidity share unavailable" description="The loaded pools do not currently include positive, provider-reported TVL values." />
+          )}
         </article>
         <article className="dashboard-panel dex-breakdown-panel">
-          <PanelHeading title="DEX breakdown" subtitle="Actual provider values grouped by DEX" />
+          <PanelHeading title="DEX breakdown" subtitle="Provider values grouped by DEX; missing values are excluded" />
           <div className="dex-summary-grid">
             {dexSummary.map((dex, index) => (
               <div className="dex-summary-row" key={dex.name}>
                 <span className="dex-summary-name"><i style={{ background: CHART_COLORS[index % CHART_COLORS.length] }} />{dex.name}</span>
-                <span className="dex-summary-track"><i style={{ width: dex.share + "%", background: CHART_COLORS[index % CHART_COLORS.length] }} /></span>
-                <strong>{formatUsd(dex.liquidityUsd)}</strong>
-                <small>{dex.share.toFixed(1)}% · {dex.poolCount} pools · {formatUsd(dex.volumeUsd)} volume</small>
+                <span className="dex-summary-track"><i style={{ width: (dex.share ?? 0) + "%", background: CHART_COLORS[index % CHART_COLORS.length] }} /></span>
+                <strong>{dex.liquidityCount ? formatUsd(dex.liquidityUsd) : "—"}</strong>
+                <small>
+                  {dex.liquidityCount + "/" + dex.poolCount + " TVL · " + dex.volumeCount + "/" + dex.poolCount + " volume"}
+                  {dex.share !== null ? " · " + dex.share.toFixed(1) + "%" : ""}
+                </small>
               </div>
             ))}
           </div>
         </article>
       </div>
-      <div className="source-note"><Database size={13} /> DEX totals cover only the current top-pools API response, not all pools on Solana.</div>
+      <div className="source-note"><Database size={13} /> DEX totals cover only the current top-pools API response. Missing provider fields are excluded from totals and coverage counts are shown; this is not a network-wide Solana TVL.</div>
     </div>
   );
 }
