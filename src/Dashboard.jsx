@@ -1597,7 +1597,7 @@ function LiquidityRadarPage({ pools, onOpenPool }) {
     const csv = buildLiquidityRadarCsv(scanData.scans, {
       completedAt: scanData.completedAt
     });
-    const blob = new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+    const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
     const url = window.URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
