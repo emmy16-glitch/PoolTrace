@@ -319,6 +319,9 @@ try {
         throw new Error(viewport.name + ": pool table actions are not exposed as accessible buttons.");
       }
       await page.getByRole("heading", { name: "Liquidity concentration" }).waitFor({ state: "visible" });
+      await page.locator(".explorer-panel .table-scroll").evaluate((element) => {
+        element.scrollLeft = element.scrollWidth;
+      });
       await page.getByRole("button", { name: "Add WIF/SOL to comparison" }).click();
       await page.getByRole("heading", { name: "Cross-pool comparison" }).waitFor({ state: "visible" });
       if (await page.locator(".compare-row").count() < 2) {
