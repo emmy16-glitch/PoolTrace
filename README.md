@@ -1,6 +1,35 @@
 # PoolTrace
 
-PoolTrace is a Solana DEX pool analytics dashboard built around live market data and verified pool activity.
+PoolTrace is a Solana DEX liquidity intelligence dashboard built around live market data and provider-reported pool activity.
+
+## Long Tail hackathon build — Liquidity Radar
+
+**Track target:** Trading & Financial Markets.
+
+PoolTrace's separately scoped hackathon feature is **Liquidity Radar**, a cross-pool intelligence workspace built during the 1–15 December 2026 Long Tail build window. It extends the existing pool explorer with a new, evidence-first workflow rather than a visual reskin:
+
+- Scans up to 10 of the highest-reported-TVL supported Solana pools in the currently loaded dataset.
+- Uses the CoinGecko Onchain API liquidity-events endpoint to retrieve up to 50 recent add/remove events per selected pool, with two requests in flight at a time.
+- Calculates sample add/remove event totals and shows how much of the returned event sample falls within the last 24 hours.
+- Flags large removal observations only when both the event's USD value and its ratio to current reported pool TVL cross explicit thresholds.
+- Detects a possible cross-pool sequence when the same provider-reported transaction sender removes liquidity from one pool and later adds liquidity to another within six hours.
+- Links each event and sender to Solscan so a user can inspect the underlying Solana transaction and address.
+- Shows scan coverage, failed pools, empty results, and whether older event pages remain.
+
+**Important interpretation limits:** CoinGecko currently supports this liquidity-events endpoint on Solana for PumpSwap and Meteora DAMM v2, with event history beginning in May 2026. The scan reads only the latest page per pool. Event value divided by current reported TVL is a comparison, not historical TVL at the event block. A transaction sender may be a router or intermediary; a matching sender is not proof of common LP ownership or direct movement of the same funds. PoolTrace does not label these observations as exploits, audits, or trade instructions.
+
+This is the new, separately identifiable hackathon feature. The existing PoolTrace pages are supporting product infrastructure. No API key is committed to the repository; CoinGecko credentials remain server-side.
+
+### Submission checklist
+
+- [ ] Public GitHub repository
+- [ ] Public live demo with the server-side CoinGecko Analyst+ key configured
+- [ ] End-to-end live scan using real provider records
+- [ ] Demo video of no more than three minutes
+- [ ] README attribution and clear explanation of CoinGecko API usage
+- [ ] Clear explanation of meaningful Solana integration
+- [ ] Submission completed on Superteam Earn before 15 December 2026, 23:59 UTC
+
 
 ## What currently works
 
