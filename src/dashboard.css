@@ -4819,3 +4819,21 @@
   }
   .radar-pool-status-row button { grid-column: 2 / -1; justify-self: start; }
 }
+
+
+.workspace-data-credit {
+  color: #9aa8c6;
+  font-size: 9px;
+  text-decoration: underline;
+  text-decoration-color: rgba(154, 168, 198, .45);
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.workspace-data-credit:hover { color: #d1b6ff; }
+@media (max-width: 760px) {
+  .workspace-data-credit { font-size: 8px; }
+}
+@media (max-width: 420px) {
+  .workspace-controls { gap: 7px; }
+  .workspace-data-credit { font-size: 7px; }
+}
