@@ -71,3 +71,13 @@ The browser checks verify:
 ## Current verification status
 
 This document describes the target and automated checks. A feature is marked verified only after the latest branch's own build, API tests, responsive tests, and review complete successfully.
+
+
+## Hardening additions
+
+- [x] Overview data-quality panel: coverage for liquidity, volume, price, price change, transactions, and net trading flow; freshness and duplicate-address visibility.
+- [x] Market Signals: separate evidence and threshold for each observation; adds transaction-count skew without implying volume imbalance.
+- [x] Pool Explorer: null-safe minimum filters and client-side sorting by volume, liquidity, absolute price movement, or newest pool.
+- [x] Provider resilience: bounded cache, retry/backoff for transient failures, stale-data fallback with an explicit stale state, and hidden-tab refresh pause.
+- [x] CoinGecko key handling: server-side Demo/Paid plan detection, correct authentication headers and base URLs, and clear Analyst+ plan messaging.
+- [x] Deployment safety: Vercel Git deployment is disabled for the hardening work branch; production main is not changed.

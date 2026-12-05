@@ -51,6 +51,12 @@ import {
   formatPrice,
   formatUsd
 } from "./services/geckoTerminal.js";
+import {
+  buildDataQuality,
+  buildMarketSignals,
+  formatFreshness,
+  MARKET_SIGNAL_THRESHOLDS
+} from "./services/marketSignals.js";
 
 const NAV_ITEMS = [
   { id: "overview", label: "Overview", icon: House },
@@ -157,13 +163,14 @@ function SourceStatus({ status, fetchedAt, onRefresh, hasData = false }) {
       <span>
         {status === "loading" && (hasData ? "Refreshing GeckoTerminal data" : "Connecting to GeckoTerminal")}
         {status === "ready" && "Live data from GeckoTerminal"}
+        {status === "stale" && "Provider unavailable · showing recent cached data"}
         {status === "empty" && "GeckoTerminal returned no pools"}
         {status === "error" && (hasData ? "Refresh failed · showing last successful data" : "Live data request failed")}
       </span>
       {time && <span className="source-status-time">Last successful response {time}</span>}
-      {(status === "error" || status === "empty") && (
+      {(status === "error" || status === "empty" || status === "stale") && (
         <button className="source-refresh" type="button" onClick={onRefresh}>
-          <ArrowClockwise size={13} aria-hidden="true" /> {status === "error" ? "Try again" : "Refresh"}
+          <ArrowClockwise size={13} aria-hidden="true" /> {status === "error" || status === "stale" ? "Try again" : "Refresh"}
         </button>
       )}
     </div>
@@ -291,6 +298,48 @@ function getDexSummary(pools) {
   }));
 }
 
+function DataQualityPanel({ pools, fetchedAt }) {
+  const quality = useMemo(() => buildDataQuality(pools, fetchedAt), [pools, fetchedAt]);
+  const freshnessLabel = formatFreshness(quality.ageMs);
+
+  return (
+    <article className="dashboard-panel data-quality-panel">
+      <PanelHeading
+        title="Data quality & coverage"
+        subtitle="Field availability across the pool records currently loaded from GeckoTerminal."
+      />
+      <div className="data-quality-meta">
+        <span><strong>{quality.poolCount}</strong> pool records</span>
+        <span className={"freshness-chip freshness-" + quality.freshness}>
+          {quality.freshness === "fresh" ? "Fresh" : quality.freshness === "aging" ? "Aging" : quality.freshness === "stale" ? "Stale" : "Unknown"} · {freshnessLabel}
+        </span>
+        <span>{quality.duplicateAddresses} duplicate addresses</span>
+      </div>
+      <div className="coverage-grid">
+        {quality.coverage.map((metric) => (
+          <div className="coverage-row" key={metric.key}>
+            <div className="coverage-label">
+              <span>{metric.label}</span>
+              <strong>{metric.count}/{metric.total} · {metric.percent}%</strong>
+            </div>
+            <div
+              className="coverage-track"
+              role="progressbar"
+              aria-label={metric.label + " data coverage"}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={metric.percent}
+            >
+              <span style={{ width: metric.percent + "%" }} />
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className="data-quality-footnote">Coverage measures whether a provider field is present, not whether a pool is safe or tradable. Missing metrics remain unavailable and are excluded from dependent signals.</p>
+    </article>
+  );
+}
+
 function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
   const totals = useMemo(() => {
     const aggregate = (field) => {
@@ -324,6 +373,7 @@ function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
         <MetricCard icon={ArrowUpRight} label="24H transactions" value={totals.transactions.count ? totals.transactions.value.toLocaleString() : "—"} note={totals.transactions.count + " of " + pools.length + " pools report both counts"} tone="green" />
         <MetricCard icon={Database} label="Pools returned" value={pools.length.toLocaleString()} note="Current API page" tone="blue" />
       </section>
+      {pools.length > 0 && <DataQualityPanel pools={pools} fetchedAt={fetchedAt} />}
 
       {!pools.length ? (
         <article className="dashboard-panel">
@@ -407,16 +457,44 @@ function PoolExplorerPage({ pools, watchlist, onToggleWatch, onOpenPool }) {
   const [dex, setDex] = useState("All");
   const [minimumLiquidity, setMinimumLiquidity] = useState("0");
   const [minimumVolume, setMinimumVolume] = useState("0");
+  const [sortBy, setSortBy] = useState("volume");
   const searchControllerRef = useRef(null);
 
   const sourcePools = searchResults ?? pools;
   const dexOptions = useMemo(() => [...new Set(sourcePools.map((pool) => pool.dex))].sort(), [sourcePools]);
-  const filteredPools = useMemo(() => sourcePools.filter((pool) => {
-    const matchesDex = dex === "All" || pool.dex === dex;
-    const matchesLiquidity = (pool.liquidityUsd || 0) >= Number(minimumLiquidity);
-    const matchesVolume = (pool.volumeUsd || 0) >= Number(minimumVolume);
-    return matchesDex && matchesLiquidity && matchesVolume;
-  }), [sourcePools, dex, minimumLiquidity, minimumVolume]);
+  const filteredPools = useMemo(() => {
+    const minimumLiquidityValue = Number(minimumLiquidity);
+    const minimumVolumeValue = Number(minimumVolume);
+    const result = sourcePools.filter((pool) => {
+      const matchesDex = dex === "All" || pool.dex === dex;
+      const matchesLiquidity = minimumLiquidityValue === 0 ||
+        (Number.isFinite(pool.liquidityUsd) && pool.liquidityUsd >= minimumLiquidityValue);
+      const matchesVolume = minimumVolumeValue === 0 ||
+        (Number.isFinite(pool.volumeUsd) && pool.volumeUsd >= minimumVolumeValue);
+      return matchesDex && matchesLiquidity && matchesVolume;
+    });
+
+    const sortValue = (pool) => {
+      if (sortBy === "liquidity") return pool.liquidityUsd;
+      if (sortBy === "change") return Number.isFinite(pool.priceChange24h) ? Math.abs(pool.priceChange24h) : null;
+      if (sortBy === "age") {
+        const timestamp = pool.poolCreatedAt ? Date.parse(pool.poolCreatedAt) : NaN;
+        return Number.isFinite(timestamp) ? timestamp : null;
+      }
+      return pool.volumeUsd;
+    };
+
+    return result.sort((a, b) => {
+      const aValue = sortValue(a);
+      const bValue = sortValue(b);
+      const aValid = Number.isFinite(aValue);
+      const bValid = Number.isFinite(bValue);
+      if (!aValid && !bValid) return 0;
+      if (!aValid) return 1;
+      if (!bValid) return -1;
+      return bValue - aValue;
+    });
+  }, [sourcePools, dex, minimumLiquidity, minimumVolume, sortBy]);
 
   useEffect(() => () => searchControllerRef.current?.abort(), []);
 
@@ -456,6 +534,7 @@ function PoolExplorerPage({ pools, watchlist, onToggleWatch, onOpenPool }) {
     setDex("All");
     setMinimumLiquidity("0");
     setMinimumVolume("0");
+    setSortBy("volume");
   };
 
   return (
@@ -472,6 +551,7 @@ function PoolExplorerPage({ pools, watchlist, onToggleWatch, onOpenPool }) {
           <label className="filter-select"><span>DEX</span><select value={dex} onChange={(event) => setDex(event.target.value)}><option value="All">All DEXes</option>{dexOptions.map((name) => <option key={name}>{name}</option>)}</select><CaretDown size={13} aria-hidden="true" /></label>
           <label className="filter-select"><span>Min. liquidity</span><select value={minimumLiquidity} onChange={(event) => setMinimumLiquidity(event.target.value)}><option value="0">Any</option><option value="100000">$100K+</option><option value="1000000">$1M+</option><option value="10000000">$10M+</option><option value="100000000">$100M+</option></select><CaretDown size={13} aria-hidden="true" /></label>
           <label className="filter-select"><span>Min. volume</span><select value={minimumVolume} onChange={(event) => setMinimumVolume(event.target.value)}><option value="0">Any</option><option value="100000">$100K+</option><option value="1000000">$1M+</option><option value="10000000">$10M+</option></select><CaretDown size={13} aria-hidden="true" /></label>
+          <label className="filter-select"><span>Sort by</span><select aria-label="Sort pools by" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="volume">24H volume</option><option value="liquidity">Liquidity</option><option value="change">Absolute price change</option><option value="age">Newest pools</option></select><CaretDown size={13} aria-hidden="true" /></label>
         </form>
         <div className="explorer-summary">
           <span><Funnel size={14} aria-hidden="true" /> {searchResults !== null ? "Search results" : "Top pools"} · <strong>{filteredPools.length}</strong> shown</span>
@@ -749,9 +829,15 @@ function LiquidityEventsPanel({ pool }) {
           {status === "loading" && <EmptyState title="Loading liquidity events" description="Requesting provider-reported add/remove records from CoinGecko Pro." />}
           {status === "error" && (
             <EmptyState
-              title={error?.code === "PROVIDER_NOT_CONFIGURED" ? "Liquidity event provider not configured" : "Liquidity events could not be loaded"}
+              title={error?.code === "PROVIDER_NOT_CONFIGURED"
+                ? "Liquidity event provider not configured"
+                : error?.code === "PLAN_UPGRADE_REQUIRED"
+                  ? "CoinGecko plan upgrade required"
+                  : error?.code === "PROVIDER_AUTH_FAILED"
+                    ? "CoinGecko API key rejected"
+                    : "Liquidity events could not be loaded"}
               description={error?.code === "PROVIDER_NOT_CONFIGURED"
-                ? "This deployment needs the server-side COINGECKO_API_KEY environment variable. The key is never sent to the browser."
+                ? "Add COINGECKO_API_KEY as a sensitive server-side Vercel environment variable. The key is never sent to the browser."
                 : error?.message || "The provider did not return event data."}
               action="Try again"
               onAction={() => setRefreshKey((value) => value + 1)}
@@ -1034,60 +1120,32 @@ function TradeActivityPage({ pools }) {
 }
 
 function MarketSignalsPage({ pools, onOpenPool }) {
-  const signals = useMemo(() => {
-    const results = [];
-    pools.forEach((pool) => {
-      const change = pool.priceChange24h;
-      const volumeRatio = Number.isFinite(pool.liquidityUsd) &&
-        pool.liquidityUsd > 0 &&
-        Number.isFinite(pool.volumeUsd)
-        ? pool.volumeUsd / pool.liquidityUsd
-        : null;
-      if (Number.isFinite(change) && Math.abs(change) >= 10) {
-        results.push({
-          id: pool.address + "-price",
-          pool,
-          title: "Large 24H price movement",
-          detail: "Base-token price changed " + formatPercent(change) + " over 24 hours.",
-          rule: "Absolute 24H price change ≥ 10%"
-        });
-      }
-      if (volumeRatio !== null && volumeRatio >= 0.5) {
-        results.push({
-          id: pool.address + "-volume",
-          pool,
-          title: "High trading volume relative to TVL",
-          detail: "24H volume is " + volumeRatio.toFixed(2) + "× the reported pool liquidity.",
-          rule: "24H volume / TVL ≥ 0.50×"
-        });
-      }
-      if (Number.isFinite(pool.netBuyVolumeUsd) && Math.abs(pool.netBuyVolumeUsd) >= 250_000) {
-        results.push({
-          id: pool.address + "-net-buy",
-          pool,
-          title: pool.netBuyVolumeUsd >= 0 ? "Strong net buy volume" : "Strong net sell volume",
-          detail: formatUsd(Math.abs(pool.netBuyVolumeUsd)) + " net " + (pool.netBuyVolumeUsd >= 0 ? "buy" : "sell") + " volume reported over 24 hours.",
-          rule: "Absolute 24H net buy volume ≥ $250K"
-        });
-      }
-    });
-    return results.sort((a, b) => (b.pool.volumeUsd || 0) - (a.pool.volumeUsd || 0));
-  }, [pools]);
+  const signals = useMemo(() => buildMarketSignals(pools), [pools]);
 
   return (
     <div className="page-content">
       <article className="dashboard-panel signals-panel">
-        <PanelHeading title="Current market signals" subtitle="Signals are calculated from the latest loaded pool metrics; they are not security or exploit detections." />
+        <PanelHeading
+          title="Current market signals"
+          subtitle="Evidence-backed observations from provider metrics. These are not trading instructions, security audits or exploit detections."
+        />
         {!pools.length ? (
-          <EmptyState title="No live data to evaluate" description="Signals will appear only after the provider returns pool metrics." />
+          <EmptyState title="No live data to evaluate" description="Signals appear only after the provider returns pool metrics." />
         ) : !signals.length ? (
           <EmptyState title="No signals matched the current rules" description="The loaded pools did not cross any of the thresholds listed below." icon={Check} />
         ) : (
           <div className="signal-list">
             {signals.map((signal) => (
-              <div className="signal-row" key={signal.id}>
+              <div className={"signal-row signal-" + signal.severity} key={signal.id}>
                 <span className="signal-mark"><WarningCircle size={17} /></span>
-                <span className="signal-copy"><strong>{signal.title}</strong><small>{signal.pool.pair} · {signal.pool.dex}</small><span>{signal.detail}</span></span>
+                <span className="signal-copy">
+                  <strong>{signal.title}</strong>
+                  <small>{signal.pool.pair} · {signal.pool.dex}</small>
+                  <span>{signal.detail}</span>
+                  <small className="signal-evidence">Evidence: {signal.evidence}</small>
+                  <small className="signal-rule">Rule: {signal.rule}</small>
+                </span>
+                <span className={"signal-severity severity-pill severity-pill-" + signal.severity}>{signal.severity}</span>
                 <button className="text-action" type="button" onClick={() => onOpenPool(signal.pool)}>View pool <ArrowRight size={14} /></button>
               </div>
             ))}
@@ -1095,18 +1153,18 @@ function MarketSignalsPage({ pools, onOpenPool }) {
         )}
       </article>
       <article className="dashboard-panel signal-rules-panel">
-        <PanelHeading title="Signal rules" subtitle="These are transparent thresholds, not an opaque risk score." />
+        <PanelHeading title="Signal rules" subtitle="Thresholds are visible and deterministic; missing metrics never count as zero." />
         <ul className="signal-rules">
-          <li>Absolute 24H price change of at least 10%.</li>
-          <li>24H trading volume divided by reported TVL of at least 0.50×.</li>
-          <li>Absolute 24H net buy volume of at least $250,000, when the provider supplies that field.</li>
-          <li>Signals are skipped when any required provider metric is missing; missing values are never interpreted as zero.</li>
+          <li>Absolute 24H price change of at least {MARKET_SIGNAL_THRESHOLDS.priceMovePct}% (high severity at {MARKET_SIGNAL_THRESHOLDS.elevatedPriceMovePct}% or more).</li>
+          <li>24H trading volume divided by reported TVL of at least {MARKET_SIGNAL_THRESHOLDS.volumeToLiquidity.toFixed(2)}× (high severity at {MARKET_SIGNAL_THRESHOLDS.elevatedVolumeToLiquidity.toFixed(2)}× or more).</li>
+          <li>Absolute net trading flow of at least $250,000 and at least 25% of reported 24H volume. Net trading flow is not LP liquidity flow.</li>
+          <li>Buy or sell transaction-count share of at least 75%, with 100 or more reported transactions. Count share does not measure trade size.</li>
+          <li>Signals are skipped when the required provider metrics are missing or invalid. No composite risk score is calculated.</li>
         </ul>
       </article>
     </div>
   );
 }
-
 
 function LiquidityEventsPage({ pools, onOpenPool }) {
   const supportedPools = useMemo(() => pools.filter(isLiquidityEventsSupported), [pools]);
@@ -1257,15 +1315,15 @@ function SettingsPage({ autoRefresh, onToggleAutoRefresh, watchlistCount, onClea
         <PanelHeading title="Data providers" subtitle="Sources, access requirements and coverage of the current workspace." />
         <div className="detail-stat-list">
           <div><span>Pool and trade data</span><strong>GeckoTerminal API v2</strong></div>
-          <div><span>Liquidity-event data</span><strong>CoinGecko Pro API</strong></div>
-          <div><span>Liquidity-event plan</span><strong>Analyst or higher</strong></div>
+          <div><span>Liquidity-event data</span><strong>CoinGecko Onchain API</strong></div>
+          <div><span>Liquidity-event plan</span><strong>Auto-detected · Analyst+ required</strong></div>
           <div><span>Supported event DEXes</span><strong>PumpSwap · Meteora DAMM v2</strong></div>
           <div><span>Available event history</span><strong>From May 2026</strong></div>
           <div><span>Liquidity API key</span><strong>Server-side only</strong></div>
           <div><span>Last pool-list refresh</span><strong>{fetchedAt ? new Date(fetchedAt).toLocaleString() : "Not yet available"}</strong></div>
           <div><span>Saved pools</span><strong>{watchlistCount}</strong></div>
         </div>
-        <p className="settings-footnote">Liquidity events require the server environment variable COINGECKO_API_KEY. Never expose this key through a VITE_ variable or frontend code. Pools on other DEXes remain unsupported until a verified event source is added. Historical TVL snapshots are not currently provided.</p>
+        <p className="settings-footnote">The server detects whether COINGECKO_API_KEY is a Demo or paid key. Demo keys cannot access the Analyst+ liquidity-events endpoint; live pool discovery, charts and swaps continue to use GeckoTerminal. Never expose the key through a VITE_ variable or frontend code. Historical TVL snapshots are not currently provided.</p>
         <a className="text-action settings-doc-link" href="https://api.geckoterminal.com/docs/index.html" target="_blank" rel="noreferrer">GeckoTerminal API documentation ↗</a>
         <a className="text-action settings-doc-link" href="https://status.coingecko.com/info_notices/406437" target="_blank" rel="noreferrer">CoinGecko liquidity-events announcement ↗</a>
       </article>
@@ -1290,6 +1348,7 @@ export default function Dashboard() {
   const [dataStatus, setDataStatus] = useState("loading");
   const [fetchedAt, setFetchedAt] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const refreshInFlightRef = useRef(false);
 
   useEffect(() => {
     try {
@@ -1308,23 +1367,35 @@ export default function Dashboard() {
   }, [autoRefresh]);
 
   useEffect(() => {
+    if (refreshInFlightRef.current) return undefined;
     const controller = new AbortController();
+    refreshInFlightRef.current = true;
     setDataStatus("loading");
     fetchSolanaPools({ signal: controller.signal })
       .then((result) => {
         setPools(result.pools);
         setFetchedAt(result.fetchedAt);
-        setDataStatus(result.pools.length ? "ready" : "empty");
+        setDataStatus(result.stale ? "stale" : result.pools.length ? "ready" : "empty");
       })
       .catch((error) => {
         if (error.name !== "AbortError") setDataStatus("error");
+      })
+      .finally(() => {
+        refreshInFlightRef.current = false;
       });
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      refreshInFlightRef.current = false;
+    };
   }, [refreshKey]);
 
   useEffect(() => {
     if (!autoRefresh) return undefined;
-    const timer = window.setInterval(() => setRefreshKey((key) => key + 1), 60_000);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible" && !refreshInFlightRef.current) {
+        setRefreshKey((key) => key + 1);
+      }
+    }, 60_000);
     return () => window.clearInterval(timer);
   }, [autoRefresh]);
 
@@ -1386,7 +1457,7 @@ export default function Dashboard() {
           })}
         </nav>
         <div className="sidebar-bottom">
-          <div className="sidebar-network"><span className="network-status-dot" /><span><strong>{dataStatus === "ready" ? "LIVE DATA" : dataStatus === "error" ? "DATA OFFLINE" : "CONNECTING"}</strong><small>GeckoTerminal · Solana</small></span></div>
+          <div className="sidebar-network"><span className="network-status-dot" /><span><strong>{dataStatus === "ready" ? "LIVE DATA" : dataStatus === "stale" ? "CACHED DATA" : dataStatus === "error" ? "DATA OFFLINE" : "CONNECTING"}</strong><small>GeckoTerminal · Solana</small></span></div>
           <button className="sidebar-back-link" type="button" onClick={() => window.location.assign("/")}>Back to landing page <ArrowRight size={14} /></button>
         </div>
       </aside>

@@ -72,3 +72,14 @@ The API key is read only by the serverless route from `COINGECKO_API_KEY`. It is
 - `npm run test:api` tests the serverless route, input validation, provider errors, and DEX mapping using test-only fixtures.
 - `npm run test:responsive` runs desktop, tablet, and mobile UI checks. Browser API fixtures are isolated to the test runner and are not bundled into production.
 - `npm test` runs the API and responsive test suites.
+
+
+## Reliability and market research hardening
+
+- GeckoTerminal requests retry transient network, rate-limit, and server errors with bounded backoff.
+- A bounded in-memory cache keeps recently successful responses available for up to five minutes during provider outages; the interface labels stale data rather than presenting it as live.
+- Automatic refresh pauses while the browser tab is hidden and does not start overlapping refreshes.
+- The Overview includes field-by-field data coverage and cache freshness for the loaded pool set.
+- Market Signals include explicit evidence and trigger rules for price movement, volume-to-reported-liquidity turnover, net trading flow, and transaction-count skew. Transaction-count skew is not described as trade-size or volume imbalance.
+- CoinGecko key type is detected server-side. Demo and paid keys use their matching API hosts and headers; the Analyst+ liquidity-events endpoint returns a clear upgrade message when a Demo key is detected.
+- These improvements do not add fabricated market data, wallet clustering, historical TVL, or automated security scores.

@@ -2,9 +2,9 @@ name: PoolTrace frontend build
 
 on:
   push:
-    branches: [main]
+    branches: [main, work/pooltrace-hardening]
   pull_request:
-    branches: [main]
+    branches: [main, work/pooltrace-hardening]
 
 jobs:
   build:
