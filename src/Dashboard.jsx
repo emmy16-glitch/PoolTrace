@@ -254,8 +254,8 @@ function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
     <div className="page-content overview-page">
       <SourceStatus status={status} fetchedAt={fetchedAt} onRefresh={onRefresh} />
       <section className="metric-grid" aria-label="Live Solana pool metrics">
-        <MetricCard icon={Waves} label="Liquidity in loaded pools" value={status === "loading" && !pools.length ? "—" : formatUsd(totals.liquidity)} note={pools.length + " pools"} tone="cyan" />
-        <MetricCard icon={ChartLineUp} label="24H volume in loaded pools" value={status === "loading" && !pools.length ? "—" : formatUsd(totals.volume)} note="Rolling 24 hours" tone="violet" />
+        <MetricCard icon={Waves} label="Loaded pool liquidity" value={status === "loading" && !pools.length ? "—" : formatUsd(totals.liquidity)} note={pools.length + " pools"} tone="cyan" />
+        <MetricCard icon={ChartLineUp} label="Loaded pool 24H volume" value={status === "loading" && !pools.length ? "—" : formatUsd(totals.volume)} note="Rolling 24 hours" tone="violet" />
         <MetricCard icon={ArrowUpRight} label="24H transactions" value={status === "loading" && !pools.length ? "—" : totals.transactions.toLocaleString()} note="Reported by provider" tone="green" />
         <MetricCard icon={Database} label="Pools returned" value={status === "loading" && !pools.length ? "—" : pools.length.toLocaleString()} note="Current API page" tone="blue" />
       </section>
@@ -281,7 +281,7 @@ function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
                     <XAxis dataKey="pair" tick={{ fill: "#c9cce0", fontSize: 9 }} axisLine={false} tickLine={false} interval={0} />
                     <YAxis tick={{ fill: "#8990ac", fontSize: 9 }} tickFormatter={formatUsd} axisLine={false} tickLine={false} width={78} />
                     <Tooltip content={<ChartTooltip />} />
-                    <Bar dataKey="volumeUsd" name="24H volume" fill="#a855f7" radius={[5, 5, 0, 0]} />
+                    <Bar isAnimationActive={false} dataKey="volumeUsd" name="24H volume" fill="#a855f7" radius={[5, 5, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
