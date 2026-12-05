@@ -4837,3 +4837,32 @@
   .workspace-controls { gap: 7px; }
   .workspace-data-credit { font-size: 7px; }
 }
+
+
+.radar-event-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+}
+.radar-export-button {
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 1px solid rgba(39, 201, 180, .28);
+  border-radius: 7px;
+  background: rgba(39, 201, 180, .07);
+  color: #66d9c6;
+  font-size: 9px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.radar-export-button:hover:not(:disabled) {
+  background: rgba(39, 201, 180, .13);
+}
+.radar-export-button:disabled {
+  cursor: not-allowed;
+  opacity: .4;
+}
+@media (max-width: 480px) {
+  .radar-event-actions { width: 100%; justify-content: space-between; }
+}
