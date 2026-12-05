@@ -1074,17 +1074,20 @@ function SettingsPage({ autoRefresh, onToggleAutoRefresh, watchlistCount, onClea
         </div>
       </article>
       <article className="dashboard-panel settings-panel">
-        <PanelHeading title="Data provider" subtitle="Source and scope of the current workspace." />
+        <PanelHeading title="Data providers" subtitle="Sources, access requirements and coverage of the current workspace." />
         <div className="detail-stat-list">
-          <div><span>Provider</span><strong>GeckoTerminal API v2</strong></div>
-          <div><span>Network</span><strong>Solana</strong></div>
-          <div><span>Pool list</span><strong>Top pools by 24H volume</strong></div>
-          <div><span>Last successful refresh</span><strong>{fetchedAt ? new Date(fetchedAt).toLocaleString() : "Not yet available"}</strong></div>
+          <div><span>Pool and trade data</span><strong>GeckoTerminal API v2</strong></div>
+          <div><span>Liquidity-event data</span><strong>CoinGecko Pro API</strong></div>
+          <div><span>Liquidity-event plan</span><strong>Analyst or higher</strong></div>
+          <div><span>Supported event DEXes</span><strong>PumpSwap · Meteora DAMM v2</strong></div>
+          <div><span>Available event history</span><strong>From May 2026</strong></div>
+          <div><span>Liquidity API key</span><strong>Server-side only</strong></div>
+          <div><span>Last pool-list refresh</span><strong>{fetchedAt ? new Date(fetchedAt).toLocaleString() : "Not yet available"}</strong></div>
           <div><span>Saved pools</span><strong>{watchlistCount}</strong></div>
-          <div><span>Public API limit</span><strong>Approximately 10 requests/minute</strong></div>
         </div>
-        <p className="settings-footnote">Pool and trade data are supplied by GeckoTerminal. PoolTrace does not currently provide on-chain LP add/remove event indexing or historical TVL snapshots.</p>
+        <p className="settings-footnote">Liquidity events require the server environment variable COINGECKO_API_KEY. Never expose this key through a VITE_ variable or frontend code. Pools on other DEXes remain unsupported until a verified event source is added. Historical TVL snapshots are not currently provided.</p>
         <a className="text-action settings-doc-link" href="https://api.geckoterminal.com/docs/index.html" target="_blank" rel="noreferrer">GeckoTerminal API documentation ↗</a>
+        <a className="text-action settings-doc-link" href="https://status.coingecko.com/info_notices/406437" target="_blank" rel="noreferrer">CoinGecko liquidity-events announcement ↗</a>
       </article>
       <article className="dashboard-panel settings-panel">
         <PanelHeading title="Watchlist management" subtitle="Remove all saved pool addresses from this browser." />
