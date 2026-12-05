@@ -211,6 +211,7 @@ function ChangePill({ value, positive = true }) {
 }
 
 function RiskPill({ risk }) {
+  if (risk === "Unrated") return <span className="risk-pill risk-unrated">Not rated</span>;
   return <span className={"risk-pill risk-" + risk.toLowerCase()}><ShieldCheck size={13} weight="bold" />{risk}</span>;
 }
 
@@ -387,7 +388,7 @@ function PoolExplorerPage({ onOpenPool, watchlist, onToggleWatch, pools, dataSta
   const [volume, setVolume] = useState("All");
   const [age, setAge] = useState("All");
   const filteredPools = useMemo(() => pools.filter((pool) => {
-    const matchesQuery = (pool.pair + " " + pool.dex).toLowerCase().includes(query.toLowerCase());
+    const matchesQuery = (pool.pair + " " + pool.dex + " " + (pool.address || "")).toLowerCase().includes(query.toLowerCase());
     const matchesDex = dex === "All" || pool.dex === dex;
     const numericLiquidity = Number(pool.liquidity.replace(/[$M]/g, ""));
     const matchesLiquidity = minLiquidity === "All" || numericLiquidity >= Number(minLiquidity);
@@ -868,7 +869,7 @@ export default function Dashboard() {
             </div>
           </div>
           <div className="workspace-controls">
-            {activePage !== "pool-detail" && (
+            {activePage !== "pool-detail" && activePage !== "overview" && (
               <div className="period-switch" aria-label="Time period">
                 {["24H", "7D", "30D"].map((value) => <button key={value} type="button" className={period === value ? "active" : ""} onClick={() => setPeriod(value)}>{value}</button>)}
               </div>
