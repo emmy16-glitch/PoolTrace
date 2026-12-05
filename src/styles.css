@@ -1,7 +1,7 @@
 :root {
   --font-display: "Space Grotesk";
   --font-body: "Inter";
-  --font-accent: "IBM Plex Mono";
+  --font-accent: "DM Mono";
   --bg: #070a13;
   --panel: #0e1422;
   --panel-raised: #121b2c;
@@ -31,7 +31,7 @@
 html {
   min-width: 320px;
   scroll-behavior: smooth;
-  background: #03040b;
+  background: var(--bg);
 }
 
 body {
