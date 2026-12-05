@@ -68,7 +68,7 @@ const PAGE_COPY = {
   explorer: ["Pool Explorer", "Search and compare live Solana liquidity pools"],
   radar: ["DEX Overview", "Compare liquidity and volume across DEXes in the loaded pool data"],
   trades: ["Trade Activity", "Inspect recent trades for a selected Solana pool"],
-  liquidity: ["Liquidity Events", "Verified liquidity additions and removals for supported Solana pools"],
+  liquidity: ["Liquidity Events", "Provider-reported liquidity additions and removals for supported Solana pools"],
   watchtower: ["Market Signals", "Transparent signals calculated from live pool metrics"],
   watchlist: ["Watchlist", "Your saved pools, refreshed from the data provider"],
   settings: ["Settings", "Data source and workspace preferences"]
@@ -491,7 +491,7 @@ function LiquidityEventRow({ event, pool }) {
           {isAdd ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
           {kindLabel}
         </span>
-        <small>{event.time}</small>
+        <small>{event.time}{event.blockNumber !== null ? " · Block " + event.blockNumber.toLocaleString() : ""}</small>
       </div>
       <div className="liquidity-event-value">
         <strong>{formatUsd(event.volumeUsd)}</strong>
@@ -636,7 +636,7 @@ function LiquidityEventsPanel({ pool }) {
             </button>
           </div>
 
-          {status === "loading" && <EmptyState title="Loading liquidity events" description="Requesting verified add/remove records from CoinGecko Pro." />}
+          {status === "loading" && <EmptyState title="Loading liquidity events" description="Requesting provider-reported add/remove records from CoinGecko Pro." />}
           {status === "error" && (
             <EmptyState
               title={error?.code === "PROVIDER_NOT_CONFIGURED" ? "Liquidity event provider not configured" : "Liquidity events could not be loaded"}
