@@ -41,7 +41,6 @@ import { WaveLogo, MiniSolanaMark } from "./BrandMark.jsx";
 import {
   fetchPoolOhlcv,
   fetchPoolTrades,
-  fetchSolanaPoolDetails,
   fetchSolanaPools,
   fetchSolanaPoolsByAddresses,
   formatAge,
@@ -211,6 +210,8 @@ function PoolTable({ pools, onOpenPool, watchlist = [], onToggleWatch }) {
                 className={"row-watch " + (watchlist.includes(pool.address) ? "is-saved" : "")}
                 type="button"
                 aria-label={(watchlist.includes(pool.address) ? "Remove " : "Add ") + pool.pair + " to watchlist"}
+                title={!watchlist.includes(pool.address) && watchlist.length >= 20 ? "Watchlist limit: 20 pools" : undefined}
+                disabled={!watchlist.includes(pool.address) && watchlist.length >= 20}
                 onClick={() => onToggleWatch(pool.address)}
               >
                 <Star size={15} weight={watchlist.includes(pool.address) ? "fill" : "regular"} />
@@ -461,22 +462,11 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
   const [detail, setDetail] = useState(pool);
   const [candles, setCandles] = useState([]);
   const [chartStatus, setChartStatus] = useState("loading");
-  const [detailStatus, setDetailStatus] = useState("loading");
   const isSaved = watchlist.includes(pool.address);
 
   useEffect(() => {
-    const controller = new AbortController();
-    setDetailStatus("loading");
-    fetchSolanaPoolDetails(pool.address, { signal: controller.signal })
-      .then((result) => {
-        setDetail(result);
-        setDetailStatus("ready");
-      })
-      .catch((error) => {
-        if (error.name !== "AbortError") setDetailStatus("error");
-      });
-    return () => controller.abort();
-  }, [pool.address]);
+    setDetail(pool);
+  }, [pool]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -575,7 +565,6 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
                 <div><span>Pool age</span><strong>{formatAge(detail.poolCreatedAt)}</strong></div>
                 <div><span>Pool address</span><strong className="address-value">{detail.address}</strong></div>
               </div>
-              {detailStatus === "error" && <p className="inline-error">Pool details could not be refreshed. Showing the pool data from the explorer result.</p>}
             </article>
           </div>
         </div>
@@ -871,9 +860,11 @@ export default function Dashboard() {
   };
 
   const toggleWatch = (address) => {
-    setWatchlist((current) => current.includes(address)
-      ? current.filter((item) => item !== address)
-      : [...current, address]);
+    setWatchlist((current) => {
+      if (current.includes(address)) return current.filter((item) => item !== address);
+      if (current.length >= 20) return current;
+      return [...current, address];
+    });
   };
 
   const refreshPools = () => setRefreshKey((key) => key + 1);
