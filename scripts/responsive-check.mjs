@@ -313,9 +313,20 @@ try {
       }
       if (
         await page.getByRole("button", { name: "Open WIF/SOL pool details" }).count() !== 1 ||
-        await page.getByRole("button", { name: "Add WIF/SOL to watchlist" }).count() !== 1
+        await page.getByRole("button", { name: "Add WIF/SOL to watchlist" }).count() !== 1 ||
+        await page.getByRole("button", { name: "Add WIF/SOL to comparison" }).count() !== 1
       ) {
         throw new Error(viewport.name + ": pool table actions are not exposed as accessible buttons.");
+      }
+      await page.getByRole("button", { name: "Add WIF/SOL to comparison" }).click();
+      await page.getByRole("heading", { name: "Cross-pool comparison" }).waitFor({ state: "visible" });
+      if (await page.locator(".compare-row").count() < 2) {
+        throw new Error(viewport.name + ": selected pool comparison did not render.");
+      }
+      await page.getByRole("button", { name: "Load more pools" }).click();
+      await page.getByText(/only previously loaded pool addresses/).waitFor({ state: "visible" });
+      if (await page.getByRole("button", { name: "Load more pools" }).count() !== 0) {
+        throw new Error(viewport.name + ": duplicate provider pages were not stopped.");
       }
       await page.locator(".pool-identity").filter({ hasText: "WIF/SOL" }).click();
       await page.getByRole("heading", { name: "WIF/SOL" }).waitFor({ state: "visible" });
@@ -347,6 +358,14 @@ try {
 
       await openSidebarPage(page, viewport, "Trade Activity");
       await page.locator(".trade-table-row").first().waitFor({ state: "visible" });
+      if (await page.locator(".trade-summary-grid > div").count() !== 4) {
+        throw new Error(viewport.name + ": advanced trade activity summary did not render.");
+      }
+      await page.locator(".trade-table-toolbar select").first().selectOption("buy");
+      if (await page.locator(".trade-table-row").count() !== 2) {
+        throw new Error(viewport.name + ": buy-side activity filter returned an unexpected row count.");
+      }
+      await page.locator(".trade-table-toolbar select").first().selectOption("all");
       if (viewport.name === "mobile-390") {
         await page.screenshot({ path: "artifacts/pooltrace-trades-mobile-390.png", fullPage: true });
       }
