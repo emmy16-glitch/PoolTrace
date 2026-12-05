@@ -38,7 +38,9 @@ This is the new, separately identifiable hackathon feature. The existing PoolTra
 - Current pool liquidity, 24-hour volume, base-token price, price change, age, and transaction counts when supplied by the provider
 - Pool-specific historical price and volume charts from real OHLCV candles
 - Pool-specific recent trade feed with wallet addresses and Solscan transaction links
-- Provider-reported liquidity additions and removals for supported PumpSwap and Meteora DAMM v2 pools through CoinGecko Pro API
+- Provider-reported liquidity additions and removals for supported PumpSwap and Meteora DAMM v2 pools through CoinGecko API
+- Cross-pool Liquidity Radar scanning up to 10 supported pools and up to 50 recent events per pool
+- Large-removal observations and possible same-sender remove-then-add sequences with Solscan evidence links
 - Event filters by add/remove type and minimum USD value
 - Cursor-based liquidity-event pagination
 - DEX liquidity and volume summaries calculated from the pools currently returned by the API
@@ -55,7 +57,8 @@ This is the new, separately identifiable hackathon feature. The existing PoolTra
 - Liquidity-event support is currently limited to Solana PumpSwap and Meteora DAMM v2 pools. Other DEXes are shown as unsupported; swap transactions are never relabelled as LP add/remove events.
 - CoinGecko liquidity-event history is available from May 2026 onward.
 - Liquidity event amounts are positive token quantities; the event `kind` field determines whether liquidity was added or removed.
-- Risk scores, holder analytics, AI insights, and cross-pool LP event detection are not shown because they are not currently backed by a verified data source.
+- Beneficial LP identity, wallet clustering, and common LP ownership are not inferred. Liquidity Radar reports same transaction-sender patterns only; it does not prove that the same LP or funds moved between pools.
+- AI insights, exploit detection, and automated security scores are not shown because no validated model or security-audit source is integrated.
 - Market signals are threshold-based observations, not security audits or exploit detections.
 - Historical TVL snapshots are not currently available in PoolTrace.
 
@@ -124,6 +127,6 @@ Freshness policy: stale fallback is limited to the top-pool list, search results
 - Liquidity concentration reports the largest-pool share, top-five share, and HHI across the currently loaded pool result set only. It is not a Solana-wide concentration estimate or a safety score.
 - Trade Activity summarizes the returned trade sample, separates buy and sell records, shows volume coverage, and supports side and size filters plus newest/largest sorting. Sample totals are not represented as complete market totals.
 - Vercel rewrites /app and nested /app/* requests to /index.html for BrowserRouter refresh support. API routes remain outside these rewrite patterns.
-- The supplied CoinGecko credential is stored as a sensitive Production-only COINGECKO_API_KEY environment variable. The serverless route remains the only consumer of this secret.
+- A sensitive Preview-only COINGECKO_API_KEY environment variable is configured for the work/pooltrace-hardening branch. The credential is consumed only by the serverless route; Production settings are not changed by this branch.
 
-These additions are implemented on the isolated hardening branch. They have not been deployed or merged.
+These additions are implemented on the isolated hardening branch. They have not been merged into main or deployed to Production.
