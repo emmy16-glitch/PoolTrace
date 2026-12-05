@@ -9,7 +9,7 @@ PoolTrace is a Solana DEX pool analytics dashboard built around live market data
 - Current pool liquidity, 24-hour volume, base-token price, price change, age, and transaction counts when supplied by the provider
 - Pool-specific historical price and volume charts from real OHLCV candles
 - Pool-specific recent trade feed with wallet addresses and Solscan transaction links
-- Liquidity additions and removals for supported PumpSwap and Meteora DAMM v2 pools through CoinGecko Pro API
+- Provider-reported liquidity additions and removals for supported PumpSwap and Meteora DAMM v2 pools through CoinGecko Pro API
 - Event filters by add/remove type and minimum USD value
 - Cursor-based liquidity-event pagination
 - DEX liquidity and volume summaries calculated from the pools currently returned by the API
