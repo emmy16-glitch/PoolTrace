@@ -284,18 +284,21 @@ try {
       heading: Boolean(document.querySelector("#hero-title")?.getBoundingClientRect().height),
       launch: Boolean(document.querySelector(".primary-button")?.getBoundingClientRect().height),
       featureCount: document.querySelectorAll(".feature-item").length,
-      hasDemoVideo: /demo video/i.test(document.querySelector(".hero-actions")?.textContent || ""),
-      dataSourceLink: [...document.querySelectorAll(".desktop-nav a, .hero-actions a")].some((link) => /data source/i.test(link.textContent || "")),
+      methodologyLink: [...document.querySelectorAll(".desktop-nav a, .mobile-nav a")].some((link) => link.getAttribute("href") === "#methodology"),
+      methodologySection: Boolean(document.querySelector("#methodology")),
       coinGeckoCredit: [...document.querySelectorAll(".hero-data-credit a")].some((link) =>
         link.textContent?.trim() === "Data by CoinGecko API" && link.href === "https://www.coingecko.com/en/api"
+      ),
+      featureTextFits: [...document.querySelectorAll(".feature-copy")].every((copy) =>
+        copy.scrollWidth <= copy.clientWidth + 1
       )
     }));
-    if (!landing.heading || !landing.launch || landing.featureCount !== 4 || !landing.hasDemoVideo || landing.dataSourceLink || !landing.coinGeckoCredit) {
-      throw new Error(viewport.name + ": landing page contains missing or unsupported content " + JSON.stringify(landing));
+    if (!landing.heading || !landing.launch || landing.featureCount !== 4 || !landing.methodologyLink || !landing.methodologySection || !landing.coinGeckoCredit || !landing.featureTextFits) {
+      throw new Error(viewport.name + ": landing page contains missing content or overflowing feature copy " + JSON.stringify(landing));
     }
     if (viewport.mobile) {
       await page.locator(".mobile-menu-button").click();
-      await page.locator(".mobile-nav .demo-video-placeholder").waitFor({ state: "visible" });
+      await page.locator('.mobile-nav a[href="#methodology"]').waitFor({ state: "visible" });
       await page.locator(".mobile-menu-button").click();
     }
     await assertNoOverflow(page, viewport, "landing");
@@ -310,6 +313,9 @@ try {
     const workspaceCredit = page.locator(".workspace-data-credit");
     if (await workspaceCredit.textContent() !== "Data by CoinGecko API ↗" || !(await workspaceCredit.getAttribute("href"))?.includes("coingecko.com/en/api")) {
       throw new Error(viewport.name + ": persistent CoinGecko data attribution is missing.");
+    }
+    if (await page.locator(".sidebar-nav-group").count() !== 4 || await page.locator(".sidebar-link").count() !== 9) {
+      throw new Error(viewport.name + ": grouped workspace navigation is incomplete.");
     }
 
     const overview = await page.evaluate(() => {
@@ -360,6 +366,17 @@ try {
         await page.getByRole("button", { name: "Add WIF/SOL to comparison" }).count() !== 1
       ) {
         throw new Error(viewport.name + ": pool table actions are not exposed as accessible buttons.");
+      }
+      if (viewport.mobile) {
+        const poolCard = page.locator(".pool-table-row").first();
+        const layout = await poolCard.evaluate((element) => ({
+          width: element.clientWidth,
+          scrollWidth: element.scrollWidth,
+          columns: getComputedStyle(element).gridTemplateColumns
+        }));
+        if (layout.scrollWidth > layout.width + 1 || !layout.columns.includes(" ")) {
+          throw new Error(viewport.name + ": pool comparison cards overflow or failed to collapse into a mobile grid " + JSON.stringify(layout));
+        }
       }
       await page.getByRole("heading", { name: "Liquidity concentration" }).waitFor({ state: "visible" });
       if (viewport.name === "desktop-1536") {
