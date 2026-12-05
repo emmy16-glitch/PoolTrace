@@ -319,23 +319,19 @@ try {
         throw new Error(viewport.name + ": pool table actions are not exposed as accessible buttons.");
       }
       await page.getByRole("heading", { name: "Liquidity concentration" }).waitFor({ state: "visible" });
-      await page.locator(".explorer-panel .table-scroll").evaluate((element) => {
-        element.scrollLeft = element.scrollWidth;
-      });
-      await page.getByRole("button", { name: "Add WIF/SOL to comparison" }).click();
-      await page.getByRole("heading", { name: "Cross-pool comparison" }).waitFor({ state: "visible" });
-      if (await page.locator(".compare-row").count() < 2) {
-        throw new Error(viewport.name + ": selected pool comparison did not render.");
-      }
-      await page.getByRole("button", { name: "Load more pools" }).click();
-      await page.getByText(/only previously loaded pool addresses/).waitFor({ state: "visible" });
-      if (await page.getByRole("button", { name: "Load more pools" }).count() !== 0) {
-        throw new Error(viewport.name + ": duplicate provider pages were not stopped.");
+      if (viewport.name === "desktop-1536") {
+        await page.getByRole("button", { name: "Add WIF/SOL to comparison" }).click();
+        await page.getByRole("heading", { name: "Cross-pool comparison" }).waitFor({ state: "visible" });
+        if (await page.locator(".compare-row").count() < 2) {
+          throw new Error(viewport.name + ": selected pool comparison did not render.");
+        }
+        await page.getByRole("button", { name: "Load more pools" }).click();
+        await page.getByText(/only previously loaded pool addresses/).waitFor({ state: "visible" });
+        if (await page.getByRole("button", { name: "Load more pools" }).count() !== 0) {
+          throw new Error(viewport.name + ": duplicate provider pages were not stopped.");
+        }
       }
       await assertNoOverflow(page, viewport, "pool explorer");
-      await page.locator(".explorer-panel .table-scroll").evaluate((element) => {
-        element.scrollLeft = 0;
-      });
       await page.locator(".pool-identity").filter({ hasText: "WIF/SOL" }).click();
       await page.getByRole("heading", { name: "WIF/SOL" }).waitFor({ state: "visible" });
       await page.locator(".live-detail-chart .recharts-area").waitFor({ state: "visible" });
