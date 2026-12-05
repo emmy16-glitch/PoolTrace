@@ -360,7 +360,7 @@ try {
 
       await openSidebarPage(page, viewport, "Trade Activity");
       await page.locator(".trade-table-row").first().waitFor({ state: "visible" });
-      if (await page.locator(".trade-summary-grid > div").count() !== 4) {
+      if (await page.locator(".trade-summary-grid > div").count() !== 5) {
         throw new Error(viewport.name + ": advanced trade activity summary did not render.");
       }
       await page.locator(".trade-table-toolbar select").first().selectOption("buy");
