@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fetchSolanaPools } from "../src/services/geckoTerminal.js";
+import { fetchSolanaDexes, fetchSolanaPools, fetchSolanaPoolsByDex } from "../src/services/geckoTerminal.js";
 
 const originalFetch = global.fetch;
 const originalNow = Date.now;
@@ -108,4 +108,38 @@ test("does not serve cached trades as if they were current", async () => {
     (error) => error.status === 503
   );
   assert.equal(calls, 4);
+});
+
+
+test("discovers Solana DEX identifiers and fetches per-DEX pages through the same-origin API", async () => {
+  const requested = [];
+  global.fetch = async (url) => {
+    const parsed = new URL(url, "https://pooltrace.test");
+    requested.push(parsed);
+    if (parsed.pathname.endsWith("/dexes")) {
+      return jsonResponse(200, {
+        data: [
+          { id: "pumpswap", attributes: { name: "PumpSwap" } },
+          { id: "meteora_damm_v2", attributes: { name: "Meteora DAMM v2" } }
+        ]
+      });
+    }
+    return jsonResponse(200, { data: [], included: [] });
+  };
+
+  const dexes = await fetchSolanaDexes();
+  assert.deepEqual(dexes.dexes.map((dex) => dex.id), ["pumpswap", "meteora_damm_v2"]);
+  const pools = await fetchSolanaPoolsByDex("meteora_damm_v2", { page: 3, sort: "h24_tx_count_desc" });
+  assert.deepEqual(pools.pools, []);
+  assert.equal(requested[0].pathname, "/api/gecko/networks/solana/dexes");
+  assert.equal(requested[1].pathname, "/api/gecko/networks/solana/dexes/meteora_damm_v2/pools");
+  assert.equal(requested[1].searchParams.get("page"), "3");
+  assert.equal(requested[1].searchParams.get("sort"), "h24_tx_count_desc");
+});
+
+test("rejects invalid DEX identifiers before making a request", async () => {
+  let calls = 0;
+  global.fetch = async () => { calls += 1; return jsonResponse(200, { data: [] }); };
+  await assert.rejects(() => fetchSolanaPoolsByDex("../pools"));
+  assert.equal(calls, 0);
 });
