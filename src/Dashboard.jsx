@@ -1987,7 +1987,7 @@ export default function Dashboard() {
             <div className="workspace-heading"><span className="workspace-overline">POOLTRACE / SOLANA WORKSPACE</span><h1>{title}</h1><p>{subtitle}</p></div>
           </div>
           <div className="workspace-controls">
-            <a className="workspace-data-credit" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Built with CoinGecko API ↗</a>
+            <a className="workspace-data-credit" href="https://docs.coingecko.com/reference/introduction" target="_blank" rel="noreferrer">Built with CoinGecko API ↗</a>
             <div className="chain-select"><MiniSolanaMark className="chain-solana-mark" />Solana</div>
             <button className="header-refresh" type="button" onClick={refreshPools} aria-label="Refresh live pool data"><ArrowClockwise size={16} /> Refresh</button>
           </div>
