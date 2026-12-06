@@ -78,9 +78,32 @@ function buildUpstreamUrl(pathParts, query) {
     return { url };
   }
 
-  if (parts[0] !== "networks" || parts[1] !== "solana" || parts[2] !== "pools") {
+  if (parts[0] !== "networks" || parts[1] !== "solana") {
     return { error: "UNSUPPORTED_ENDPOINT" };
   }
+
+  if (parts.length === 3 && parts[2] === "dexes") {
+    const page = validPage(first(query.page));
+    if (!page) return { error: "INVALID_PAGE" };
+    const url = new URL("/networks/solana/dexes", GECKO_TERMINAL_BASE_URL);
+    url.searchParams.set("page", String(page));
+    return { url };
+  }
+
+  if (parts.length === 5 && parts[2] === "dexes" && parts[4] === "pools") {
+    const dexId = parts[3];
+    const page = validPage(first(query.page));
+    const sort = String(first(query.sort) || "h24_volume_usd_desc");
+    if (!/^[a-z0-9_]{2,64}$/u.test(dexId)) return { error: "INVALID_DEX_ID" };
+    if (!page || !["h24_volume_usd_desc", "h24_tx_count_desc"].includes(sort)) return { error: "INVALID_DEX_QUERY" };
+    const url = new URL("/networks/solana/dexes/" + dexId + "/pools", GECKO_TERMINAL_BASE_URL);
+    url.searchParams.set("include", "base_token,quote_token,dex");
+    url.searchParams.set("sort", sort);
+    url.searchParams.set("page", String(page));
+    return { url };
+  }
+
+  if (parts[2] !== "pools") return { error: "UNSUPPORTED_ENDPOINT" };
 
   if (parts.length === 3) {
     const page = validPage(first(query.page));
@@ -174,6 +197,8 @@ export default async function geckoProxyHandler(request, response) {
       INVALID_SEARCH_QUERY: "A search query between 1 and 100 characters is required.",
       INVALID_PAGE: "The provider page must be an integer between 1 and 10.",
       INVALID_POOL_QUERY: "Only supported Solana pool-list queries are available.",
+      INVALID_DEX_ID: "The Solana DEX identifier is invalid.",
+      INVALID_DEX_QUERY: "The Solana DEX page or sort option is invalid.",
       INVALID_POOL_ADDRESSES: "Provide between 1 and 20 valid Solana pool addresses.",
       INVALID_POOL_ADDRESS: "A valid Solana pool address is required.",
       INVALID_TIMEFRAME: "The OHLCV timeframe is not supported.",
