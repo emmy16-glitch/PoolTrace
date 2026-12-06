@@ -1,4 +1,4 @@
-import { assessPoolDataQuality, buildPoolQualityReport } from "./poolQuality.js";
+import { assessPoolDataQuality, buildPoolQualityReport, getRankablePools } from "./poolQuality.js";
 
 export const MARKET_SIGNAL_THRESHOLDS = Object.freeze({
   priceMovePct: 10,
@@ -239,10 +239,15 @@ export function summarizeTradeActivity(trades = []) {
 
 export function buildPoolConcentration(pools = []) {
   const records = Array.isArray(pools) ? pools : [];
-  const eligible = records
+  const rankableRecords = getRankablePools(records);
+  const eligible = rankableRecords
+    .filter((pool) => finite(pool?.liquidityUsd) && pool.liquidityUsd > 0)
+    .sort((a, b) => b.liquidityUsd - a.liquidityUsd);
+  const rawEligible = records
     .filter((pool) => finite(pool?.liquidityUsd) && pool.liquidityUsd > 0)
     .sort((a, b) => b.liquidityUsd - a.liquidityUsd);
   const totalLiquidityUsd = eligible.reduce((sum, pool) => sum + pool.liquidityUsd, 0);
+  const rawTotalLiquidityUsd = rawEligible.reduce((sum, pool) => sum + pool.liquidityUsd, 0);
   const shares = totalLiquidityUsd > 0
     ? eligible.map((pool) => (pool.liquidityUsd / totalLiquidityUsd) * 100)
     : [];
@@ -253,14 +258,28 @@ export function buildPoolConcentration(pools = []) {
       ? orderedLiquidity[middle]
       : (orderedLiquidity[middle - 1] + orderedLiquidity[middle]) / 2
     : null;
-
   const topPoolSharePct = shares[0] ?? null;
+  const rawTopPool = rawEligible[0] || null;
+  const rawTopPoolSharePct = rawTotalLiquidityUsd > 0 && rawTopPool
+    ? (rawTopPool.liquidityUsd / rawTotalLiquidityUsd) * 100
+    : null;
+  const rawTopPoolAnomalous = rawTopPool
+    ? !assessPoolDataQuality(rawTopPool).rankable
+    : false;
+
   return {
     poolCount: records.length,
+    rankablePoolCount: rankableRecords.length,
+    excludedAnomalousCount: records.length - rankableRecords.length,
     tvlPoolCount: eligible.length,
     totalLiquidityUsd: totalLiquidityUsd > 0 ? totalLiquidityUsd : null,
+    rawTotalLiquidityUsd: rawTotalLiquidityUsd > 0 ? rawTotalLiquidityUsd : null,
     medianLiquidityUsd,
     topPoolSharePct,
+    rawTopPoolSharePct,
+    rawTopPool,
+    rawTopPoolAnomalous,
+    rawConcentrationWarning: rawTopPoolSharePct !== null && rawTopPoolSharePct >= 90,
     topFiveSharePct: shares.length
       ? shares.slice(0, 5).reduce((sum, share) => sum + share, 0)
       : null,
