@@ -59,7 +59,9 @@ function consumeScanBudget(request, address, now = Date.now()) {
   const bucket = !current || now - current.startedAt >= SCAN_WINDOW_MS
     ? { startedAt: now, addresses: new Set() }
     : current;
-  bucket.addresses.add(address);
+  const alreadyScanned = bucket.addresses.has(address);
+  const allowed = alreadyScanned || bucket.addresses.size < SCAN_POOL_LIMIT;
+  if (allowed) bucket.addresses.add(address);
   scanBuckets.set(key, bucket);
 
   if (scanBuckets.size > 2_000) {
@@ -69,7 +71,7 @@ function consumeScanBudget(request, address, now = Date.now()) {
   }
 
   return {
-    allowed: bucket.addresses.size <= SCAN_POOL_LIMIT,
+    allowed,
     limit: SCAN_POOL_LIMIT,
     remaining: Math.max(0, SCAN_POOL_LIMIT - bucket.addresses.size),
     resetAt: bucket.startedAt + SCAN_WINDOW_MS
