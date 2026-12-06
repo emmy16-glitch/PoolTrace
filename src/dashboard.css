@@ -4915,3 +4915,19 @@
   font-size: 9px;
   line-height: 1.45;
 }
+
+.radar-discovery-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 14px;
+}
+.radar-discovery-summary span {
+  padding: 7px 9px;
+  border: 1px solid rgba(132, 144, 180, .18);
+  border-radius: 8px;
+  background: rgba(20, 24, 43, .55);
+  color: #aeb7d0;
+  font-size: 9px;
+}
+.radar-discovery-summary .radar-excluded-note { color: #f1a59b; }
