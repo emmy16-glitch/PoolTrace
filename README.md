@@ -85,7 +85,7 @@ The public endpoint is rate limited. The dashboard caches responses in memory an
 - Event history begins in May 2026.
 - Supports add/remove filters, minimum USD value, and cursor pagination.
 
-The API key is read only by the serverless route from `COINGECKO_API_KEY`. It is never bundled into the browser. Configure it in Vercel Project Settings → Environment Variables for the environments where the API route will run. The `.env.example` file documents the variable name; do not commit a real key.
+The API key is read only by the serverless route from `COINGECKO_API_KEY`. It is never bundled into the browser. Configure it in Vercel Project Settings → Environment Variables for the environments where the API route will run. The `.env.example` file documents the variable name; do not commit a real key. The paid liquidity-event route enforces per-client request and distinct-pool scan budgets, coalesces identical upstream requests, and uses a five-minute shared response cache.
 
 
 ## How CoinGecko API is used
@@ -96,7 +96,7 @@ CoinGecko data is part of the product workflow, not a decorative price feed:
 - CoinGecko Onchain API supplies the add/remove liquidity-event records used by Liquidity Events and the new cross-pool Liquidity Radar.
 - Liquidity Radar uses event direction, USD event value, timestamp, transaction sender, transaction hash, and pool address to create transparent monitoring observations and a reviewable evidence timeline.
 - Protected Analyst+ requests pass through Vercel serverless functions. API keys are server-side only and are never exposed in browser bundles or committed to Git.
-- CoinGecko attribution is visible in the landing page and workspace header and links to the official API page.
+- The required attribution appears as **“Built with CoinGecko API”** on the landing page and in the workspace header, with both links pointing to the [official CoinGecko API documentation](https://docs.coingecko.com/reference/introduction).
 
 ## How Solana is used
 
