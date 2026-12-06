@@ -63,6 +63,7 @@ import {
   summarizeTradeActivity
 } from "./services/marketSignals.js";
 import { assessPoolDataQuality, buildPoolQualityReport, getRankablePools } from "./services/poolQuality.js";
+import { verifySolanaEvidence } from "./services/solanaVerification.js";
 import {
   buildLiquidityIntelligence,
   buildLiquidityRadarCsv,
@@ -1264,6 +1265,61 @@ function LiquidityEventsPanel({ pool }) {
   );
 }
 
+
+function SolanaAccountVerification({ poolAddress }) {
+  const [status, setStatus] = useState("idle");
+  const [account, setAccount] = useState(null);
+  const [error, setError] = useState("");
+
+  const verify = async () => {
+    setStatus("loading");
+    setError("");
+    try {
+      const result = await verifySolanaEvidence({ poolAddress });
+      setAccount(result.poolAccount);
+      setStatus("ready");
+    } catch (requestError) {
+      setError(requestError.message || "The Solana RPC could not verify this pool account.");
+      setStatus("error");
+    }
+  };
+
+  return (
+    <article className="dashboard-panel solana-verification-panel">
+      <PanelHeading
+        title="Solana account verification"
+        subtitle="Read-only mainnet RPC check, separate from provider-reported market data."
+      />
+      {status === "idle" && (
+        <button className="outline-button" type="button" onClick={verify}>
+          <Database size={14} /> Verify pool account on Solana
+        </button>
+      )}
+      {status === "loading" && <p className="source-note">Checking account existence and owner on Solana mainnet…</p>}
+      {status === "error" && (
+        <div className="inline-error" role="status">
+          {error}
+          <button className="text-action" type="button" onClick={verify}>Retry</button>
+        </div>
+      )}
+      {status === "ready" && account && (
+        <div className="solana-verification-result">
+          <span className={account.exists ? "verification-state is-verified" : "verification-state is-unavailable"}>
+            {account.exists ? "Account exists on Solana mainnet" : "Account not found at verification time"}
+          </span>
+          <div><span>RPC context slot</span><strong>{account.slot?.toLocaleString("en-US") || "—"}</strong></div>
+          <div><span>Account owner</span><strong className="verification-owner">{account.owner || "—"}</strong></div>
+          <div><span>Lamports</span><strong>{account.lamports?.toLocaleString("en-US") ?? "—"}</strong></div>
+          <div><span>Executable account</span><strong>{account.executable === null ? "—" : account.executable ? "Yes" : "No"}</strong></div>
+          <a href={"https://solscan.io/account/" + encodeURIComponent(poolAddress)} target="_blank" rel="noreferrer">Inspect account on Solscan ↗</a>
+          <button className="text-action" type="button" onClick={verify}>Refresh verification</button>
+        </div>
+      )}
+      <p className="data-quality-footnote">An account-existence and owner check does not establish that a pool is safe, identify beneficial LP owners, or replace DEX-program validation.</p>
+    </article>
+  );
+}
+
 function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
   const [activeTab, setActiveTab] = useState("Overview");
   const [chartMetric, setChartMetric] = useState("Price");
@@ -1400,6 +1456,7 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
                 <div><span>Pool address</span><strong className="address-value">{detail.address}</strong></div>
               </div>
             </article>
+            <SolanaAccountVerification poolAddress={detail.address} />
           </div>
         </div>
       ) : activeTab === "Trades" ? (
