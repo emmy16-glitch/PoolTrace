@@ -85,7 +85,7 @@ The public endpoint is rate limited. The dashboard caches responses in memory an
 - Event history begins in May 2026.
 - Supports add/remove filters, minimum USD value, and cursor pagination.
 
-The API key is read only by the serverless route from `COINGECKO_API_KEY`. It is never bundled into the browser. Configure it in Vercel Project Settings → Environment Variables for the environments where the API route will run. The `.env.example` file documents the variable name; do not commit a real key. The paid liquidity-event route enforces per-client request and distinct-pool scan budgets, coalesces identical upstream requests, and uses a five-minute shared response cache.
+The API key is read only by the serverless route from `COINGECKO_API_KEY`. It is never bundled into the browser. Configure it in Vercel Project Settings → Environment Variables for the environments where the API route will run. The `.env.example` file documents the variable name; do not commit a real key. The paid liquidity-event route is protected by a Vercel Firewall rule (30 GET requests per source IP per 60 seconds), an additional server-side distinct-pool scan budget (20 pools per client per five minutes), request coalescing, and a five-minute shared response cache.
 
 
 ## How CoinGecko API is used
