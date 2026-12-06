@@ -24,8 +24,9 @@ function header(request, name) {
 }
 
 function clientKey(request) {
-  return (header(request, "x-forwarded-for").split(",")[0].trim() ||
-    header(request, "x-real-ip").trim() || "unknown").slice(0, 96);
+  const forwarded = String(header(request, "x-forwarded-for") || "").split(",")[0].trim();
+  const realIp = String(header(request, "x-real-ip") || "").trim();
+  return (forwarded || realIp || "unknown").slice(0, 96);
 }
 
 function consumeBudget(request, now = Date.now()) {
