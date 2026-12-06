@@ -4946,3 +4946,25 @@
   border-radius: 7px;
   background: rgba(17, 20, 39, .55);
 }
+
+.radar-rpc-verification {
+  display: inline-flex;
+  min-width: 0;
+}
+.radar-rpc-verification button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #a98af4;
+  cursor: pointer;
+  font-size: 9px;
+  text-align: left;
+}
+.radar-rpc-verification button:hover { color: #d5c3ff; text-decoration: underline; }
+.radar-rpc-verification small {
+  color: #aab4cb;
+  font-size: 9px;
+  line-height: 1.45;
+}
+.radar-rpc-verification .is-verified { color: #63d6ad; }
+.radar-rpc-verification .is-unavailable { color: #e7a39b; }
