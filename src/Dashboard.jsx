@@ -1096,6 +1096,7 @@ function LiquidityEventRow({ event, pool }) {
 function LiquidityEventsPanel({ pool }) {
   const [kind, setKind] = useState("all");
   const [minimumUsd, setMinimumUsd] = useState("0");
+  const [dateRange, setDateRange] = useState("all");
   const [events, setEvents] = useState([]);
   const [nextCursor, setNextCursor] = useState(null);
   const [status, setStatus] = useState("loading");
@@ -1105,7 +1106,22 @@ function LiquidityEventsPanel({ pool }) {
   const [fetchedAt, setFetchedAt] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const supported = isLiquidityEventsSupported(pool);
-  const datedEvents = events.filter((event) => Number.isFinite(event.timestamp));
+  const filteredEvents = useMemo(() => {
+    const rangeMs = dateRange === "24h" ? 24 * 60 * 60 * 1000
+      : dateRange === "7d" ? 7 * 24 * 60 * 60 * 1000
+        : dateRange === "30d" ? 30 * 24 * 60 * 60 * 1000
+          : null;
+    if (rangeMs === null) return events;
+    const cutoff = Date.now() - rangeMs;
+    return events.filter((event) => Number.isFinite(event.timestamp) && event.timestamp >= cutoff);
+  }, [events, dateRange]);
+  const datedEvents = filteredEvents.filter((event) => Number.isFinite(event.timestamp));
+  const timeZoneLabel = Intl.DateTimeFormat().resolvedOptions().timeZone || "Local timezone";
+  const eventRangeLabel = datedEvents.length
+    ? new Date(Math.min(...datedEvents.map((event) => event.timestamp))).toLocaleDateString() +
+      " – " +
+      new Date(Math.max(...datedEvents.map((event) => event.timestamp))).toLocaleDateString()
+    : "No timestamped events in this range";
 
   useEffect(() => {
     if (!supported) {
@@ -1212,6 +1228,16 @@ function LiquidityEventsPanel({ pool }) {
               </select>
               <CaretDown size={13} />
             </label>
+            <label className="filter-select">
+              <span>Time range</span>
+              <select value={dateRange} onChange={(event) => setDateRange(event.target.value)}>
+                <option value="all">All loaded events</option>
+                <option value="24h">Past 24 hours</option>
+                <option value="7d">Past 7 days</option>
+                <option value="30d">Past 30 days</option>
+              </select>
+              <CaretDown size={13} />
+            </label>
             <button className="outline-button" type="button" disabled={loadingMore} onClick={() => setRefreshKey((value) => value + 1)}>
               <ArrowClockwise size={14} /> Refresh events
             </button>
@@ -1244,9 +1270,19 @@ function LiquidityEventsPanel({ pool }) {
           )}
           {status === "ready" && (
             <>
-              <div className="liquidity-event-list">
-                {events.map((event) => <LiquidityEventRow key={event.id} event={event} pool={pool} />)}
+              <div className="liquidity-events-meta">
+                <span>{filteredEvents.length} shown · {events.length} events loaded</span>
+                <span>Loaded range: {eventRangeLabel}</span>
+                <span>Timezone: {timeZoneLabel}</span>
+                <span>{nextCursor ? "More provider history available" : "No next page reported"}</span>
               </div>
+              {filteredEvents.length ? (
+                <div className="liquidity-event-list">
+                  {filteredEvents.map((event) => <LiquidityEventRow key={event.id} event={event} pool={pool} />)}
+                </div>
+              ) : (
+                <EmptyState title="No events in this time range" description="The selected range is applied to records loaded so far. Load another provider page or choose a wider range." icon={Waves} />
+              )}
               {paginationError && <p className="inline-error">{paginationError} Refresh the event list to restart pagination.</p>}
               {nextCursor && (
                 <div className="liquidity-load-more">
