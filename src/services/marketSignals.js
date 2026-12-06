@@ -246,12 +246,20 @@ export function buildPoolConcentration(pools = []) {
   const shares = totalLiquidityUsd > 0
     ? eligible.map((pool) => (pool.liquidityUsd / totalLiquidityUsd) * 100)
     : [];
+  const orderedLiquidity = eligible.map((pool) => pool.liquidityUsd).sort((a, b) => a - b);
+  const middle = Math.floor(orderedLiquidity.length / 2);
+  const medianLiquidityUsd = orderedLiquidity.length
+    ? orderedLiquidity.length % 2
+      ? orderedLiquidity[middle]
+      : (orderedLiquidity[middle - 1] + orderedLiquidity[middle]) / 2
+    : null;
 
   const topPoolSharePct = shares[0] ?? null;
   return {
     poolCount: records.length,
     tvlPoolCount: eligible.length,
     totalLiquidityUsd: totalLiquidityUsd > 0 ? totalLiquidityUsd : null,
+    medianLiquidityUsd,
     topPoolSharePct,
     topFiveSharePct: shares.length
       ? shares.slice(0, 5).reduce((sum, share) => sum + share, 0)
