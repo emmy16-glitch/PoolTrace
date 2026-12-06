@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { resetGeckoTerminalCacheForTests } from "../src/services/geckoTerminal.js";
 import {
   buildLiquidityIntelligence,
   discoverSupportedLiquidityPools,
@@ -225,6 +226,7 @@ test("neutralizes spreadsheet formulas in untrusted CSV text fields", async () =
 
 test("continues DEX pagination when a page repeats pools already discovered", async () => {
   const originalFetch = global.fetch;
+  resetGeckoTerminalCacheForTests();
   const requested = [];
   const firstAddress = "So11111111111111111111111111111111111111112";
   const secondAddress = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
@@ -262,11 +264,13 @@ test("continues DEX pagination when a page repeats pools already discovered", as
     assert.ok(requested.some((url) => url.pathname.includes("/dexes/pumpswap/pools") && url.searchParams.get("page") === "3"));
   } finally {
     global.fetch = originalFetch;
+    resetGeckoTerminalCacheForTests();
   }
 });
 
 test("discovers supported pools from paginated PumpSwap and Meteora DEX feeds", async () => {
   const originalFetch = global.fetch;
+  resetGeckoTerminalCacheForTests();
   const requested = [];
   const pumpAddress = "So11111111111111111111111111111111111111112";
   const meteoraAddress = "11111111111111111111111111111111";
@@ -303,5 +307,6 @@ test("discovers supported pools from paginated PumpSwap and Meteora DEX feeds", 
     assert.ok(requested.some((url) => url.searchParams.get("page") === "2"));
   } finally {
     global.fetch = originalFetch;
+    resetGeckoTerminalCacheForTests();
   }
 });
