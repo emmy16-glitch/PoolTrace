@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildLiquidityIntelligence,
+  discoverSupportedLiquidityPools,
   scanSupportedPoolLiquidityEvents
 } from "../src/services/liquidityIntelligence.js";
 
@@ -214,4 +215,46 @@ test("neutralizes spreadsheet formulas in untrusted CSV text fields", async () =
   }]);
   assert.ok(csv.includes("\"'=HYPERLINK"));
   assert.ok(csv.includes("\"'@SUM"));
+});
+
+
+test("discovers supported pools from paginated PumpSwap and Meteora DEX feeds", async () => {
+  const originalFetch = global.fetch;
+  const requested = [];
+  const pumpAddress = "So11111111111111111111111111111111111111112";
+  const meteoraAddress = "11111111111111111111111111111111";
+  global.fetch = async (url) => {
+    const parsed = new URL(url, "https://pooltrace.test");
+    requested.push(parsed);
+    const parts = parsed.pathname.split("/");
+    const dexId = parts[6];
+    const isFirstPage = parsed.searchParams.get("page") === "1";
+    const address = dexId === "pumpswap" ? pumpAddress : meteoraAddress;
+    return {
+      ok: true,
+      headers: { get: () => null },
+      async json() {
+        return {
+          data: isFirstPage ? [{
+            id: "solana_" + address,
+            attributes: { address, name: "TEST/SOL", reserve_in_usd: "50000", volume_usd: { h24: "100000" } },
+            relationships: { dex: { data: { id: dexId } } }
+          }] : [],
+          included: []
+        };
+      }
+    };
+  };
+
+  try {
+    const result = await discoverSupportedLiquidityPools({ pagesPerDex: 2 });
+    assert.equal(result.candidatePoolCount, 2);
+    assert.equal(result.rankablePoolCount, 2);
+    assert.equal(result.anomalousPoolCount, 0);
+    assert.equal(result.pagesScanned, 4);
+    assert.deepEqual(new Set(requested.map((url) => url.pathname.split("/")[6])), new Set(["pumpswap", "meteora_damm_v2"]));
+    assert.ok(requested.some((url) => url.searchParams.get("page") === "2"));
+  } finally {
+    global.fetch = originalFetch;
+  }
 });
