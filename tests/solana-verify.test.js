@@ -68,6 +68,16 @@ test("enforces a bounded per-client RPC request budget", async () => {
   assert.equal(calls, 1);
 });
 
+test("accepts array-valued forwarded IP headers without crashing", async () => {
+  global.fetch = async () => rpcResponse({ context: { slot: 200 }, value: null });
+  const req = request({ pool: VALID_POOL });
+  req.headers["x-forwarded-for"] = ["198.51.100.7"];
+  const result = response();
+  await verifyHandler(req, result);
+  assert.equal(result.statusCode, 200);
+  assert.equal(result.body.data.poolAccount.slot, 200);
+});
+
 test("requires at least one valid pool address or transaction signature", async () => {
   global.fetch = async () => { throw new Error("RPC must not be called."); };
   const missing = response();
