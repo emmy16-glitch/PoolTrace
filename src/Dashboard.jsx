@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   Area,
   AreaChart,
@@ -41,6 +42,8 @@ import { WaveLogo, MiniSolanaMark } from "./BrandMark.jsx";
 import {
   fetchPoolOhlcv,
   fetchPoolTrades,
+  fetchSolanaPoolDetails,
+  isValidSolanaAddress,
   fetchPoolLiquidityEvents,
   formatTokenAmount,
   isLiquidityEventsSupported,
@@ -59,6 +62,7 @@ import {
   MARKET_SIGNAL_THRESHOLDS,
   summarizeTradeActivity
 } from "./services/marketSignals.js";
+import { assessPoolDataQuality, buildPoolQualityReport, getRankablePools } from "./services/poolQuality.js";
 import {
   buildLiquidityIntelligence,
   buildLiquidityRadarCsv,
@@ -126,7 +130,7 @@ function readWatchlist() {
   const saved = readStoredValue("pooltrace.watchlist", []);
   if (!Array.isArray(saved)) return [];
   return saved
-    .filter((address) => typeof address === "string" && address.length >= 32 && address.length <= 50 && !address.includes("/"))
+    .filter(isValidSolanaAddress)
     .slice(0, 20);
 }
 
@@ -270,7 +274,15 @@ function PoolTable({
               <div className="pool-identity-cell" role="cell">
                 <button className="pool-cell pool-identity" type="button" onClick={() => onOpenPool(pool)} aria-label={"Open " + pool.pair + " pool details"}>
                   <PairAvatar pair={pool.pair} />
-                  <span><strong>{pool.pair}</strong><small>{pool.address.slice(0, 5)}…{pool.address.slice(-5)}</small></span>
+                  <span>
+                    <strong>{pool.pair}</strong>
+                    <small>{pool.dex} · {pool.address.slice(0, 5)}…{pool.address.slice(-5)}</small>
+                    {assessPoolDataQuality(pool).hasWarnings && (
+                      <small className="pool-quality-badge" title={assessPoolDataQuality(pool).flags.map((flag) => flag.title + ": " + flag.detail).join(" ")}>
+                        {assessPoolDataQuality(pool).isAnomalous ? "Data anomaly · excluded from rankings" : "Data quality note"}
+                      </small>
+                    )}
+                  </span>
                 </button>
               </div>
               <span className="pool-cell dex-name" role="cell" data-label="DEX">{pool.dex}</span>
@@ -358,45 +370,55 @@ function getDexSummary(pools) {
 function DataQualityPanel({ pools, fetchedAt }) {
   const quality = useMemo(() => buildDataQuality(pools, fetchedAt), [pools, fetchedAt]);
   const freshnessLabel = formatFreshness(quality.ageMs);
+  const anomalyCount = quality.poolQuality?.anomalousCount || 0;
 
   return (
-    <article className="dashboard-panel data-quality-panel">
-      <PanelHeading
-        title="Data quality & coverage"
-        subtitle="Field availability across the pool records currently loaded from GeckoTerminal."
-      />
-      <div className="data-quality-meta">
-        <span><strong>{quality.poolCount}</strong> pool records</span>
+    <details className="dashboard-panel data-quality-panel">
+      <summary className="data-quality-summary">
+        <span className="data-quality-summary-title">Data quality & coverage</span>
+        <span>{quality.poolCount} loaded pools</span>
         <span className={"freshness-chip freshness-" + quality.freshness}>
           {quality.freshness === "fresh" ? "Fresh" : quality.freshness === "aging" ? "Aging" : quality.freshness === "stale" ? "Stale" : "Unknown"} · {freshnessLabel}
         </span>
-        <span>{quality.duplicateAddresses} duplicate addresses</span>
-      </div>
-      <div className="coverage-grid">
-        {quality.coverage.map((metric) => (
-          <div className="coverage-row" key={metric.key}>
-            <div className="coverage-label">
-              <span>{metric.label}</span>
-              <strong>{metric.count}/{metric.total} · {metric.percent}%</strong>
-            </div>
-            <div
-              className="coverage-track"
-              role="progressbar"
-              aria-label={metric.label + " data coverage"}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={metric.percent}
-            >
-              <span style={{ width: metric.percent + "%" }} />
-            </div>
+        <span className={anomalyCount ? "quality-count-warning" : "quality-count-ok"}>
+          {anomalyCount} anomalous · {quality.poolQuality?.rankableCount ?? quality.poolCount} rankable
+        </span>
+        <span className="data-quality-expand">Details</span>
+      </summary>
+      <div className="data-quality-expanded">
+        <div className="data-quality-meta">
+          <span>{quality.duplicateAddresses} duplicate addresses</span>
+          <span>{quality.poolQuality?.flaggedCount || 0} pools with data-quality flags</span>
+        </div>
+        {anomalyCount > 0 && (
+          <div className="quality-warning-list" role="status">
+            {quality.poolQuality.flaggedPools.filter((item) => item.isAnomalous).slice(0, 5).map((item) => (
+              <div key={item.pool.address}>
+                <strong>{item.pool.pair || "Unlabelled pool"} · {item.pool.dex || "Unknown DEX"}</strong>
+                <span>{item.flags.map((flag) => flag.title).join(" · ")}</span>
+                <small>{item.pool.address}</small>
+              </div>
+            ))}
           </div>
-        ))}
+        )}
+        <div className="coverage-grid">
+          {quality.coverage.map((metric) => (
+            <div className="coverage-row" key={metric.key}>
+              <div className="coverage-label">
+                <span>{metric.label}</span>
+                <strong>{metric.count}/{metric.total} · {metric.percent}%</strong>
+              </div>
+              <div className="coverage-track" role="progressbar" aria-label={metric.label + " data coverage"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={metric.percent}>
+                <span style={{ width: metric.percent + "%" }} />
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="data-quality-footnote">Coverage measures whether a provider field is present, not whether a pool is safe or tradable. Anomalous records remain inspectable but are excluded from headline rankings and market signals.</p>
       </div>
-      <p className="data-quality-footnote">Coverage measures whether a provider field is present, not whether a pool is safe or tradable. Missing metrics remain unavailable and are excluded from dependent signals.</p>
-    </article>
+    </details>
   );
 }
-
 function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
   const totals = useMemo(() => {
     const aggregate = (field) => {
@@ -415,11 +437,14 @@ function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
       transactions: aggregate("transactions24h")
     };
   }, [pools]);
-  const topPools = useMemo(() => pools
+  const rankablePools = useMemo(() => getRankablePools(pools), [pools]);
+  const topPools = useMemo(() => rankablePools
     .filter((pool) => Number.isFinite(pool.volumeUsd))
     .sort((a, b) => b.volumeUsd - a.volumeUsd)
-    .slice(0, 8), [pools]);
-  const dexSummary = useMemo(() => getDexSummary(pools), [pools]);
+    .slice(0, 8), [rankablePools]);
+  const dexSummary = useMemo(() => getDexSummary(rankablePools), [rankablePools]);
+  const qualityReport = useMemo(() => buildPoolQualityReport(pools), [pools]);
+  const concentration = useMemo(() => buildPoolConcentration(pools), [pools]);
 
   return (
     <div className="page-content overview-page">
@@ -430,6 +455,16 @@ function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
         <MetricCard icon={ArrowUpRight} label="24H transactions" value={totals.transactions.count ? totals.transactions.value.toLocaleString() : "—"} note={totals.transactions.count + " of " + pools.length + " pools report both counts"} tone="green" />
         <MetricCard icon={Database} label="Pools returned" value={pools.length.toLocaleString()} note="Current API page" tone="blue" />
       </section>
+      {pools.length > 0 && (
+        <div className="overview-integrity-strip">
+          <div><span>Median reported liquidity</span><strong>{formatUsd(concentration.medianLiquidityUsd)}</strong></div>
+          <div><span>Largest pool share · loaded set</span><strong>{concentration.topPoolSharePct === null ? "—" : concentration.topPoolSharePct.toFixed(1) + "%"}</strong></div>
+          <div className={concentration.concentrationWarning ? "integrity-warning" : ""}>
+            <span>Data integrity</span>
+            <strong>{qualityReport.anomalousCount ? qualityReport.anomalousCount + " anomalous pool(s) excluded" : "No high-severity anomalies detected"}</strong>
+          </div>
+        </div>
+      )}
       {pools.length > 0 && <DataQualityPanel pools={pools} fetchedAt={fetchedAt} />}
 
       {!pools.length ? (
@@ -522,8 +557,19 @@ function PoolConcentrationPanel({ pools }) {
         <EmptyState title="Concentration cannot be calculated" description="No loaded pool has a positive, provider-reported liquidity value." />
       ) : (
         <>
+          {concentration.concentrationWarning && (
+            <div className="concentration-warning" role="alert">
+              <WarningCircle size={17} aria-hidden="true" />
+              <span>
+                <strong>Highly concentrated reported liquidity</strong>
+                <small>{concentration.topPool?.pair} on {concentration.topPool?.dex} accounts for {concentration.topPoolSharePct.toFixed(1)}% of this loaded set. This is a data-concentration warning, not a safety verdict.</small>
+                <small>{concentration.topPool?.address}</small>
+              </span>
+            </div>
+          )}
           <div className="concentration-metrics">
             <div><span>Loaded-set TVL</span><strong>{formatUsd(concentration.totalLiquidityUsd)}</strong><small>{concentration.tvlPoolCount} of {concentration.poolCount} loaded pools report positive TVL</small></div>
+            <div><span>Median reported TVL</span><strong>{formatUsd(concentration.medianLiquidityUsd)}</strong><small>Positive reported TVL values only</small></div>
             <div><span>Largest pool share</span><strong>{concentration.topPoolSharePct.toFixed(1)}%</strong></div>
             <div><span>Top five pool share</span><strong>{concentration.topFiveSharePct.toFixed(1)}%</strong></div>
             <div><span>HHI · loaded set</span><strong>{concentration.hhi.toFixed(0)} / 10,000</strong></div>
@@ -532,7 +578,7 @@ function PoolConcentrationPanel({ pools }) {
             {concentration.topPools.map((pool, index) => (
               <div className="concentration-row" key={pool.address}>
                 <span className="concentration-rank">{index + 1}</span>
-                <span className="concentration-pair"><strong>{pool.pair}</strong><small>{pool.dex}</small></span>
+                <span className="concentration-pair"><strong>{pool.pair}</strong><small>{pool.dex} · {pool.address.slice(0, 5)}…{pool.address.slice(-5)}</small></span>
                 <span className="concentration-track"><i style={{ width: pool.sharePct + "%" }} /></span>
                 <strong>{pool.sharePct.toFixed(1)}%</strong>
                 <small>{formatUsd(pool.liquidityUsd)}</small>
@@ -826,7 +872,6 @@ function PoolExplorerPage({ pools, status, fetchedAt, onRefresh, watchlist, onTo
           <EmptyState title="Searching live pools" description="Waiting for GeckoTerminal search results." />
         ) : (
           <>
-            <PoolConcentrationPanel pools={sourcePools} />
             <ComparePoolsPanel pools={comparePools} onClear={() => setCompareAddresses([])} onOpenPool={onOpenPool} />
             <PoolTable
               pools={filteredPools}
@@ -838,6 +883,7 @@ function PoolExplorerPage({ pools, status, fetchedAt, onRefresh, watchlist, onTo
               emptyTitle={(searchStatus === "ready" || searchStatus === "stale") && searchResults?.length === 0 ? "No matching Solana pools" : "No pools match these filters"}
               emptyDescription={(searchStatus === "ready" || searchStatus === "stale") && searchResults?.length === 0 ? "Try a different token symbol, pool address or name." : "Adjust the DEX, liquidity or volume filters and try again."}
             />
+            <PoolConcentrationPanel pools={filteredPools} />
             {paginationError && <p className="inline-error" role="status">{paginationError}</p>}
             {hasMore && discoveryPage < 10 && (
               <div className="pool-load-more">
@@ -931,7 +977,7 @@ function TradeTable({ pool, compact = false }) {
           </div>
           <p className="trade-summary-note">These totals describe only the trade records returned for this pool request. They are not complete 24H market totals or wallet-level trading histories.</p>
           <div className="trade-table-toolbar">
-            <span>Showing {visibleTrades.length} of {filteredTrades.length} returned trades</span>
+            <span>Showing {visibleTrades.length} of {filteredTrades.length} matching trades · {trades.length} records returned by provider</span>
             <label className="trade-filter">Side
               <select value={sideFilter} onChange={(event) => setSideFilter(event.target.value)}>
                 <option value="all">All sides</option>
@@ -1408,14 +1454,23 @@ function DexOverviewPage({ pools }) {
 
 function TradeActivityPage({ pools }) {
   const [selectedAddress, setSelectedAddress] = useState("");
+  const preferredPool = useMemo(() => {
+    const healthy = getRankablePools(pools)
+      .filter((pool) => Number.isFinite(pool.liquidityUsd) && pool.liquidityUsd >= 10_000)
+      .sort((a, b) => b.liquidityUsd - a.liquidityUsd);
+    return healthy[0] || getRankablePools(pools).sort((a, b) =>
+      (Number.isFinite(b.liquidityUsd) ? b.liquidityUsd : -1) -
+      (Number.isFinite(a.liquidityUsd) ? a.liquidityUsd : -1)
+    )[0] || null;
+  }, [pools]);
   const selectedPool = pools.find((pool) => pool.address === selectedAddress) || null;
 
   useEffect(() => {
-    if (!selectedAddress && pools.length) setSelectedAddress(pools[0].address);
+    if (!selectedAddress && preferredPool) setSelectedAddress(preferredPool.address);
     if (selectedAddress && !pools.some((pool) => pool.address === selectedAddress)) {
-      setSelectedAddress(pools[0]?.address || "");
+      setSelectedAddress(preferredPool?.address || "");
     }
-  }, [pools, selectedAddress]);
+  }, [pools, selectedAddress, preferredPool]);
 
   if (!pools.length) {
     return <div className="page-content"><article className="dashboard-panel"><EmptyState title="Trade activity unavailable" description="Load live Solana pools before selecting a pool's trade feed." /></article></div>;
@@ -2018,7 +2073,7 @@ function SettingsPage({ autoRefresh, onToggleAutoRefresh, watchlistCount, onClea
           <div><span>Last pool-list refresh</span><strong>{fetchedAt ? new Date(fetchedAt).toLocaleString() : "Not yet available"}</strong></div>
           <div><span>Saved pools</span><strong>{watchlistCount}</strong></div>
         </div>
-        <p className="settings-footnote">The server detects whether COINGECKO_API_KEY is a Demo or paid key. Demo keys cannot access the Analyst+ liquidity-events endpoint; live pool discovery, charts and swaps continue to use GeckoTerminal. Never expose the key through a VITE_ variable or frontend code. Historical TVL snapshots are not currently provided.</p>
+        <p className="settings-footnote">PoolTrace keeps provider credentials on the server. Liquidity-event history requires an eligible CoinGecko paid plan; if access is unavailable, pool discovery, charts and trade records can continue independently. Historical TVL snapshots are not currently provided.</p>
         <a className="text-action settings-doc-link" href="https://api.geckoterminal.com/docs/index.html" target="_blank" rel="noreferrer">GeckoTerminal API documentation ↗</a>
         <a className="text-action settings-doc-link" href="https://status.coingecko.com/info_notices/406437" target="_blank" rel="noreferrer">CoinGecko liquidity-events announcement ↗</a>
       </article>
