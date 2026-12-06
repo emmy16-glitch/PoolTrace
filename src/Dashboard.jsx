@@ -408,9 +408,10 @@ function DataQualityPanel({ pools, fetchedAt }) {
   );
 }
 function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
+  const rankablePools = useMemo(() => getRankablePools(pools), [pools]);
   const totals = useMemo(() => {
     const aggregate = (field) => {
-      const values = pools
+      const values = rankablePools
         .map((pool) => pool[field])
         .filter((value) => Number.isFinite(value));
       return {
@@ -424,8 +425,7 @@ function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
       volume: aggregate("volumeUsd"),
       transactions: aggregate("transactions24h")
     };
-  }, [pools]);
-  const rankablePools = useMemo(() => getRankablePools(pools), [pools]);
+  }, [rankablePools]);
   const topPools = useMemo(() => rankablePools
     .filter((pool) => Number.isFinite(pool.volumeUsd))
     .sort((a, b) => b.volumeUsd - a.volumeUsd)
@@ -438,18 +438,24 @@ function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
     <div className="page-content overview-page">
       <SourceStatus status={status} fetchedAt={fetchedAt} onRefresh={onRefresh} hasData={pools.length > 0} />
       <section className="metric-grid" aria-label="Live Solana pool metrics">
-        <MetricCard icon={Waves} label="Reported pool liquidity" value={formatUsd(totals.liquidity.value)} note={totals.liquidity.count + " of " + pools.length + " pools report TVL"} tone="cyan" />
-        <MetricCard icon={ChartLineUp} label="Reported 24H volume" value={formatUsd(totals.volume.value)} note={totals.volume.count + " of " + pools.length + " pools report volume"} tone="violet" />
-        <MetricCard icon={ArrowUpRight} label="24H transactions" value={totals.transactions.count ? totals.transactions.value.toLocaleString() : "—"} note={totals.transactions.count + " of " + pools.length + " pools report both counts"} tone="green" />
-        <MetricCard icon={Database} label="Pools returned" value={pools.length.toLocaleString()} note="Current API page" tone="blue" />
+        <MetricCard icon={Waves} label="Rankable reported liquidity" value={formatUsd(totals.liquidity.value)} note={totals.liquidity.count + " of " + rankablePools.length + " rankable pools report TVL"} tone="cyan" />
+        <MetricCard icon={ChartLineUp} label="Rankable 24H volume" value={formatUsd(totals.volume.value)} note={totals.volume.count + " of " + rankablePools.length + " rankable pools report volume"} tone="violet" />
+        <MetricCard icon={ArrowUpRight} label="24H transactions" value={totals.transactions.count ? totals.transactions.value.toLocaleString() : "—"} note={totals.transactions.count + " of " + rankablePools.length + " rankable pools report both counts"} tone="green" />
+        <MetricCard icon={Database} label="Pools returned" value={pools.length.toLocaleString()} note={qualityReport.anomalousCount + " anomalous · " + rankablePools.length + " rankable"} tone="blue" />
       </section>
       {pools.length > 0 && (
         <div className="overview-integrity-strip">
-          <div><span>Median reported liquidity</span><strong>{formatUsd(concentration.medianLiquidityUsd)}</strong></div>
-          <div><span>Largest pool share · loaded set</span><strong>{concentration.topPoolSharePct === null ? "—" : concentration.topPoolSharePct.toFixed(1) + "%"}</strong></div>
-          <div className={concentration.concentrationWarning ? "integrity-warning" : ""}>
+          <div><span>Median rankable liquidity</span><strong>{formatUsd(concentration.medianLiquidityUsd)}</strong></div>
+          <div><span>Largest rankable pool share</span><strong>{concentration.topPoolSharePct === null ? "—" : concentration.topPoolSharePct.toFixed(1) + "%"}</strong></div>
+          <div className={concentration.rawConcentrationWarning || qualityReport.anomalousCount ? "integrity-warning" : ""}>
             <span>Data integrity</span>
             <strong>{qualityReport.anomalousCount ? qualityReport.anomalousCount + " anomalous pool(s) excluded" : "No high-severity anomalies detected"}</strong>
+            {concentration.rawConcentrationWarning && concentration.rawTopPool && (
+              <small>
+                Raw provider TVL is {concentration.rawTopPoolSharePct.toFixed(1)}% concentrated in {concentration.rawTopPool.pair || "one pool"}
+                {concentration.rawTopPoolAnomalous ? " — flagged and excluded from headline metrics." : " within this loaded set."}
+              </small>
+            )}
           </div>
         </div>
       )}
@@ -468,22 +474,26 @@ function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
             onAction={onRefresh}
           />
         </article>
+      ) : !rankablePools.length ? (
+        <article className="dashboard-panel">
+          <EmptyState title="No rankable pools in this response" description="All returned pools were excluded from headline rankings because their provider metrics triggered high-severity data-quality checks. Review Data quality & coverage for the flagged records." icon={WarningCircle} />
+        </article>
       ) : (
         <>
           <section className="overview-top-grid">
             <article className="dashboard-panel chart-panel">
-              <PanelHeading title="Highest 24H volume" subtitle="Pools with provider-reported volume in the current response" />
+              <PanelHeading title="Highest 24H volume" subtitle="Rankable pools with provider-reported volume in the current response" />
               {topPools.length ? (
                 <Suspense fallback={<div className="chart-loading" role="status">Loading volume chart…</div>}>
                   <DashboardCharts type="volume" data={topPools} height={Math.max(300, topPools.length * 44 + 12)} />
                 </Suspense>
               ) : (
-                <EmptyState title="Volume history unavailable" description="No loaded pool currently has a provider-reported 24H volume value." />
+                <EmptyState title="Volume history unavailable" description="No rankable pool currently has a provider-reported 24H volume value." />
               )}
             </article>
 
             <article className="dashboard-panel movements-panel">
-              <PanelHeading title="Top pools by volume" subtitle="Open a pool to inspect its data" />
+              <PanelHeading title="Top pools by volume" subtitle="Anomalous records are excluded from this ranking" />
               {topPools.length ? (
                 <div className="movement-list">
                   {topPools.slice(0, 5).map((pool) => (
@@ -501,7 +511,7 @@ function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
           </section>
 
           <article className="dashboard-panel dex-summary-panel">
-            <PanelHeading title="Liquidity by DEX" subtitle="Calculated from the same loaded pool set; not a network-wide total" />
+            <PanelHeading title="Liquidity by DEX" subtitle="Calculated from rankable pools in the loaded set; not a network-wide total" />
             <div className="dex-summary-grid">
               {dexSummary.map((dex, index) => (
                 <div className="dex-summary-row" key={dex.name}>
@@ -509,15 +519,15 @@ function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
                   <span className="dex-summary-track"><i style={{ width: (dex.share ?? 0) + "%", background: CHART_COLORS[index % CHART_COLORS.length] }} /></span>
                   <strong>{dex.liquidityCount ? formatUsd(dex.liquidityUsd) : "—"}</strong>
                   <small>{dex.share === null
-                    ? dex.poolCount + " pools · TVL unavailable"
-                    : dex.share.toFixed(1) + "% · " + dex.liquidityCount + " of " + dex.poolCount + " pools report TVL"}</small>
+                    ? dex.poolCount + " rankable pools · TVL unavailable"
+                    : dex.share.toFixed(1) + "% · " + dex.liquidityCount + " of " + dex.poolCount + " rankable pools report TVL"}</small>
                 </div>
               ))}
             </div>
           </article>
         </>
       )}
-      <div className="source-note"><Database size={13} /> Totals include only provider-reported values. Missing fields are excluded, not treated as zero; each metric shows its reporting coverage.</div>
+      <div className="source-note"><Database size={13} /> Headline totals and rankings exclude high-severity anomalies. Coverage and raw concentration remain visible so suspicious provider records are not hidden.</div>
     </div>
   );
 }
@@ -531,28 +541,38 @@ function PoolConcentrationPanel({ pools }) {
     <article className="dashboard-panel concentration-panel">
       <PanelHeading
         title="Liquidity concentration"
-        subtitle="Distribution of provider-reported TVL across the pool records currently loaded here."
+        subtitle="Rankable provider-reported TVL, with excluded records retained in the raw concentration check."
       />
+      {concentration.rawConcentrationWarning && concentration.rawTopPool && (
+        <div className="concentration-warning" role="alert">
+          <WarningCircle size={17} aria-hidden="true" />
+          <span>
+            <strong>Raw loaded-set liquidity is highly concentrated</strong>
+            <small>{concentration.rawTopPool.pair || "Unlabelled pool"} on {concentration.rawTopPool.dex || "Unknown DEX"} accounts for {concentration.rawTopPoolSharePct.toFixed(1)}% of raw provider-reported TVL.</small>
+            <small>{concentration.rawTopPool.address}{concentration.rawTopPoolAnomalous ? " · flagged as anomalous and excluded from ranking totals" : ""}</small>
+          </span>
+        </div>
+      )}
+      {concentration.concentrationWarning && (
+        <div className="concentration-warning" role="status">
+          <WarningCircle size={17} aria-hidden="true" />
+          <span>
+            <strong>Highly concentrated rankable liquidity</strong>
+            <small>{concentration.topPool?.pair} on {concentration.topPool?.dex} accounts for {concentration.topPoolSharePct.toFixed(1)}% of rankable TVL. This is a data-concentration warning, not a safety verdict.</small>
+            <small>{concentration.topPool?.address}</small>
+          </span>
+        </div>
+      )}
       {!concentration.tvlPoolCount ? (
-        <EmptyState title="Concentration cannot be calculated" description="No loaded pool has a positive, provider-reported liquidity value." />
+        <EmptyState title="Rankable concentration cannot be calculated" description="No rankable pool has a positive, provider-reported liquidity value. Anomalous records remain visible in the data-quality panel." />
       ) : (
         <>
-          {concentration.concentrationWarning && (
-            <div className="concentration-warning" role="alert">
-              <WarningCircle size={17} aria-hidden="true" />
-              <span>
-                <strong>Highly concentrated reported liquidity</strong>
-                <small>{concentration.topPool?.pair} on {concentration.topPool?.dex} accounts for {concentration.topPoolSharePct.toFixed(1)}% of this loaded set. This is a data-concentration warning, not a safety verdict.</small>
-                <small>{concentration.topPool?.address}</small>
-              </span>
-            </div>
-          )}
           <div className="concentration-metrics">
-            <div><span>Loaded-set TVL</span><strong>{formatUsd(concentration.totalLiquidityUsd)}</strong><small>{concentration.tvlPoolCount} of {concentration.poolCount} loaded pools report positive TVL</small></div>
-            <div><span>Median reported TVL</span><strong>{formatUsd(concentration.medianLiquidityUsd)}</strong><small>Positive reported TVL values only</small></div>
-            <div><span>Largest pool share</span><strong>{concentration.topPoolSharePct.toFixed(1)}%</strong></div>
-            <div><span>Top five pool share</span><strong>{concentration.topFiveSharePct.toFixed(1)}%</strong></div>
-            <div><span>HHI · loaded set</span><strong>{concentration.hhi.toFixed(0)} / 10,000</strong></div>
+            <div><span>Rankable loaded-set TVL</span><strong>{formatUsd(concentration.totalLiquidityUsd)}</strong><small>{concentration.tvlPoolCount} of {concentration.rankablePoolCount} rankable pools report positive TVL</small></div>
+            <div><span>Median rankable TVL</span><strong>{formatUsd(concentration.medianLiquidityUsd)}</strong><small>Positive rankable TVL values only</small></div>
+            <div><span>Largest rankable pool share</span><strong>{concentration.topPoolSharePct.toFixed(1)}%</strong></div>
+            <div><span>Top five rankable share</span><strong>{concentration.topFiveSharePct.toFixed(1)}%</strong></div>
+            <div><span>HHI · rankable set</span><strong>{concentration.hhi.toFixed(0)} / 10,000</strong></div>
           </div>
           <div className="concentration-list">
             {concentration.topPools.map((pool, index) => (
@@ -567,7 +587,7 @@ function PoolConcentrationPanel({ pools }) {
           </div>
         </>
       )}
-      <p className="data-quality-footnote">This is a concentration calculation for the loaded result set only, not all Solana liquidity. It is not a pool safety or exploit-risk score.</p>
+      <p className="data-quality-footnote">Ranked concentration excludes high-severity anomalies. Raw concentration includes all provider records and can reveal a suspicious record dominating the loaded set. Neither calculation represents all Solana liquidity or a pool safety score.</p>
     </article>
   );
 }
@@ -657,11 +677,13 @@ function PoolExplorerPage({ pools, status, fetchedAt, onRefresh, watchlist, onTo
     });
   }, [searchResults, pools, additionalPools]);
   const comparePools = useMemo(
-    () => sourcePools.filter((pool) => compareAddresses.includes(pool.address)),
+    () => sourcePools.filter((pool) =>
+      compareAddresses.includes(pool.address) && assessPoolDataQuality(pool).rankable
+    ),
     [sourcePools, compareAddresses]
   );
   const dexOptions = useMemo(() => [...new Set(sourcePools.map((pool) => pool.dex))].sort(), [sourcePools]);
-  const filteredPools = useMemo(() => {
+  const filteredResult = useMemo(() => {
     const minimumLiquidityValue = Number(minimumLiquidity);
     const minimumVolumeValue = Number(minimumVolume);
     const result = sourcePools.filter((pool) => {
@@ -683,7 +705,7 @@ function PoolExplorerPage({ pools, status, fetchedAt, onRefresh, watchlist, onTo
       return pool.volumeUsd;
     };
 
-    return result.sort((a, b) => {
+    const sorted = result.sort((a, b) => {
       const aValue = sortValue(a);
       const bValue = sortValue(b);
       const aValid = Number.isFinite(aValue);
@@ -693,7 +715,15 @@ function PoolExplorerPage({ pools, status, fetchedAt, onRefresh, watchlist, onTo
       if (!bValid) return -1;
       return bValue - aValue;
     });
+
+    return {
+      all: sorted,
+      rankable: sorted.filter((pool) => assessPoolDataQuality(pool).rankable),
+      anomalous: sorted.filter((pool) => !assessPoolDataQuality(pool).rankable)
+    };
   }, [sourcePools, dex, minimumLiquidity, minimumVolume, sortBy]);
+  const filteredPools = filteredResult.rankable;
+  const filteredAnomalousPools = filteredResult.anomalous;
 
   useEffect(() => {
     if (searchResults === null && discoveryPage === 1) {
@@ -841,7 +871,8 @@ function PoolExplorerPage({ pools, status, fetchedAt, onRefresh, watchlist, onTo
           <div className="explorer-summary-copy">
             <Funnel size={14} aria-hidden="true" />
             <span>{searchResults !== null ? "Search results" : "Top pools"}</span>
-            <strong>{filteredPools.length} shown</strong>
+            <strong>{filteredPools.length} rankable shown</strong>
+            {filteredAnomalousPools.length > 0 && <span className="quality-count-warning">{filteredAnomalousPools.length} anomalies excluded</span>}
             <span>Page {discoveryPage} of up to 10</span>
           </div>
           <button type="button" onClick={resetFilters}>Reset filters</button>
@@ -860,10 +891,17 @@ function PoolExplorerPage({ pools, status, fetchedAt, onRefresh, watchlist, onTo
               onToggleWatch={onToggleWatch}
               compareSelection={compareAddresses}
               onToggleCompare={toggleCompare}
-              emptyTitle={(searchStatus === "ready" || searchStatus === "stale") && searchResults?.length === 0 ? "No matching Solana pools" : "No pools match these filters"}
-              emptyDescription={(searchStatus === "ready" || searchStatus === "stale") && searchResults?.length === 0 ? "Try a different token symbol, pool address or name." : "Adjust the DEX, liquidity or volume filters and try again."}
+              emptyTitle={(searchStatus === "ready" || searchStatus === "stale") && searchResults?.length === 0 ? "No matching Solana pools" : "No rankable pools match these filters"}
+              emptyDescription={(searchStatus === "ready" || searchStatus === "stale") && searchResults?.length === 0 ? "Try a different token symbol, pool address or name." : "Adjust the DEX, liquidity or volume filters. High-severity anomalies are shown separately below."}
             />
-            <PoolConcentrationPanel pools={filteredPools} />
+            {filteredAnomalousPools.length > 0 && (
+              <details className="dashboard-panel explorer-anomaly-panel">
+                <summary>Excluded data anomalies ({filteredAnomalousPools.length})</summary>
+                <p>These provider records remain inspectable, but are excluded from ranking, comparison and concentration totals because their data-quality checks raised high-severity flags.</p>
+                <PoolTable pools={filteredAnomalousPools} onOpenPool={onOpenPool} />
+              </details>
+            )}
+            <PoolConcentrationPanel pools={filteredResult.all} />
             {paginationError && <p className="inline-error" role="status">{paginationError}</p>}
             {hasMore && discoveryPage < 10 && (
               <div className="pool-load-more">
@@ -957,7 +995,7 @@ function TradeTable({ pool, compact = false }) {
           </div>
           <p className="trade-summary-note">These totals describe only the trade records returned for this pool request. They are not complete 24H market totals or wallet-level trading histories.</p>
           <div className="trade-table-toolbar">
-            <span>Showing {visibleTrades.length} of {filteredTrades.length} matching trades · {trades.length} records returned by provider</span>
+            <span>Showing {visibleTrades.length} of {trades.length} provider-returned trades · {filteredTrades.length} match current filters</span>
             <label className="trade-filter">Side
               <select value={sideFilter} onChange={(event) => setSideFilter(event.target.value)}>
                 <option value="all">All sides</option>
@@ -1359,6 +1397,15 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
         </div>
       </div>
 
+      {assessPoolDataQuality(detail).hasWarnings && (
+        <div className={assessPoolDataQuality(detail).isAnomalous ? "pool-detail-quality-warning is-anomalous" : "pool-detail-quality-warning"} role={assessPoolDataQuality(detail).isAnomalous ? "alert" : "status"}>
+          <WarningCircle size={17} aria-hidden="true" />
+          <span>
+            <strong>{assessPoolDataQuality(detail).isAnomalous ? "High-severity data anomaly · excluded from rankings and signals" : "Provider data-quality note"}</strong>
+            <small>{assessPoolDataQuality(detail).flags.map((flag) => flag.title + ": " + flag.detail).join(" ")}</small>
+          </span>
+        </div>
+      )}
       <nav className="detail-tabs" aria-label="Pool detail sections">
         {["Overview", "Trades", "Liquidity Events"].map((tab) => (
           <button key={tab} className={activeTab === tab ? "active" : ""} type="button" aria-pressed={activeTab === tab} onClick={() => setActiveTab(tab)}>{tab}</button>
@@ -1418,7 +1465,9 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
 }
 
 function DexOverviewPage({ pools }) {
-  const dexSummary = useMemo(() => getDexSummary(pools), [pools]);
+  const rankablePools = useMemo(() => getRankablePools(pools), [pools]);
+  const quality = useMemo(() => buildPoolQualityReport(pools), [pools]);
+  const dexSummary = useMemo(() => getDexSummary(rankablePools), [rankablePools]);
   const totalLiquidity = dexSummary.reduce((sum, dex) => sum + dex.liquidityUsd, 0);
   const totalVolume = dexSummary.reduce((sum, dex) => sum + dex.volumeUsd, 0);
   const liquidityCount = dexSummary.reduce((sum, dex) => sum + dex.liquidityCount, 0);
@@ -1429,12 +1478,16 @@ function DexOverviewPage({ pools }) {
   if (!pools.length) {
     return <div className="page-content"><article className="dashboard-panel"><EmptyState title="DEX breakdown unavailable" description="The breakdown will appear when live pool data is available." /></article></div>;
   }
+  if (!rankablePools.length) {
+    return <div className="page-content"><article className="dashboard-panel"><EmptyState title="No rankable DEX data" description={quality.anomalousCount + " anomalous provider record(s) were excluded. Review Overview data quality before using a liquidity breakdown."} /></article></div>;
+  }
 
   return (
     <div className="page-content">
+      {quality.anomalousCount > 0 && <p className="signal-quality-note" role="status">{quality.anomalousCount} anomalous pool(s) excluded from DEX totals and charts.</p>}
       <section className="metric-grid">
-        <MetricCard icon={Waves} label="Reported pool liquidity" value={liquidityCount ? formatUsd(totalLiquidity) : "—"} note={liquidityCount + " of " + pools.length + " pools report TVL"} />
-        <MetricCard icon={ChartLineUp} label="Reported 24H volume" value={volumeCount ? formatUsd(totalVolume) : "—"} note={volumeCount + " of " + pools.length + " pools report volume"} tone="violet" />
+        <MetricCard icon={Waves} label="Rankable pool liquidity" value={liquidityCount ? formatUsd(totalLiquidity) : "—"} note={liquidityCount + " of " + rankablePools.length + " rankable pools report TVL"} />
+        <MetricCard icon={ChartLineUp} label="Rankable 24H volume" value={volumeCount ? formatUsd(totalVolume) : "—"} note={volumeCount + " of " + rankablePools.length + " rankable pools report volume"} tone="violet" />
         <MetricCard icon={Database} label="DEXes represented" value={dexSummary.length.toString()} note="Current API page" tone="green" />
         <MetricCard icon={Funnel} label="Largest DEX by reported TVL" value={largestDex?.name || "—"} note={largestDex ? formatUsd(largestDex.liquidityUsd) : "No reported TVL"} tone="blue" />
       </section>
@@ -1469,48 +1522,55 @@ function DexOverviewPage({ pools }) {
           </div>
         </article>
       </div>
-      <div className="source-note"><Database size={13} /> DEX totals cover only the current top-pools API response. Missing provider fields are excluded from totals and coverage counts are shown; this is not a network-wide Solana TVL.</div>
+      <div className="source-note"><Database size={13} /> DEX totals cover only rankable pools in the current top-pools API response. Missing provider fields are excluded from totals and coverage counts are shown; this is not a network-wide Solana TVL.</div>
     </div>
   );
 }
 
 function TradeActivityPage({ pools }) {
   const [selectedAddress, setSelectedAddress] = useState("");
+  const rankablePools = useMemo(() => getRankablePools(pools), [pools]);
   const preferredPool = useMemo(() => {
-    const healthy = getRankablePools(pools)
+    const healthy = rankablePools
       .filter((pool) => Number.isFinite(pool.liquidityUsd) && pool.liquidityUsd >= 10_000)
       .sort((a, b) => b.liquidityUsd - a.liquidityUsd);
-    return healthy[0] || getRankablePools(pools).sort((a, b) =>
+    return healthy[0] || [...rankablePools].sort((a, b) =>
       (Number.isFinite(b.liquidityUsd) ? b.liquidityUsd : -1) -
       (Number.isFinite(a.liquidityUsd) ? a.liquidityUsd : -1)
     )[0] || null;
-  }, [pools]);
-  const selectedPool = pools.find((pool) => pool.address === selectedAddress) || null;
+  }, [rankablePools]);
+  const selectedPool = rankablePools.find((pool) => pool.address === selectedAddress) || null;
 
   useEffect(() => {
-    if (!selectedAddress && preferredPool) setSelectedAddress(preferredPool.address);
-    if (selectedAddress && !pools.some((pool) => pool.address === selectedAddress)) {
-      setSelectedAddress(preferredPool?.address || "");
+    if (!preferredPool) {
+      setSelectedAddress("");
+      return;
     }
-  }, [pools, selectedAddress, preferredPool]);
+    if (!rankablePools.some((pool) => pool.address === selectedAddress)) {
+      setSelectedAddress(preferredPool.address);
+    }
+  }, [rankablePools, selectedAddress, preferredPool]);
 
   if (!pools.length) {
     return <div className="page-content"><article className="dashboard-panel"><EmptyState title="Trade activity unavailable" description="Load live Solana pools before selecting a pool's trade feed." /></article></div>;
+  }
+  if (!rankablePools.length) {
+    return <div className="page-content"><article className="dashboard-panel"><EmptyState title="No rankable pool is available for trade activity" description="All pools in the current response triggered high-severity data-quality checks and are excluded from the default trade feed." icon={WarningCircle} /></article></div>;
   }
 
   return (
     <div className="page-content">
       <div className="page-toolbar trade-page-toolbar">
-        <div className="toolbar-copy"><strong>Pool trade feed</strong><span>Trades are scoped to one selected pool.</span></div>
-        <label className="filter-select"><span>Pool</span><select value={selectedAddress} onChange={(event) => setSelectedAddress(event.target.value)}>{pools.map((pool) => <option key={pool.address} value={pool.address}>{pool.pair} · {pool.dex}</option>)}</select><CaretDown size={13} /></label>
+        <div className="toolbar-copy"><strong>Pool trade feed</strong><span>Default selection is the highest-liquidity rankable pool. Anomalous pools are excluded.</span></div>
+        <label className="filter-select"><span>Pool</span><select value={selectedAddress} onChange={(event) => setSelectedAddress(event.target.value)}>{rankablePools.map((pool) => <option key={pool.address} value={pool.address}>{pool.pair} · {pool.dex} · {pool.address.slice(0, 5)}…{pool.address.slice(-5)}</option>)}</select><CaretDown size={13} /></label>
       </div>
       {selectedPool ? (
         <article className="dashboard-panel event-table-panel">
           <PanelHeading title={selectedPool.pair} subtitle={selectedPool.dex + " · provider-reported trades from the past 24 hours"} />
           <TradeTable pool={selectedPool} />
         </article>
-      ) : <article className="dashboard-panel"><EmptyState title="Select a pool" description="Choose a pool to request its recent trades." /></article>}
-      <div className="source-note"><Database size={13} /> This feed contains swaps/trades, not liquidity-provider add/remove events.</div>
+      ) : <article className="dashboard-panel"><EmptyState title="Select a pool" description="Choose a rankable pool to request its recent trades." /></article>}
+      <div className="source-note"><Database size={13} /> This feed contains swaps/trades, not liquidity-provider add/remove events. Provider records with high-severity anomalies are not selectable here.</div>
     </div>
   );
 }
@@ -1571,7 +1631,8 @@ function MarketSignalsPage({ pools, onOpenPool }) {
 }
 
 function LiquidityEventsPage({ pools, onOpenPool }) {
-  const supportedPools = useMemo(() => pools.filter(isLiquidityEventsSupported), [pools]);
+  const supportedPools = useMemo(() => getRankablePools(pools).filter(isLiquidityEventsSupported), [pools]);
+  const excludedAnomalousCount = useMemo(() => pools.filter((pool) => isLiquidityEventsSupported(pool) && !assessPoolDataQuality(pool).rankable).length, [pools]);
   const [selectedAddress, setSelectedAddress] = useState("");
 
   useEffect(() => {
@@ -1615,7 +1676,7 @@ function LiquidityEventsPage({ pools, onOpenPool }) {
       <div className="page-toolbar liquidity-page-toolbar">
         <div className="toolbar-copy">
           <strong>Pool liquidity activity</strong>
-          <span>{supportedPools.length} supported pools in the current loaded list</span>
+          <span>{supportedPools.length} rankable supported pools in the loaded list · {excludedAnomalousCount} anomalous excluded</span>
         </div>
         <label className="filter-select">
           <span>Pool</span>
