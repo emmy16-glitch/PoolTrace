@@ -19,6 +19,7 @@ import {
   scanSupportedPoolLiquidityEvents
 } from "./services/liquidityIntelligence.js";
 import { isLiquidityEventsSupported } from "./services/geckoTerminal.js";
+import { verifySolanaEvidence } from "./services/solanaVerification.js";
 
 function shortAddress(address) {
   if (!address) return "—";
@@ -45,6 +46,45 @@ function EmptyState({ title, description, icon: Icon = Database, action, onActio
       {description && <span>{description}</span>}
       {action && <button className="outline-button" type="button" onClick={onAction}>{action}</button>}
     </div>
+  );
+}
+
+function SolanaTransactionVerification({ signature }) {
+  const [status, setStatus] = useState("idle");
+  const [transaction, setTransaction] = useState(null);
+  const [error, setError] = useState("");
+
+  const verify = async () => {
+    setStatus("loading");
+    setError("");
+    try {
+      const result = await verifySolanaEvidence({ signature });
+      setTransaction(result.transaction);
+      setStatus("ready");
+    } catch (requestError) {
+      setError(requestError.message || "The Solana RPC could not verify this transaction.");
+      setStatus("error");
+    }
+  };
+
+  if (!signature) return null;
+  return (
+    <span className="radar-rpc-verification">
+      {status === "idle" && <button type="button" onClick={verify}>Verify RPC slot</button>}
+      {status === "loading" && <small>Checking Solana RPC…</small>}
+      {status === "ready" && (
+        <small className={transaction?.found && transaction?.status === "confirmed" ? "is-verified" : "is-unavailable"}>
+          {transaction?.found
+            ? transaction.status === "confirmed"
+              ? "RPC confirmed · slot " + (transaction.slot?.toLocaleString("en-US") || "—")
+              : "Transaction found · " + transaction.status + " · slot " + (transaction.slot?.toLocaleString("en-US") || "—")
+            : "Transaction not found by RPC at verification time"}
+        </small>
+      )}
+      {status === "error" && (
+        <small className="is-unavailable">{error} <button type="button" onClick={verify}>Retry</button></small>
+      )}
+    </span>
   );
 }
 
@@ -383,7 +423,10 @@ function LiquidityRadarPage({ pools, onOpenPool }) {
                         ? <a href={"https://solscan.io/account/" + encodeURIComponent(row.event.sender)} target="_blank" rel="noreferrer">{shortAddress(row.event.sender)}</a>
                         : <span>Sender unavailable</span>}
                       {row.event.txHash
-                        ? <a href={"https://solscan.io/tx/" + encodeURIComponent(row.event.txHash)} target="_blank" rel="noreferrer">Transaction ↗</a>
+                        ? <>
+                            <a href={"https://solscan.io/tx/" + encodeURIComponent(row.event.txHash)} target="_blank" rel="noreferrer">Transaction ↗</a>
+                            <SolanaTransactionVerification signature={row.event.txHash} />
+                          </>
                         : <span>Transaction unavailable</span>}
                     </div>
                     <button className="radar-open-pool" type="button" onClick={() => onOpenPool(row.pool)}>Open pool</button>
@@ -424,7 +467,7 @@ function LiquidityRadarPage({ pools, onOpenPool }) {
               <li>Each scanned pool contributes at most the latest 50 provider events; a next cursor means older records were not included.</li>
               <li>Event-to-TVL percentages compare a historical event value with current reported TVL, not TVL at the event block.</li>
               <li>A transaction sender may be a router or another intermediary. Matching sender addresses do not prove common LP ownership.</li>
-              <li>These observations are not security audits, exploit detections, or instructions to trade.</li>
+              <li>These observations are not security audits, exploit detections, or instructions to trade. Use the on-demand Solana RPC check to verify transaction existence and slot independently; it does not prove the provider event classification.</li>
             </ul>
           </article>
         </>
