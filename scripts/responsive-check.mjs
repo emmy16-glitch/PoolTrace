@@ -410,7 +410,7 @@ try {
       }
       await assertNoOverflow(page, viewport, "pool explorer");
       await page.locator(".pool-identity").filter({ hasText: "WIF/SOL" }).click();
-      await page.getByRole("heading", { name: "WIF/SOL" }).waitFor({ state: "visible" });
+      await page.locator(".workspace-heading h1").filter({ hasText: "WIF/SOL" }).waitFor({ state: "visible" });
       await page.locator(".live-detail-chart .recharts-area").waitFor({ state: "visible" });
       if (viewport.name === "mobile-390") {
         await page.waitForTimeout(650);
