@@ -60,7 +60,7 @@ export async function discoverSupportedLiquidityPools({
             discovered.set(pool.address, pool);
             newPools += 1;
           }
-          if (!pagePools.length || !newPools) break;
+          if (!pagePools.length) break;
         } catch (error) {
           if (error?.name === "AbortError" || signal?.aborted) throw abortError();
           failedPages.push({
