@@ -1,5 +1,5 @@
 const GECKO_TERMINAL_BASE_URL = "https://api.geckoterminal.com/api/v2";
-const SOLANA_ADDRESS_PATTERN = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+import { isValidSolanaAddress } from "../../src/services/solanaAddress.js";
 const REQUEST_WINDOW_MS = 60_000;
 const REQUEST_LIMIT = 120;
 const CACHE_TTL_MS = 30_000;
@@ -118,7 +118,7 @@ function buildUpstreamUrl(pathParts, query) {
 
   if (parts.length === 5 && parts[3] === "multi") {
     const addresses = parts[4].split(",");
-    if (!addresses.length || addresses.length > 20 || addresses.some((address) => !SOLANA_ADDRESS_PATTERN.test(address))) {
+    if (!addresses.length || addresses.length > 20 || addresses.some((address) => !isValidSolanaAddress(address))) {
       return { error: "INVALID_POOL_ADDRESSES" };
     }
     const url = new URL("/networks/solana/pools/multi/" + addresses.join(","), GECKO_TERMINAL_BASE_URL);
@@ -127,7 +127,7 @@ function buildUpstreamUrl(pathParts, query) {
   }
 
   const address = parts[3];
-  if (!SOLANA_ADDRESS_PATTERN.test(address)) return { error: "INVALID_POOL_ADDRESS" };
+  if (!isValidSolanaAddress(address)) return { error: "INVALID_POOL_ADDRESS" };
 
   if (parts.length === 4) {
     const url = new URL("/networks/solana/pools/" + address, GECKO_TERMINAL_BASE_URL);
