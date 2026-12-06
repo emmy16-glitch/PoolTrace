@@ -277,6 +277,7 @@ try {
     const page = await context.newPage();
     const pageErrors = [];
     page.on("pageerror", (error) => pageErrors.push(error.message));
+    page.on("console", (message) => { if (message.type() === "error") console.log("BROWSER CONSOLE ERROR", message.text()); });
     page.on("requestfailed", (request) => { if (request.url().includes("/api/gecko/")) console.log("GECKO REQUEST FAILED", request.url(), request.failure()?.errorText); });
     page.on("response", (response) => { if (response.url().includes("/api/gecko/")) console.log("GECKO RESPONSE", response.status(), response.url()); });
     await mockGeckoTerminal(page);
