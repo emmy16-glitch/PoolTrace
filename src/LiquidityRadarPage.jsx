@@ -1,0 +1,432 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowClockwise,
+  ArrowDownRight,
+  ArrowRight,
+  CaretDown,
+  ChartLineUp,
+  Check,
+  Database,
+  WarningCircle,
+  Waves
+} from "@phosphor-icons/react";
+import { formatUsd } from "./services/geckoTerminal.js";
+import { getRankablePools } from "./services/poolQuality.js";
+import {
+  buildLiquidityIntelligence,
+  buildLiquidityRadarCsv,
+  scanSupportedPoolLiquidityEvents
+} from "./services/liquidityIntelligence.js";
+import { isLiquidityEventsSupported } from "./services/geckoTerminal.js";
+
+function shortAddress(address) {
+  if (!address) return "—";
+  return address.length > 12 ? address.slice(0, 5) + "…" + address.slice(-5) : address;
+}
+
+function PanelHeading({ title, subtitle, action, onAction }) {
+  return (
+    <div className="panel-heading">
+      <div>
+        <h2>{title}</h2>
+        {subtitle && <p>{subtitle}</p>}
+      </div>
+      {action && <button className="text-action" type="button" onClick={onAction}>{action}<ArrowRight size={14} /></button>}
+    </div>
+  );
+}
+
+function EmptyState({ title, description, icon: Icon = Database, action, onAction }) {
+  return (
+    <div className="empty-state">
+      <Icon size={25} aria-hidden="true" />
+      <strong>{title}</strong>
+      {description && <span>{description}</span>}
+      {action && <button className="outline-button" type="button" onClick={onAction}>{action}</button>}
+    </div>
+  );
+}
+
+function LiquidityRadarPage({ pools, onOpenPool }) {
+  const [scanData, setScanData] = useState(null);
+  const [status, setStatus] = useState("idle");
+  const [error, setError] = useState(null);
+  const [eventFilter, setEventFilter] = useState("all");
+  const controllerRef = useRef(null);
+
+  const supportedPoolRecords = useMemo(
+    () => pools.filter(isLiquidityEventsSupported),
+    [pools]
+  );
+  const supportedPools = useMemo(
+    () => getRankablePools(supportedPoolRecords),
+    [supportedPoolRecords]
+  );
+  const excludedAnomalousPools = supportedPoolRecords.length - supportedPools.length;
+  const intelligence = useMemo(
+    () => buildLiquidityIntelligence(scanData?.scans || []),
+    [scanData]
+  );
+  const visibleEvents = useMemo(
+    () => intelligence.events.filter((row) =>
+      eventFilter === "all" || row.event.kind === eventFilter
+    ),
+    [intelligence.events, eventFilter]
+  );
+
+  useEffect(() => () => controllerRef.current?.abort(), []);
+
+  const runScan = async () => {
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    setStatus("loading");
+    setError(null);
+    setEventFilter("all");
+
+    try {
+      const result = await scanSupportedPoolLiquidityEvents(pools, {
+        signal: controller.signal
+      });
+      if (controller.signal.aborted) return;
+      setScanData(result);
+      const failures = result.scans.filter((scan) => scan.status === "error");
+      if (!result.scannedPoolCount && failures.length) {
+        setError(failures[0].error);
+        setStatus("error");
+      } else {
+        setStatus("ready");
+      }
+    } catch (scanError) {
+      if (scanError?.name !== "AbortError" && !controller.signal.aborted) {
+        setError({
+          code: scanError?.code || "LIQUIDITY_RADAR_SCAN_FAILED",
+          message: scanError?.message || "The liquidity scan could not be completed."
+        });
+        setStatus("error");
+      }
+    } finally {
+      if (controllerRef.current === controller) controllerRef.current = null;
+    }
+  };
+
+  const formatEventTime = (timestamp) => timestamp
+    ? new Date(timestamp).toLocaleString([], {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZoneName: "short"
+      })
+    : "Time unavailable";
+
+  const exportEvidenceCsv = () => {
+    if (!scanData || !intelligence.events.length) return;
+    const csv = buildLiquidityRadarCsv(scanData.scans, {
+      completedAt: scanData.completedAt
+    });
+    const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+    const url = window.URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "pooltrace-liquidity-evidence-" + new Date().toISOString().slice(0, 10) + ".csv";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+  };
+
+  const errorTitle = error?.code === "PROVIDER_NOT_CONFIGURED"
+    ? "CoinGecko event data is not configured"
+    : error?.code === "PLAN_UPGRADE_REQUIRED"
+      ? "Analyst plan access is required"
+      : error?.code === "PROVIDER_AUTH_FAILED"
+        ? "CoinGecko rejected the configured API key"
+        : "Liquidity scan could not be completed";
+
+  return (
+    <div className="page-content liquidity-radar-page">
+      <article className="dashboard-panel liquidity-radar-hero">
+        <div className="liquidity-radar-hero-copy">
+          <span className="eyebrow-label">CROSS-POOL INTELLIGENCE</span>
+          <h2>Follow liquidity, not noise.</h2>
+          <p>
+            Scan provider-reported liquidity additions and removals across supported Solana pools.
+            Surface large events and same-sender remove-then-add patterns with the underlying transactions.
+          </p>
+        </div>
+        <div className="liquidity-radar-controls">
+          <div className="radar-coverage-copy">
+            <strong>{supportedPools.length}</strong>
+            <span>rankable supported pools in the currently loaded dataset</span>
+            {excludedAnomalousPools > 0 && <small className="radar-excluded-note">{excludedAnomalousPools} anomalous pool(s) excluded</small>}
+          </div>
+          <button
+            className="primary-button"
+            type="button"
+            onClick={runScan}
+            disabled={!supportedPools.length || status === "loading"}
+          >
+            <ArrowClockwise size={16} />
+            {status === "loading" ? "Scanning pools…" : scanData ? "Run scan again" : "Scan liquidity activity"}
+          </button>
+        </div>
+        <div className="radar-scope-note">
+          Scans up to 10 supported pools, ranked by current reported TVL, with up to 50 recent events per pool.
+          It does not represent every Solana pool or a complete historical event ledger.
+        </div>
+      </article>
+
+      {!pools.length ? (
+        <article className="dashboard-panel">
+          <EmptyState title="Waiting for live Solana pools" description="PoolTrace needs a live GeckoTerminal pool list before it can select supported pools for an event scan." />
+        </article>
+      ) : !supportedPools.length ? (
+        <article className="dashboard-panel">
+          <EmptyState
+            title="No supported pools in the current dataset"
+            description="CoinGecko's current Solana liquidity-events endpoint supports PumpSwap and Meteora DAMM v2. Load more pools in Pool Explorer or try again when supported pools are available."
+            icon={Waves}
+          />
+        </article>
+      ) : status === "idle" ? (
+        <article className="dashboard-panel">
+          <EmptyState
+            title="Run your first cross-pool scan"
+            description={"PoolTrace found " + supportedPools.length + " supported pools. Run a scan to retrieve the latest provider-reported add/remove events and build an evidence timeline."}
+            action="Scan liquidity activity"
+            onAction={runScan}
+            icon={ChartLineUp}
+          />
+        </article>
+      ) : status === "loading" ? (
+        <article className="dashboard-panel">
+          <EmptyState
+            title="Scanning supported Solana pools"
+            description={"Requesting up to 50 recent CoinGecko liquidity events per pool, with two requests in flight at a time. " + supportedPools.length + " supported pools are available."}
+            icon={Waves}
+          />
+        </article>
+      ) : status === "error" ? (
+        <article className="dashboard-panel">
+          <EmptyState
+            title={errorTitle}
+            description={error?.message || "The provider did not return usable liquidity-event data."}
+            action="Try scan again"
+            onAction={runScan}
+            icon={WarningCircle}
+          />
+        </article>
+      ) : (
+        <>
+          <div className="radar-scan-status" role="status" aria-live="polite">
+            <span className="source-status-dot" />
+            <span>
+              Scan complete · {scanData.scannedPoolCount} of {scanData.selectedPoolCount} selected pools returned successfully
+            </span>
+            <span>{scanData.supportedPoolCount} supported pools found · up to {scanData.limit} scanned</span>
+            <span>{new Date(scanData.completedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+          </div>
+
+          {intelligence.failedPoolCount > 0 && (
+            <p className="inline-error" role="status">
+              {intelligence.failedPoolCount} pool request(s) failed. Successful pool results remain visible; inspect the per-pool status below.
+            </p>
+          )}
+
+          <div className="radar-metric-grid">
+            <article className="radar-metric-card">
+              <span>Pools scanned</span>
+              <strong>{intelligence.scannedPoolCount}/{scanData.selectedPoolCount}</strong>
+              <small>{intelligence.failedPoolCount} failed · {intelligence.emptyPoolCount} returned no events</small>
+            </article>
+            <article className="radar-metric-card">
+              <span>Events in sample</span>
+              <strong>{intelligence.summary.eventCount.toLocaleString("en-US")}</strong>
+              <small>{intelligence.last24HoursEventCount} within the last 24 hours</small>
+            </article>
+            <article className="radar-metric-card">
+              <span>Liquidity added · sample</span>
+              <strong>{formatUsd(intelligence.summary.addVolumeUsd)}</strong>
+              <small>{intelligence.summary.addCount} add events</small>
+            </article>
+            <article className="radar-metric-card">
+              <span>Liquidity removed · sample</span>
+              <strong>{formatUsd(intelligence.summary.removeVolumeUsd)}</strong>
+              <small>{intelligence.summary.removeCount} remove events</small>
+            </article>
+            <article className="radar-metric-card">
+              <span>Net event flow · sample</span>
+              <strong className={
+                intelligence.summary.netSampleFlowUsd === null
+                  ? ""
+                  : intelligence.summary.netSampleFlowUsd >= 0 ? "is-positive" : "is-negative"
+              }>
+                {formatUsd(intelligence.summary.netSampleFlowUsd)}
+              </strong>
+              <small>Added value minus removed value</small>
+            </article>
+          </div>
+
+          <div className="radar-insight-grid">
+            <article className="dashboard-panel radar-insight-panel">
+              <PanelHeading
+                title="Large liquidity removals"
+                subtitle="Event value compared with the pool's current reported TVL; not a historical TVL measurement."
+              />
+              {!intelligence.largeRemovals.length ? (
+                <EmptyState title="No qualifying removal events in this sample" description="No returned removal met both the $10,000 event-value and 5% current-TVL comparison thresholds." icon={Check} />
+              ) : (
+                <div className="radar-insight-list">
+                  {intelligence.largeRemovals.map((row) => (
+                    <article className={"radar-insight-card severity-" + row.severity} key={row.id}>
+                      <div className="radar-insight-card-top">
+                        <span className={"radar-severity severity-" + row.severity}>{row.severity} observation</span>
+                        <strong>{formatUsd(row.event.volumeUsd)}</strong>
+                      </div>
+                      <strong className="radar-insight-pool">{row.pool.pair} · {row.pool.dex}</strong>
+                      <span>{row.eventToCurrentTvlPct.toFixed(2)}% of current reported TVL · {formatEventTime(row.event.timestamp)}</span>
+                      <small>{row.rule}. This is a monitoring trigger, not proof of malicious activity.</small>
+                      <div className="radar-insight-actions">
+                        {row.event.txHash && <a href={"https://solscan.io/tx/" + encodeURIComponent(row.event.txHash)} target="_blank" rel="noreferrer">Verify transaction ↗</a>}
+                        <button type="button" onClick={() => onOpenPool(row.pool)}>Open pool</button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </article>
+
+            <article className="dashboard-panel radar-insight-panel">
+              <PanelHeading
+                title="Possible cross-pool reallocation"
+                subtitle="Same transaction sender removes in one pool, then adds in another within six hours."
+              />
+              {!intelligence.possibleReallocations.length ? (
+                <EmptyState title="No matching sender pattern in this sample" description="A pattern is shown only when the same transaction-sender address appears on a removal followed by an addition in a different pool." icon={Waves} />
+              ) : (
+                <div className="radar-insight-list">
+                  {intelligence.possibleReallocations.map((pattern) => (
+                    <article className="radar-insight-card severity-neutral" key={pattern.sender + pattern.removal.id + pattern.addition.id}>
+                      <div className="radar-insight-card-top">
+                        <span className="radar-severity severity-neutral">Observed sequence</span>
+                        <strong>{pattern.elapsedMinutes} min apart</strong>
+                      </div>
+                      <div className="radar-flow-sequence">
+                        <div><small>REMOVE</small><strong>{pattern.removal.pool.pair}</strong><span>{formatUsd(pattern.removal.event.volumeUsd)}</span></div>
+                        <ArrowRight size={16} />
+                        <div><small>ADD</small><strong>{pattern.addition.pool.pair}</strong><span>{formatUsd(pattern.addition.event.volumeUsd)}</span></div>
+                      </div>
+                      <a className="radar-sender-link" href={"https://solscan.io/account/" + encodeURIComponent(pattern.sender)} target="_blank" rel="noreferrer">
+                        Sender {shortAddress(pattern.sender)} ↗
+                      </a>
+                      <small>Same transaction sender is evidence of related activity, not proof of beneficial LP ownership or direct movement of the same funds.</small>
+                      <div className="radar-insight-actions">
+                        {pattern.removal.event.txHash && <a href={"https://solscan.io/tx/" + encodeURIComponent(pattern.removal.event.txHash)} target="_blank" rel="noreferrer">Removal tx ↗</a>}
+                        {pattern.addition.event.txHash && <a href={"https://solscan.io/tx/" + encodeURIComponent(pattern.addition.event.txHash)} target="_blank" rel="noreferrer">Addition tx ↗</a>}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </article>
+          </div>
+
+          <article className="dashboard-panel radar-events-panel">
+            <PanelHeading
+              title="Liquidity event evidence"
+              subtitle="Recent provider records from the selected pool sample, with direct Solana transaction references."
+            />
+            <div className="radar-event-toolbar">
+              <span>{visibleEvents.length} events shown</span>
+              <div className="radar-event-actions">
+                <label className="filter-select">
+                <span>Event type</span>
+                <select value={eventFilter} onChange={(event) => setEventFilter(event.target.value)}>
+                  <option value="all">Adds and removes</option>
+                  <option value="add">Adds only</option>
+                  <option value="remove">Removes only</option>
+                </select>
+                  <CaretDown size={13} />
+                </label>
+                <button
+                  className="radar-export-button"
+                  type="button"
+                  onClick={exportEvidenceCsv}
+                  disabled={!intelligence.events.length}
+                >
+                  Export evidence CSV
+                </button>
+              </div>
+            </div>
+            {!visibleEvents.length ? (
+              <EmptyState title="No events in this filter" description="The successful provider responses contained no matching liquidity events." icon={Waves} />
+            ) : (
+              <div className="radar-event-list">
+                {visibleEvents.map((row) => (
+                  <div className="radar-event-row" key={row.pool.address + "-" + row.id}>
+                    <div className="radar-event-pool">
+                      <span className={"liquidity-kind kind-" + row.event.kind}>
+                        {row.event.kind === "add" ? "Liquidity added" : "Liquidity removed"}
+                      </span>
+                      <strong>{row.pool.pair}</strong>
+                      <small>{row.pool.dex} · {formatEventTime(row.event.timestamp)}</small>
+                    </div>
+                    <div className="radar-event-value">
+                      <strong>{formatUsd(row.event.volumeUsd)}</strong>
+                      <small>{row.eventToCurrentTvlPct === null ? (row.comparisonSuppressedReason || "Current TVL ratio unavailable") : row.eventToCurrentTvlPct.toFixed(2) + "% of current reported TVL"}</small>
+                    </div>
+                    <div className="radar-event-evidence">
+                      {row.event.sender
+                        ? <a href={"https://solscan.io/account/" + encodeURIComponent(row.event.sender)} target="_blank" rel="noreferrer">{shortAddress(row.event.sender)}</a>
+                        : <span>Sender unavailable</span>}
+                      {row.event.txHash
+                        ? <a href={"https://solscan.io/tx/" + encodeURIComponent(row.event.txHash)} target="_blank" rel="noreferrer">Transaction ↗</a>
+                        : <span>Transaction unavailable</span>}
+                    </div>
+                    <button className="radar-open-pool" type="button" onClick={() => onOpenPool(row.pool)}>Open pool</button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {intelligence.moreHistoryAvailable > 0 && (
+              <p className="source-note">
+                {intelligence.moreHistoryAvailable} pool(s) have additional provider history beyond the latest page. The current scan intentionally reads only the first page per pool.
+              </p>
+            )}
+          </article>
+
+          <article className="dashboard-panel radar-coverage-panel">
+            <PanelHeading title="Scan coverage and limitations" subtitle="The evidence behind this scan, including what was not available." />
+            <div className="radar-pool-status-list">
+              {scanData.scans.map((scan) => (
+                <div className="radar-pool-status-row" key={scan.pool.address}>
+                  <span className={"radar-pool-status-dot " + (scan.status === "success" ? "is-success" : "is-error")} />
+                  <span><strong>{scan.pool.pair}</strong><small>{scan.pool.dex} · {scan.pool.address}</small></span>
+                  <span>{scan.status === "success" ? scan.events.length + " events" : scan.error?.code || "Request failed"}</span>
+                  {scan.status === "success" && <button type="button" onClick={() => onOpenPool(scan.pool)}>Open pool</button>}
+                </div>
+              ))}
+            </div>
+            <ul className="radar-limitations">
+              <li>Only PumpSwap and Meteora DAMM v2 pools are currently eligible for this CoinGecko liquidity-events endpoint.</li>
+              <li>Each scanned pool contributes at most the latest 50 provider events; a next cursor means older records were not included.</li>
+              <li>Event-to-TVL percentages compare a historical event value with current reported TVL, not TVL at the event block.</li>
+              <li>A transaction sender may be a router or another intermediary. Matching sender addresses do not prove common LP ownership.</li>
+              <li>These observations are not security audits, exploit detections, or instructions to trade.</li>
+            </ul>
+          </article>
+        </>
+      )}
+
+      <div className="source-note">
+        <Database size={13} aria-hidden="true" />
+        Data by CoinGecko API · Solana liquidity-event records · Transactions and sender addresses independently open in Solscan
+      </div>
+    </div>
+  );
+}
+
+
+export default LiquidityRadarPage;
