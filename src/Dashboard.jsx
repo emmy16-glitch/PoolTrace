@@ -479,17 +479,9 @@ function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
             <article className="dashboard-panel chart-panel">
               <PanelHeading title="Highest 24H volume" subtitle="Pools with provider-reported volume in the current response" />
               {topPools.length ? (
-                <div className="live-chart-area live-volume-chart-area" style={{ height: Math.max(300, topPools.length * 44 + 12) }}>
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={topPools} layout="vertical" margin={{ top: 8, right: 14, left: 4, bottom: 8 }}>
-                      <CartesianGrid stroke="#252744" strokeDasharray="3 4" horizontal={false} />
-                      <XAxis type="number" tick={{ fill: "#8990ac", fontSize: 10 }} tickFormatter={formatUsd} axisLine={false} tickLine={false} />
-                      <YAxis type="category" dataKey="pair" tick={{ fill: "#c9cce0", fontSize: 11 }} axisLine={false} tickLine={false} interval={0} width={112} />
-                      <Tooltip content={<ChartTooltip />} />
-                      <Bar isAnimationActive={false} dataKey="volumeUsd" name="24H volume" fill="#a855f7" radius={[0, 5, 5, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
+                <Suspense fallback={<div className="chart-loading" role="status">Loading volume chart…</div>}>
+                  <DashboardCharts type="volume" data={topPools} height={Math.max(300, topPools.length * 44 + 12)} />
+                </Suspense>
               ) : (
                 <EmptyState title="Volume history unavailable" description="No loaded pool currently has a provider-reported 24H volume value." />
               )}
