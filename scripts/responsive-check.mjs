@@ -311,7 +311,7 @@ try {
     await page.locator(".dashboard-shell").waitFor({ state: "visible" });
     await page.locator(".source-status.status-ready").waitFor({ state: "visible" });
     const workspaceCredit = page.locator(".workspace-data-credit");
-    if (await workspaceCredit.textContent() !== "Data by CoinGecko API ↗" || !(await workspaceCredit.getAttribute("href"))?.includes("coingecko.com/en/api")) {
+    if (await workspaceCredit.textContent() !== "Built with CoinGecko API ↗" || !(await workspaceCredit.getAttribute("href"))?.includes("docs.coingecko.com/reference/introduction")) {
       throw new Error(viewport.name + ": persistent CoinGecko data attribution is missing.");
     }
     if (await page.locator(".sidebar-nav-group").count() !== 4 || await page.locator(".sidebar-link").count() !== 9) {
