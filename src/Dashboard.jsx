@@ -1465,14 +1465,9 @@ function DexOverviewPage({ pools }) {
           <PanelHeading title="Liquidity share by DEX" subtitle="Share of reported liquidity across pools currently loaded" />
           {hasPositiveLiquidity ? (
             <div className="live-dex-chart">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie data={dexSummary.filter((dex) => dex.liquidityCount > 0)} dataKey="liquidityUsd" nameKey="name" innerRadius="58%" outerRadius="84%" paddingAngle={2} stroke="none" isAnimationActive={false}>
-                    {dexSummary.filter((dex) => dex.liquidityCount > 0).map((dex, index) => <Cell key={dex.name} fill={CHART_COLORS[index % CHART_COLORS.length]} />)}
-                  </Pie>
-                  <Tooltip formatter={(value) => formatUsd(value)} />
-                </PieChart>
-              </ResponsiveContainer>
+              <Suspense fallback={<div className="chart-loading" role="status">Loading DEX chart…</div>}>
+                <DashboardCharts type="dex" data={dexSummary} colors={CHART_COLORS} />
+              </Suspense>
               <div className="live-dex-center"><strong>{formatUsd(totalLiquidity)}</strong><span>Reported TVL</span></div>
             </div>
           ) : (
