@@ -46,13 +46,9 @@ import {
 } from "./services/marketSignals.js";
 import { assessPoolDataQuality, buildPoolQualityReport, getRankablePools } from "./services/poolQuality.js";
 import { verifySolanaEvidence } from "./services/solanaVerification.js";
+import { DexOverviewPage, MarketSignalsPage, SettingsPage, TradeActivityPage, TradeTable } from "./SecondaryPages.jsx";
 const DashboardCharts = lazy(() => import("./DashboardCharts.jsx"));
 const LiquidityRadarPage = lazy(() => import("./LiquidityRadarPage.jsx"));
-const DexOverviewPage = lazy(() => import("./SecondaryPages.jsx").then((module) => ({ default: module.DexOverviewPage })));
-const TradeActivityPage = lazy(() => import("./SecondaryPages.jsx").then((module) => ({ default: module.TradeActivityPage })));
-const MarketSignalsPage = lazy(() => import("./SecondaryPages.jsx").then((module) => ({ default: module.MarketSignalsPage })));
-const SettingsPage = lazy(() => import("./SecondaryPages.jsx").then((module) => ({ default: module.SettingsPage })));
-const TradeTable = lazy(() => import("./SecondaryPages.jsx").then((module) => ({ default: module.TradeTable })));
 
 const NAV_GROUPS = [
   {
