@@ -1153,9 +1153,16 @@ function LiquidityEventsPanel({ pool }) {
       <div className="liquidity-events-heading">
         <div>
           <h3>{pool.pair} liquidity events</h3>
-          <p>{pool.dex} · add and remove liquidity records</p>
+          <p>{pool.dex} · {events.length.toLocaleString("en-US")} records loaded{nextCursor ? " · more history available" : ""}</p>
+          {events.length > 0 && (
+            <small className="liquidity-time-range">
+              Sample range: {new Date(Math.min(...events.map((event) => event.timestamp).filter(Number.isFinite))).toLocaleString([], { dateStyle: "medium", timeStyle: "short", timeZoneName: "short" })}
+              {" — "}
+              {new Date(Math.max(...events.map((event) => event.timestamp).filter(Number.isFinite))).toLocaleString([], { dateStyle: "medium", timeStyle: "short", timeZoneName: "short" })}
+            </small>
+          )}
         </div>
-        {fetchedAt && <span className="liquidity-freshness">Fetched {new Date(fetchedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>}
+        {fetchedAt && <span className="liquidity-freshness">Fetched {new Date(fetchedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short", timeZoneName: "short" })}</span>}
       </div>
 
       {!supported ? (
