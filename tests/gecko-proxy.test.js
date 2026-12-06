@@ -124,3 +124,24 @@ test("applies a per-client request budget and returns retry metadata", async () 
   assert.equal(limited.body.error.code, "CLIENT_RATE_LIMITED");
   assert.ok(limited.headers["Retry-After"]);
 });
+
+
+test("exposes the Solana DEX list and paginated pools for one DEX", async () => {
+  const requested = [];
+  global.fetch = async (url) => {
+    requested.push(new URL(url));
+    return jsonResponse(200, { data: [] });
+  };
+
+  const dexList = createResponse();
+  await geckoProxyHandler(request(["networks", "solana", "dexes"], { page: "1" }), dexList);
+  assert.equal(dexList.statusCode, 200);
+  assert.equal(requested[0].pathname, "/api/v2/networks/solana/dexes");
+
+  const dexPools = createResponse();
+  await geckoProxyHandler(request(["networks", "solana", "dexes", "meteora_damm_v2", "pools"], { page: "4" }), dexPools);
+  assert.equal(dexPools.statusCode, 200);
+  assert.equal(requested[1].pathname, "/api/v2/networks/solana/dexes/meteora_damm_v2/pools");
+  assert.equal(requested[1].searchParams.get("page"), "4");
+  assert.equal(requested[1].searchParams.get("sort"), "h24_volume_usd_desc");
+});
