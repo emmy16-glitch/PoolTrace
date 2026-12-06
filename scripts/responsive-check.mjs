@@ -314,6 +314,10 @@ try {
     await page.locator(".primary-button").click();
     await page.waitForURL("**/app/radar");
     await page.locator(".dashboard-shell").waitFor({ state: "visible" });
+    if (viewport.mobile) {
+      await page.locator(".mobile-sidebar-toggle").click();
+      await page.locator(".sidebar-scrim").waitFor({ state: "visible" });
+    }
     await page.locator(".sidebar-link").filter({ hasText: "Overview" }).click();
     await page.waitForURL("**/app");
     const sourceStatus = page.locator(".source-status");
