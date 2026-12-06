@@ -11,9 +11,7 @@ export default class ErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, info) {
-    if (import.meta.env.DEV) {
-      console.error("PoolTrace workspace render failure", error, info);
-    }
+    console.error("PoolTrace workspace render failure", error, info);
   }
 
   render() {
