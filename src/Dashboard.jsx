@@ -1067,13 +1067,13 @@ function LiquidityEventsPanel({ pool }) {
           <p>{pool.dex} · {events.length.toLocaleString("en-US")} records loaded{nextCursor ? " · more history available" : ""}</p>
           {datedEvents.length > 0 && (
             <small className="liquidity-time-range">
-              Sample range: {new Date(Math.min(...datedEvents.map((event) => event.timestamp))).toLocaleString([], { dateStyle: "medium", timeStyle: "short", timeZoneName: "short" })}
+              Sample range: {new Date(Math.min(...datedEvents.map((event) => event.timestamp))).toLocaleString([], { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" })}
               {" — "}
-              {new Date(Math.max(...datedEvents.map((event) => event.timestamp))).toLocaleString([], { dateStyle: "medium", timeStyle: "short", timeZoneName: "short" })}
+              {new Date(Math.max(...datedEvents.map((event) => event.timestamp))).toLocaleString([], { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" })}
             </small>
           )}
         </div>
-        {fetchedAt && <span className="liquidity-freshness">Fetched {new Date(fetchedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short", timeZoneName: "short" })}</span>}
+        {fetchedAt && <span className="liquidity-freshness">Fetched {new Date(fetchedAt).toLocaleString([], { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" })}</span>}
       </div>
 
       {!supported ? (
