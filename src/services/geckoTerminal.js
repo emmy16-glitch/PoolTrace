@@ -1,4 +1,9 @@
-const API_BASE = "https://api.geckoterminal.com/api/v2";
+const API_BASE = "/api/gecko";
+const SOLANA_ADDRESS_PATTERN = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+
+export function isValidSolanaAddress(value) {
+  return typeof value === "string" && SOLANA_ADDRESS_PATTERN.test(value);
+}
 const NETWORK = "solana";
 const API_VERSION = "20230203";
 const CACHE_TTL_MS = 55_000;
