@@ -307,7 +307,7 @@ try {
     }
 
     await page.locator(".primary-button").click();
-    await page.waitForURL("**/app");
+    await page.waitForURL("**/app/radar");
     await page.locator(".dashboard-shell").waitFor({ state: "visible" });
     await page.locator(".source-status.status-ready").waitFor({ state: "visible" });
     const workspaceCredit = page.locator(".workspace-data-credit");
