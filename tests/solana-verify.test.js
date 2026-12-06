@@ -136,6 +136,31 @@ test("reports missing accounts and unconfirmed transactions without inventing ev
   assert.equal(result.body.data.transaction.status, "not_found");
 });
 
+test("returns retry metadata when the Solana RPC rate limits verification", async () => {
+  global.fetch = async () => ({
+    ok: false,
+    status: 429,
+    headers: { get: (name) => name === "Retry-After" ? "45" : null }
+  });
+  const result = response();
+  await verifyHandler(request({ pool: VALID_POOL }), result);
+  assert.equal(result.statusCode, 503);
+  assert.equal(result.body.error.code, "RPC_RATE_LIMITED");
+  assert.equal(result.headers["Retry-After"], "45");
+});
+
+test("reports Solana RPC timeouts separately from provider errors", async () => {
+  global.fetch = async () => {
+    const error = new Error("request timed out");
+    error.name = "TimeoutError";
+    throw error;
+  };
+  const result = response();
+  await verifyHandler(request({ pool: VALID_POOL }), result);
+  assert.equal(result.statusCode, 504);
+  assert.equal(result.body.error.code, "RPC_TIMEOUT");
+});
+
 test("caches repeated RPC evidence requests", async () => {
   let calls = 0;
   global.fetch = async () => {
