@@ -63,7 +63,12 @@ async function rpcCall(endpoint, method, params, id) {
     body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
     signal: AbortSignal.timeout(8_000)
   });
-  if (!response.ok) throw new Error("RPC_HTTP_ERROR");
+  if (!response.ok) {
+    const error = new Error("RPC_HTTP_ERROR");
+    error.status = response.status;
+    error.retryAfter = response.headers.get("Retry-After");
+    throw error;
+  }
   const payload = await response.json();
   if (payload?.error) throw new Error("RPC_RESPONSE_ERROR");
   return payload?.result ?? null;
@@ -154,8 +159,21 @@ export default async function solanaVerifyHandler(request, response) {
   let result;
   try {
     result = await promise;
-  } catch {
-    return fail(response, 502, "RPC_UNAVAILABLE", "The Solana mainnet RPC could not verify this evidence. Provider records remain available separately.", rateHeaders);
+  } catch (error) {
+    const rateLimited = error?.status === 429;
+    const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
+    const status = rateLimited ? 503 : timedOut ? 504 : 502;
+    const code = rateLimited ? "RPC_RATE_LIMITED" : timedOut ? "RPC_TIMEOUT" : "RPC_UNAVAILABLE";
+    const message = rateLimited
+      ? "The Solana RPC is rate limiting verification requests. Wait before retrying."
+      : timedOut
+        ? "The Solana RPC did not respond before the verification request timed out."
+        : "The Solana mainnet RPC could not verify this evidence. Provider records remain available separately.";
+    const headers = {
+      ...rateHeaders,
+      ...(error?.retryAfter ? { "Retry-After": String(error.retryAfter) } : {})
+    };
+    return fail(response, status, code, message, headers);
   } finally {
     if (inFlight.get(cacheKey) === promise) inFlight.delete(cacheKey);
   }
