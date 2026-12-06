@@ -15,10 +15,10 @@ const viewports = [
 
 const tokens = [
   { id: "solana_sol", type: "token", attributes: { address: "So11111111111111111111111111111111111111112", name: "Wrapped SOL", symbol: "SOL" } },
-  { id: "solana_usdc", type: "token", attributes: { address: "EPjFWdd5AufqSSqeM2q8d5bN9Qk2h4F8v9wM2x1uS", name: "USD Coin", symbol: "USDC" } },
-  { id: "solana_wif", type: "token", attributes: { address: "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzL3hM6z5g", name: "dogwifhat", symbol: "WIF" } },
-  { id: "solana_bonk", type: "token", attributes: { address: "DezXAZ8z7PnrnRJjz3wXBoRgixCaJY8uB6sK8h", name: "Bonk", symbol: "BONK" } },
-  { id: "solana_jup", type: "token", attributes: { address: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN", name: "Jupiter", symbol: "JUP" } },
+  { id: "solana_usdc", type: "token", attributes: { address: "11111111111111111111111111111122", name: "USD Coin", symbol: "USDC" } },
+  { id: "solana_wif", type: "token", attributes: { address: "11111111111111111111111111111123", name: "dogwifhat", symbol: "WIF" } },
+  { id: "solana_bonk", type: "token", attributes: { address: "11111111111111111111111111111124", name: "Bonk", symbol: "BONK" } },
+  { id: "solana_jup", type: "token", attributes: { address: "11111111111111111111111111111125", name: "Jupiter", symbol: "JUP" } },
   { id: "raydium", type: "dex", attributes: { name: "Raydium" } },
   { id: "orca", type: "dex", attributes: { name: "Orca" } },
   { id: "meteora_damm_v2", type: "dex", attributes: { name: "Meteora DAMM v2" } },
@@ -26,10 +26,10 @@ const tokens = [
 ];
 
 const poolRows = [
-  { address: "PoolSOLUSDC111111111111111111111111111111", base: "solana_sol", quote: "solana_usdc", dex: "raydium", name: "SOL / USDC", tvl: "42000000", volume: "58000000", price: "182.45", change: "2.4", buys: 4200, sells: 3800, net: "1250000", created: "2024-02-10T12:00:00Z" },
-  { address: "PoolWIFSOL11111111111111111111111111111111", base: "solana_wif", quote: "solana_sol", dex: "orca", name: "WIF / SOL", tvl: "8500000", volume: "21000000", price: "2.85", change: "12.6", buys: 6200, sells: 5100, net: "720000", created: "2024-08-15T12:00:00Z" },
-  { address: "PoolBONKSOL1111111111111111111111111111111", base: "solana_bonk", quote: "solana_sol", dex: "meteora_damm_v2", name: "BONK / SOL", tvl: "6100000", volume: "4500000", price: "0.000025", change: "-3.2", buys: 900, sells: 1050, net: "-180000", created: "2025-01-20T12:00:00Z" },
-  { address: "PoolJUPSOL11111111111111111111111111111111", base: "solana_jup", quote: "solana_sol", dex: "pump_swap", name: "JUP / SOL", tvl: "12500000", volume: "8200000", price: "0.91", change: "1.1", buys: 1300, sells: 1200, net: "65000", created: "2024-04-11T12:00:00Z" }
+  { address: "11111111111111111111111111111112", base: "solana_sol", quote: "solana_usdc", dex: "raydium", name: "SOL / USDC", tvl: "42000000", volume: "58000000", price: "182.45", change: "2.4", buys: 4200, sells: 3800, net: "1250000", created: "2024-02-10T12:00:00Z" },
+  { address: "11111111111111111111111111111113", base: "solana_wif", quote: "solana_sol", dex: "orca", name: "WIF / SOL", tvl: "8500000", volume: "21000000", price: "2.85", change: "12.6", buys: 6200, sells: 5100, net: "720000", created: "2024-08-15T12:00:00Z" },
+  { address: "11111111111111111111111111111114", base: "solana_bonk", quote: "solana_sol", dex: "meteora_damm_v2", name: "BONK / SOL", tvl: "6100000", volume: "4500000", price: "0.000025", change: "-3.2", buys: 900, sells: 1050, net: "-180000", created: "2025-01-20T12:00:00Z" },
+  { address: "11111111111111111111111111111115", base: "solana_jup", quote: "solana_sol", dex: "pump_swap", name: "JUP / SOL", tvl: "12500000", volume: "8200000", price: "0.91", change: "1.1", buys: 1300, sells: 1200, net: "65000", created: "2024-04-11T12:00:00Z" }
 ];
 
 function poolResource(row) {
@@ -88,7 +88,7 @@ const liquidityEvents = [
       tx_from_address: "7YttLkHn7w4A4v9jLwhsNgXQTS5xTjB5fTUgZwDVpD3a",
       block_timestamp: "2026-12-05T10:32:18Z",
       kind: "add",
-      base_token_address: "DezXAZ8z7PnrnRJjz3wXBoRgixCaJY8uB6sK8h",
+      base_token_address: "11111111111111111111111111111124",
       base_token_amount: "125000000",
       quote_token_address: "So11111111111111111111111111111111111111112",
       quote_token_amount: "125.5",
@@ -106,7 +106,7 @@ const liquidityEvents = [
       tx_from_address: "9ZttLkHn7w4A4v9jLwhsNgXQTS5xTjB5fTUgZwDVpD3b",
       block_timestamp: "2026-12-05T10:27:18Z",
       kind: "remove",
-      base_token_address: "DezXAZ8z7PnrnRJjz3wXBoRgixCaJY8uB6sK8h",
+      base_token_address: "11111111111111111111111111111124",
       base_token_amount: "25000000",
       quote_token_address: "So11111111111111111111111111111111111111112",
       quote_token_amount: "25",
@@ -124,7 +124,7 @@ const liquidityEvents = [
       tx_from_address: "8YttLkHn7w4A4v9jLwhsNgXQTS5xTjB5fTUgZwDVpD3c",
       block_timestamp: "2026-12-05T10:22:18Z",
       kind: "add",
-      base_token_address: "DezXAZ8z7PnrnRJjz3wXBoRgixCaJY8uB6sK8h",
+      base_token_address: "11111111111111111111111111111124",
       base_token_amount: "50000000",
       quote_token_address: "So11111111111111111111111111111111111111112",
       quote_token_amount: "50",
