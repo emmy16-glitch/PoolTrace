@@ -197,10 +197,14 @@ test("suppresses event-to-current-TVL ratios for near-zero liquidity and extreme
     { pool: normalPool, status: "success", events: [event("large-event", "remove", timestamp + 1, 300_000)] }
   ], { now: timestamp + 10_000 });
 
-  assert.equal(result.events[0].eventToCurrentTvlPct, null);
-  assert.match(result.events[0].comparisonSuppressedReason, /below the \$10,000 comparison floor/);
-  assert.equal(result.events[1].eventToCurrentTvlPct, null);
-  assert.match(result.events[1].comparisonSuppressedReason, /1,000% sanity limit/);
+  const tinyEvent = result.events.find((item) => item.id === "huge-event");
+  const normalEvent = result.events.find((item) => item.id === "large-event");
+  assert.ok(tinyEvent);
+  assert.ok(normalEvent);
+  assert.equal(tinyEvent.eventToCurrentTvlPct, null);
+  assert.match(tinyEvent.comparisonSuppressedReason, /below the \$10,000 comparison floor/);
+  assert.equal(normalEvent.eventToCurrentTvlPct, null);
+  assert.match(normalEvent.comparisonSuppressedReason, /1,000% sanity limit/);
   assert.equal(result.largeRemovals.length, 0);
 });
 
