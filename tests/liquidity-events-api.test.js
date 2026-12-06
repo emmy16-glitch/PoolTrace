@@ -136,7 +136,7 @@ test("detects a paid key and forwards filters with the Pro authentication header
   assert.equal(requestOptions.headers["x-cg-pro-api-key"], "test-server-key");
   assert.equal(requestOptions.headers.Accept, "application/json");
   assert.deepEqual(response.body, providerPayload);
-  assert.match(response.headers["Cache-Control"], /s-maxage=120/);
+  assert.match(response.headers["Cache-Control"], /s-maxage=300/);
   assert.equal(response.headers["X-Data-Cache"], "MISS");
   assert.equal(response.headers["X-RateLimit-Limit"], "30");
   assert.equal(response.headers["X-Data-Source"], "CoinGecko Pro Onchain API");
@@ -258,4 +258,40 @@ test("enforces a per-client request budget before using the paid provider key", 
   assert.equal(limited.body.error.code, "CLIENT_RATE_LIMITED");
   assert.ok(limited.headers["Retry-After"]);
   assert.equal(calls, 2);
+});
+
+
+test("caps distinct pool scans per client within a five-minute window", async () => {
+  const alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+  const encodePublicKey = (lastByte) => {
+    let value = BigInt(lastByte);
+    let encoded = "";
+    while (value > 0n) {
+      const remainder = Number(value % 58n);
+      encoded = alphabet[remainder] + encoded;
+      value /= 58n;
+    }
+    return "1".repeat(31) + encoded;
+  };
+
+  global.fetch = async (url) => {
+    if (isPing(new URL(url))) return jsonResponse(200, {});
+    return jsonResponse(200, { data: [], meta: { next_cursor: null } });
+  };
+
+  for (let index = 1; index <= 20; index += 1) {
+    const response = createResponse();
+    await liquidityEventsHandler(createRequest({ query: { address: encodePublicKey(index) } }), response);
+    assert.equal(response.statusCode, 200);
+  }
+
+  const blocked = createResponse();
+  await liquidityEventsHandler(createRequest({ query: { address: encodePublicKey(21) } }), blocked);
+  assert.equal(blocked.statusCode, 429);
+  assert.equal(blocked.body.error.code, "SCAN_BUDGET_EXCEEDED");
+  assert.ok(blocked.headers["Retry-After"]);
+
+  const repeatedPool = createResponse();
+  await liquidityEventsHandler(createRequest({ query: { address: encodePublicKey(1), cursor: "next-page" } }), repeatedPool);
+  assert.notEqual(repeatedPool.body?.error?.code, "SCAN_BUDGET_EXCEEDED");
 });
