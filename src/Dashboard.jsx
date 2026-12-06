@@ -1388,26 +1388,9 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
               {chartStatus === "loading" ? <EmptyState title="Loading historical data" description="Fetching real OHLCV candles." /> :
                 chartStatus === "error" ? <EmptyState title="Historical data unavailable" description="The provider could not return OHLCV data for this pool." action="Try again" onAction={() => setChartRefreshKey((value) => value + 1)} icon={WarningCircle} /> :
                   chartStatus === "empty" ? <EmptyState title="No candles returned" description="This pool has no historical candles for the selected period." /> :
-                    <ResponsiveContainer width="100%" height="100%">
-                      {chartMetric === "Price" ? (
-                        <AreaChart data={chartData} margin={{ top: 10, right: 12, left: 4, bottom: 4 }}>
-                          <defs><linearGradient id="poolPriceFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#a855f7" stopOpacity={0.34} /><stop offset="100%" stopColor="#a855f7" stopOpacity={0.02} /></linearGradient></defs>
-                          <CartesianGrid stroke="#252744" strokeDasharray="3 4" vertical={false} />
-                          <XAxis dataKey="time" tick={{ fill: "#8990ac", fontSize: 9 }} tickLine={false} axisLine={false} minTickGap={28} />
-                          <YAxis tick={{ fill: "#8990ac", fontSize: 9 }} tickLine={false} axisLine={false} tickFormatter={formatPrice} width={78} domain={["auto", "auto"]} />
-                          <Tooltip content={<ChartTooltip valueType="price" />} />
-                          <Area type="monotone" dataKey="close" name="Close" stroke="#bd83ff" strokeWidth={2} fill="url(#poolPriceFill)" dot={false} isAnimationActive={false} />
-                        </AreaChart>
-                      ) : (
-                        <BarChart data={chartData} margin={{ top: 10, right: 12, left: 4, bottom: 4 }}>
-                          <CartesianGrid stroke="#252744" strokeDasharray="3 4" vertical={false} />
-                          <XAxis dataKey="time" tick={{ fill: "#8990ac", fontSize: 9 }} tickLine={false} axisLine={false} minTickGap={28} />
-                          <YAxis tick={{ fill: "#8990ac", fontSize: 9 }} tickLine={false} axisLine={false} tickFormatter={formatUsd} width={78} />
-                          <Tooltip content={<ChartTooltip />} />
-                          <Bar dataKey="volumeUsd" name="Volume" fill="#27c9b4" radius={[3, 3, 0, 0]} isAnimationActive={false} />
-                        </BarChart>
-                      )}
-                    </ResponsiveContainer>
+                    <Suspense fallback={<div className="chart-loading" role="status">Loading historical chart…</div>}>
+                      <DashboardCharts type="history" data={chartData} metric={chartMetric} />
+                    </Suspense>
               }
             </div>
           </article>
