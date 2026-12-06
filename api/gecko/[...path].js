@@ -1,9 +1,11 @@
+import { isValidSolanaAddress } from "../../src/services/solanaAddress.js";
+
 const GECKO_TERMINAL_BASE_URL = "https://api.geckoterminal.com/api/v2";
 
 function providerUrl(path) {
-  return new URL(String(path).replace(/^\\/+/, ""), GECKO_TERMINAL_BASE_URL + "/");
+  return new URL(String(path).replace(/^\/+/, ""), GECKO_TERMINAL_BASE_URL + "/");
 }
-import { isValidSolanaAddress } from "../../src/services/solanaAddress.js";
+
 const REQUEST_WINDOW_MS = 60_000;
 const REQUEST_LIMIT = 120;
 const CACHE_TTL_MS = 90_000;
