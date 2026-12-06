@@ -1,13 +1,16 @@
 const COINGECKO_PRO_BASE_URL = "https://pro-api.coingecko.com/api/v3";
 const COINGECKO_DEMO_BASE_URL = "https://api.coingecko.com/api/v3";
 import { isValidSolanaAddress } from "../../../../src/services/solanaAddress.js";
-const PLAN_CACHE_TTL_MS = 10 * 60_000;
+const PLAN_CACHE_TTL_MS = 30 * 60_000;
 const REQUEST_WINDOW_MS = 60_000;
 const REQUEST_LIMIT = 30;
-const EVENT_CACHE_TTL_MS = 90_000;
+const EVENT_CACHE_TTL_MS = 5 * 60_000;
 const requestBuckets = new Map();
 const eventResponseCache = new Map();
 const inFlightEvents = new Map();
+const scanBuckets = new Map();
+const SCAN_WINDOW_MS = 5 * 60_000;
+const SCAN_POOL_LIMIT = 20;
 
 let apiPlanCache = null;
 
@@ -47,6 +50,29 @@ function consumeRequestBudget(request, now = Date.now()) {
     limit: REQUEST_LIMIT,
     remaining: Math.max(0, REQUEST_LIMIT - bucket.count),
     resetAt: bucket.startedAt + REQUEST_WINDOW_MS
+  };
+}
+
+function consumeScanBudget(request, address, now = Date.now()) {
+  const key = clientKey(request);
+  const current = scanBuckets.get(key);
+  const bucket = !current || now - current.startedAt >= SCAN_WINDOW_MS
+    ? { startedAt: now, addresses: new Set() }
+    : current;
+  bucket.addresses.add(address);
+  scanBuckets.set(key, bucket);
+
+  if (scanBuckets.size > 2_000) {
+    for (const [bucketKey, value] of scanBuckets) {
+      if (now - value.startedAt >= SCAN_WINDOW_MS) scanBuckets.delete(bucketKey);
+    }
+  }
+
+  return {
+    allowed: bucket.addresses.size <= SCAN_POOL_LIMIT,
+    limit: SCAN_POOL_LIMIT,
+    remaining: Math.max(0, SCAN_POOL_LIMIT - bucket.addresses.size),
+    resetAt: bucket.startedAt + SCAN_WINDOW_MS
   };
 }
 
@@ -126,6 +152,7 @@ export function resetApiPlanCacheForTests() {
   requestBuckets.clear();
   eventResponseCache.clear();
   inFlightEvents.clear();
+  scanBuckets.clear();
 }
 
 export default async function liquidityEventsHandler(request, response) {
@@ -178,7 +205,24 @@ export default async function liquidityEventsHandler(request, response) {
     });
   }
 
-  const apiKey = process.env.COINGECKO_API_KEY;
+  const scanBudget = consumeScanBudget(request, address);
+  if (!scanBudget.allowed) {
+    const retryAfter = Math.max(1, Math.ceil((scanBudget.resetAt - Date.now()) / 1000));
+    return sendJson(response, 429, {
+      error: {
+        code: "SCAN_BUDGET_EXCEEDED",
+        message: "This browser has inspected the maximum number of distinct pools for the current scan window. Wait before starting another broad scan.",
+        retryAfter: String(retryAfter)
+      }
+    }, {
+      "Cache-Control": "no-store",
+      "Retry-After": String(retryAfter),
+      "X-ScanLimit": String(scanBudget.limit),
+      "X-ScanRemaining": String(scanBudget.remaining)
+    });
+  }
+
+    const apiKey = process.env.COINGECKO_API_KEY;
   if (!apiKey) {
     return sendError(
       response,
@@ -236,7 +280,7 @@ export default async function liquidityEventsHandler(request, response) {
   const cached = eventResponseCache.get(cacheKey);
   if (cached && Date.now() - cached.savedAt < EVENT_CACHE_TTL_MS) {
     return sendJson(response, 200, cached.payload, {
-      "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
+      "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
       "X-Data-Source": "CoinGecko Pro Onchain API",
       "X-Data-Fetched-At": new Date(cached.savedAt).toISOString(),
       "X-Data-Cache": "HIT",
@@ -374,7 +418,7 @@ export default async function liquidityEventsHandler(request, response) {
   }
 
   return sendJson(response, 200, payload, {
-    "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
+    "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
     "X-Data-Source": "CoinGecko Pro Onchain API",
     "X-Data-Fetched-At": new Date(savedAt).toISOString(),
     "X-Data-Cache": "MISS",
