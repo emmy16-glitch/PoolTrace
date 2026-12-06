@@ -1,5 +1,6 @@
-const DEFAULT_RPC_URL = "https://api.mainnet-beta.solana.com";
 import { isValidSolanaAddress } from "../../src/services/solanaAddress.js";
+
+const DEFAULT_RPC_URL = "https://api.mainnet-beta.solana.com";
 const SIGNATURE_PATTERN = /^[1-9A-HJ-NP-Za-km-z]{64,88}$/;
 const WINDOW_MS = 60_000;
 const REQUEST_LIMIT = 20;
