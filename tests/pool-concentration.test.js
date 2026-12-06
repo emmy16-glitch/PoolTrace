@@ -13,6 +13,7 @@ test("calculates concentration from positive provider TVL only", () => {
   assert.equal(result.poolCount, 4);
   assert.equal(result.tvlPoolCount, 2);
   assert.equal(result.totalLiquidityUsd, 1000);
+  assert.equal(result.medianLiquidityUsd, 500);
   assert.equal(result.topPoolSharePct, 75);
   assert.equal(result.topFiveSharePct, 100);
   assert.equal(result.hhi, 6250);
@@ -32,6 +33,7 @@ test("keeps concentration unavailable when no positive TVL is reported", () => {
     poolCount: 2,
     tvlPoolCount: 0,
     totalLiquidityUsd: null,
+    medianLiquidityUsd: null,
     topPoolSharePct: null,
     topFiveSharePct: null,
     hhi: null,
