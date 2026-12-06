@@ -1,19 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis
-} from "recharts";
 import {
   ArrowDownRight,
   ArrowLeft,
@@ -69,6 +55,8 @@ import {
   buildLiquidityRadarCsv,
   scanSupportedPoolLiquidityEvents
 } from "./services/liquidityIntelligence.js";
+
+const DashboardCharts = lazy(() => import("./DashboardCharts.jsx"));
 
 const NAV_GROUPS = [
   {
@@ -227,20 +215,6 @@ function SourceStatus({ status, fetchedAt, onRefresh, hasData = false }) {
           <ArrowClockwise size={13} aria-hidden="true" /> {status === "error" || status === "stale" ? "Try again" : "Refresh"}
         </button>
       )}
-    </div>
-  );
-}
-
-function ChartTooltip({ active, payload, label, valueType = "usd" }) {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="chart-tooltip">
-      <span>{label}</span>
-      {payload.map((item) => (
-        <strong key={item.dataKey} style={{ color: item.color || "#d8c2ff" }}>
-          {item.name}: {valueType === "usd" ? formatUsd(item.value) : formatPrice(item.value)}
-        </strong>
-      ))}
     </div>
   );
 }
