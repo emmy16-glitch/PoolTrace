@@ -439,7 +439,6 @@ try {
 
       await openSidebarPage(page, viewport, "Trade Activity");
       await page.screenshot({ path: "artifacts/debug-trade-activity-" + viewport.name + ".png", fullPage: true });
-      console.log("TRADE ACTIVITY PAGE", await page.locator(".dashboard-main").innerText());
       await page.locator(".trade-table-row").first().waitFor({ state: "visible" });
       if (await page.locator(".trade-summary-grid > div").count() !== 5) {
         throw new Error(viewport.name + ": advanced trade activity summary did not render.");
