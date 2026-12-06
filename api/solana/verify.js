@@ -4,6 +4,7 @@ const DEFAULT_RPC_URL = "https://api.mainnet-beta.solana.com";
 const SIGNATURE_PATTERN = /^[1-9A-HJ-NP-Za-km-z]{64,88}$/;
 const WINDOW_MS = 60_000;
 const REQUEST_LIMIT = 20;
+const MAX_CLIENT_BUCKETS = 2_000;
 const CACHE_TTL_MS = 60_000;
 const buckets = new Map();
 const cache = new Map();
@@ -35,7 +36,18 @@ function consumeBudget(request, now = Date.now()) {
     ? { startedAt: now, count: 0 }
     : current;
   bucket.count += 1;
+  buckets.delete(key);
   buckets.set(key, bucket);
+  if (buckets.size > MAX_CLIENT_BUCKETS) {
+    for (const [bucketKey, value] of buckets) {
+      if (now - value.startedAt >= WINDOW_MS) buckets.delete(bucketKey);
+    }
+    while (buckets.size > MAX_CLIENT_BUCKETS) {
+      const oldestKey = buckets.keys().next().value;
+      if (!oldestKey) break;
+      buckets.delete(oldestKey);
+    }
+  }
   return {
     allowed: bucket.count <= REQUEST_LIMIT,
     remaining: Math.max(0, REQUEST_LIMIT - bucket.count),
