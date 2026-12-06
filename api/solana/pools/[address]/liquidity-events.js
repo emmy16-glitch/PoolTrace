@@ -2,11 +2,60 @@ const COINGECKO_PRO_BASE_URL = "https://pro-api.coingecko.com/api/v3";
 const COINGECKO_DEMO_BASE_URL = "https://api.coingecko.com/api/v3";
 const SOLANA_ADDRESS_PATTERN = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const PLAN_CACHE_TTL_MS = 10 * 60_000;
+const REQUEST_WINDOW_MS = 60_000;
+const REQUEST_LIMIT = 30;
+const EVENT_CACHE_TTL_MS = 90_000;
+const requestBuckets = new Map();
+const eventResponseCache = new Map();
+const inFlightEvents = new Map();
 
 let apiPlanCache = null;
 
 function queryValue(value) {
   return Array.isArray(value) ? value[0] : value;
+}
+
+function requestHeader(request, name) {
+  const headers = request?.headers;
+  if (typeof headers?.get === "function") return headers.get(name) || "";
+  return headers?.[name] || headers?.[name.toLowerCase()] || "";
+}
+
+function clientKey(request) {
+  const forwarded = requestHeader(request, "x-forwarded-for").split(",")[0].trim();
+  const realIp = requestHeader(request, "x-real-ip").trim();
+  return (forwarded || realIp || "unknown").slice(0, 96);
+}
+
+function consumeRequestBudget(request, now = Date.now()) {
+  const key = clientKey(request);
+  const current = requestBuckets.get(key);
+  const bucket = !current || now - current.startedAt >= REQUEST_WINDOW_MS
+    ? { startedAt: now, count: 0 }
+    : current;
+  bucket.count += 1;
+  requestBuckets.set(key, bucket);
+
+  if (requestBuckets.size > 2_000) {
+    for (const [bucketKey, value] of requestBuckets) {
+      if (now - value.startedAt >= REQUEST_WINDOW_MS) requestBuckets.delete(bucketKey);
+    }
+  }
+
+  return {
+    allowed: bucket.count <= REQUEST_LIMIT,
+    limit: REQUEST_LIMIT,
+    remaining: Math.max(0, REQUEST_LIMIT - bucket.count),
+    resetAt: bucket.startedAt + REQUEST_WINDOW_MS
+  };
+}
+
+function rateHeaders(budget) {
+  return {
+    "X-RateLimit-Limit": String(budget.limit),
+    "X-RateLimit-Remaining": String(budget.remaining),
+    "X-RateLimit-Reset": String(Math.ceil(budget.resetAt / 1000))
+  };
 }
 
 function sendJson(response, statusCode, payload, headers = {}) {
@@ -74,6 +123,9 @@ async function resolveApiPlan(apiKey) {
 
 export function resetApiPlanCacheForTests() {
   apiPlanCache = null;
+  requestBuckets.clear();
+  eventResponseCache.clear();
+  inFlightEvents.clear();
 }
 
 export default async function liquidityEventsHandler(request, response) {
@@ -108,6 +160,22 @@ export default async function liquidityEventsHandler(request, response) {
   const cursor = queryValue(query.cursor);
   if (cursor !== undefined && (typeof cursor !== "string" || cursor.length === 0 || cursor.length > 4096)) {
     return sendError(response, 400, "INVALID_CURSOR", "The pagination cursor is invalid.");
+  }
+
+  const budget = consumeRequestBudget(request);
+  if (!budget.allowed) {
+    const retryAfter = Math.max(1, Math.ceil((budget.resetAt - Date.now()) / 1000));
+    return sendJson(response, 429, {
+      error: {
+        code: "CLIENT_RATE_LIMITED",
+        message: "This browser has reached the liquidity-event request budget. Wait before scanning again.",
+        retryAfter: String(retryAfter)
+      }
+    }, {
+      "Cache-Control": "no-store",
+      "Retry-After": String(retryAfter),
+      ...rateHeaders(budget)
+    });
   }
 
   const apiKey = process.env.COINGECKO_API_KEY;
@@ -164,34 +232,79 @@ export default async function liquidityEventsHandler(request, response) {
   if (minimumVolume !== null) url.searchParams.set("volume_in_usd_greater_than", String(minimumVolume));
   if (cursor) url.searchParams.set("cursor", cursor);
 
-  let upstream;
-  try {
-    upstream = await fetch(url, {
-      method: "GET",
-      headers: {
-        Accept: "application/json",
-        [apiConfig.headerName]: apiKey
-      },
-      signal: AbortSignal.timeout(8_000)
+  const cacheKey = url.toString();
+  const cached = eventResponseCache.get(cacheKey);
+  if (cached && Date.now() - cached.savedAt < EVENT_CACHE_TTL_MS) {
+    return sendJson(response, 200, cached.payload, {
+      "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
+      "X-Data-Source": "CoinGecko Pro Onchain API",
+      "X-Data-Fetched-At": new Date(cached.savedAt).toISOString(),
+      "X-Data-Cache": "HIT",
+      ...rateHeaders(budget)
     });
-  } catch (error) {
-    const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
-    return sendError(
-      response,
-      timedOut ? 504 : 502,
-      timedOut ? "PROVIDER_TIMEOUT" : "PROVIDER_UNAVAILABLE",
-      timedOut
-        ? "CoinGecko did not respond before the request timed out."
-        : "The CoinGecko liquidity-events service could not be reached."
-    );
   }
 
-  let payload;
-  try {
-    payload = await upstream.json();
-  } catch {
-    return sendError(response, 502, "INVALID_PROVIDER_RESPONSE", "CoinGecko returned an unreadable response.");
+  let providerResult;
+  let requestPromise = inFlightEvents.get(cacheKey);
+  if (!requestPromise) {
+    requestPromise = (async () => {
+      let upstreamResponse;
+      try {
+        upstreamResponse = await fetch(url, {
+          method: "GET",
+          headers: {
+            Accept: "application/json",
+            [apiConfig.headerName]: apiKey
+          },
+          signal: AbortSignal.timeout(8_000)
+        });
+      } catch (error) {
+        const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
+        return {
+          transportError: {
+            status: timedOut ? 504 : 502,
+            code: timedOut ? "PROVIDER_TIMEOUT" : "PROVIDER_UNAVAILABLE",
+            message: timedOut
+              ? "CoinGecko did not respond before the request timed out."
+              : "The CoinGecko liquidity-events service could not be reached."
+          }
+        };
+      }
+
+      let body;
+      try {
+        body = await upstreamResponse.json();
+      } catch {
+        return {
+          transportError: {
+            status: 502,
+            code: "INVALID_PROVIDER_RESPONSE",
+            message: "CoinGecko returned an unreadable response."
+          }
+        };
+      }
+      return {
+        status: upstreamResponse.status,
+        ok: upstreamResponse.ok,
+        retryAfter: upstreamResponse.headers.get("Retry-After"),
+        payload: body
+      };
+    })();
+    inFlightEvents.set(cacheKey, requestPromise);
   }
+
+  try {
+    providerResult = await requestPromise;
+  } finally {
+    if (inFlightEvents.get(cacheKey) === requestPromise) inFlightEvents.delete(cacheKey);
+  }
+
+  if (providerResult.transportError) {
+    const failure = providerResult.transportError;
+    return sendError(response, failure.status, failure.code, failure.message);
+  }
+
+  const upstream = providerResult;
 
   if (!upstream.ok) {
     if (upstream.status === 400) {
@@ -224,7 +337,7 @@ export default async function liquidityEventsHandler(request, response) {
     }
 
     if (upstream.status === 429) {
-      const retryAfter = upstream.headers.get("Retry-After");
+      const retryAfter = upstream.retryAfter;
       return sendError(
         response,
         503,
@@ -252,9 +365,19 @@ export default async function liquidityEventsHandler(request, response) {
     );
   }
 
+  const savedAt = Date.now();
+  eventResponseCache.set(cacheKey, { payload, savedAt });
+  while (eventResponseCache.size > 500) {
+    const oldestKey = eventResponseCache.keys().next().value;
+    if (!oldestKey) break;
+    eventResponseCache.delete(oldestKey);
+  }
+
   return sendJson(response, 200, payload, {
-    "Cache-Control": "public, s-maxage=20, stale-while-revalidate=40",
+    "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
     "X-Data-Source": "CoinGecko Pro Onchain API",
-    "X-Data-Fetched-At": new Date().toISOString()
+    "X-Data-Fetched-At": new Date(savedAt).toISOString(),
+    "X-Data-Cache": "MISS",
+    ...rateHeaders(budget)
   });
 }
