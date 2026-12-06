@@ -1,8 +1,12 @@
+import { assessPoolDataQuality, buildPoolQualityReport } from "./poolQuality.js";
+
 export const MARKET_SIGNAL_THRESHOLDS = Object.freeze({
   priceMovePct: 10,
   elevatedPriceMovePct: 20,
   volumeToLiquidity: 0.5,
   elevatedVolumeToLiquidity: 2,
+  minimumLiquidityForTurnover: 10_000,
+  maximumSignalTurnover: 1_000,
   absoluteNetFlowUsd: 250_000,
   netFlowShare: 0.25,
   transactionShare: 0.75,
@@ -15,15 +19,28 @@ function finite(value) {
   return typeof value === "number" && Number.isFinite(value);
 }
 
+function scoreSeverity(score) {
+  if (score >= 80) return "high";
+  if (score >= 55) return "medium";
+  return "low";
+}
+
 function addSignal(signals, pool, signal) {
-  signals.push({ id: pool.address + "-" + signal.id, pool, ...signal });
+  const impactScore = Math.max(0, Math.min(100, Math.round(signal.impactScore || 0)));
+  signals.push({
+    id: pool.address + "-" + signal.id,
+    pool,
+    ...signal,
+    impactScore,
+    severity: scoreSeverity(impactScore)
+  });
 }
 
 export function buildMarketSignals(pools = []) {
   const signals = [];
 
   for (const pool of Array.isArray(pools) ? pools : []) {
-    if (!pool?.address) continue;
+    if (!pool?.address || assessPoolDataQuality(pool).isAnomalous) continue;
 
     const volume = finite(pool.volumeUsd) && pool.volumeUsd >= 0 ? pool.volumeUsd : null;
     const liquidity = finite(pool.liquidityUsd) && pool.liquidityUsd > 0 ? pool.liquidityUsd : null;
@@ -31,10 +48,11 @@ export function buildMarketSignals(pools = []) {
 
     if (change !== null && Math.abs(change) >= MARKET_SIGNAL_THRESHOLDS.priceMovePct) {
       const magnitude = Math.abs(change);
+      const impactScore = Math.min(100, 28 + Math.log10(1 + magnitude / 10) * 26);
       addSignal(signals, pool, {
         id: "price-move",
         category: "price",
-        severity: magnitude >= MARKET_SIGNAL_THRESHOLDS.elevatedPriceMovePct ? "high" : "medium",
+        impactScore,
         title: change >= 0 ? "Sharp 24H price increase" : "Sharp 24H price decline",
         detail: "The base-token price changed " + (change > 0 ? "+" : "") + change.toFixed(2) + "% over 24 hours.",
         evidence: "Provider-reported 24H price change: " + (change > 0 ? "+" : "") + change.toFixed(2) + "%",
@@ -42,13 +60,21 @@ export function buildMarketSignals(pools = []) {
       });
     }
 
-    if (volume !== null && liquidity !== null) {
+    if (
+      volume !== null &&
+      liquidity !== null &&
+      liquidity >= MARKET_SIGNAL_THRESHOLDS.minimumLiquidityForTurnover
+    ) {
       const turnover = volume / liquidity;
-      if (turnover >= MARKET_SIGNAL_THRESHOLDS.volumeToLiquidity) {
+      if (
+        turnover >= MARKET_SIGNAL_THRESHOLDS.volumeToLiquidity &&
+        turnover <= MARKET_SIGNAL_THRESHOLDS.maximumSignalTurnover
+      ) {
+        const impactScore = Math.min(100, 30 + Math.log10(1 + turnover) * 38);
         addSignal(signals, pool, {
           id: "turnover",
           category: "turnover",
-          severity: turnover >= MARKET_SIGNAL_THRESHOLDS.elevatedVolumeToLiquidity ? "high" : "medium",
+          impactScore,
           title: turnover >= MARKET_SIGNAL_THRESHOLDS.elevatedVolumeToLiquidity
             ? "Very high volume relative to reported liquidity"
             : "High volume relative to reported liquidity",
@@ -56,7 +82,9 @@ export function buildMarketSignals(pools = []) {
           evidence: "24H volume $" + volume.toLocaleString("en-US") +
             " / reported liquidity $" + liquidity.toLocaleString("en-US") +
             " = " + turnover.toFixed(2) + "×",
-          rule: "24H volume / reported TVL ≥ " + MARKET_SIGNAL_THRESHOLDS.volumeToLiquidity.toFixed(2) + "×"
+          rule: "24H volume / reported TVL ≥ " + MARKET_SIGNAL_THRESHOLDS.volumeToLiquidity.toFixed(2) +
+            "×, with at least $" + MARKET_SIGNAL_THRESHOLDS.minimumLiquidityForTurnover.toLocaleString("en-US") +
+            " reported TVL and no more than " + MARKET_SIGNAL_THRESHOLDS.maximumSignalTurnover.toLocaleString("en-US") + "×"
         });
       }
     }
@@ -66,13 +94,18 @@ export function buildMarketSignals(pools = []) {
       const flowShare = Math.abs(netFlow) / volume;
       if (
         Math.abs(netFlow) >= MARKET_SIGNAL_THRESHOLDS.absoluteNetFlowUsd &&
-        flowShare >= MARKET_SIGNAL_THRESHOLDS.netFlowShare
+        flowShare >= MARKET_SIGNAL_THRESHOLDS.netFlowShare &&
+        flowShare <= 1.5
       ) {
         const side = netFlow >= 0 ? "buy" : "sell";
+        const impactScore = Math.min(
+          100,
+          35 + flowShare * 40 + Math.log10(1 + Math.abs(netFlow) / MARKET_SIGNAL_THRESHOLDS.absoluteNetFlowUsd) * 10
+        );
         addSignal(signals, pool, {
           id: "net-flow",
           category: "flow",
-          severity: flowShare >= 0.5 ? "high" : "medium",
+          impactScore,
           title: "Strong net " + side + " trading flow",
           detail: "Reported net " + side + " flow is " + (flowShare * 100).toFixed(1) + "% of 24H volume.",
           evidence: "Net flow " + (netFlow > 0 ? "+" : netFlow < 0 ? "-" : "") +
@@ -92,10 +125,11 @@ export function buildMarketSignals(pools = []) {
         if (buyShare >= MARKET_SIGNAL_THRESHOLDS.transactionShare || buyShare <= 1 - MARKET_SIGNAL_THRESHOLDS.transactionShare) {
           const dominantSide = buyShare >= 0.5 ? "buy" : "sell";
           const dominantShare = Math.max(buyShare, 1 - buyShare);
+          const impactScore = Math.min(100, 35 + (dominantShare - MARKET_SIGNAL_THRESHOLDS.transactionShare) * 160);
           addSignal(signals, pool, {
             id: "transaction-skew",
             category: "activity",
-            severity: "medium",
+            impactScore,
             title: "One-sided transaction-count distribution",
             detail: (dominantShare * 100).toFixed(1) + "% of reported 24H transactions are " + dominantSide + "s. This measures transaction count, not trade size.",
             evidence: "Buys " + pool.buys24h.toLocaleString("en-US") +
@@ -110,8 +144,8 @@ export function buildMarketSignals(pools = []) {
   }
 
   return signals.sort((a, b) => {
-    const severityDifference = SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity];
-    if (severityDifference !== 0) return severityDifference;
+    const scoreDifference = b.impactScore - a.impactScore;
+    if (scoreDifference !== 0) return scoreDifference;
     const aVolume = finite(a.pool.volumeUsd) ? a.pool.volumeUsd : -1;
     const bVolume = finite(b.pool.volumeUsd) ? b.pool.volumeUsd : -1;
     return bVolume - aVolume;
@@ -145,6 +179,7 @@ export function buildDataQuality(pools = [], fetchedAt = null) {
   return {
     poolCount: total,
     duplicateAddresses: Math.max(0, addresses.length - uniqueAddresses.size),
+    poolQuality: buildPoolQualityReport(records),
     coverage: COVERAGE_METRICS.map((metric) => {
       const count = records.filter((pool) => finite(pool?.[metric.key])).length;
       return {
@@ -212,17 +247,20 @@ export function buildPoolConcentration(pools = []) {
     ? eligible.map((pool) => (pool.liquidityUsd / totalLiquidityUsd) * 100)
     : [];
 
+  const topPoolSharePct = shares[0] ?? null;
   return {
     poolCount: records.length,
     tvlPoolCount: eligible.length,
     totalLiquidityUsd: totalLiquidityUsd > 0 ? totalLiquidityUsd : null,
-    topPoolSharePct: shares[0] ?? null,
+    topPoolSharePct,
     topFiveSharePct: shares.length
       ? shares.slice(0, 5).reduce((sum, share) => sum + share, 0)
       : null,
     hhi: shares.length
       ? shares.reduce((sum, share) => sum + (share * share), 0)
       : null,
+    concentrationWarning: topPoolSharePct !== null && topPoolSharePct >= 90,
+    topPool: eligible[0] || null,
     topPools: eligible.slice(0, 5).map((pool) => ({
       ...pool,
       sharePct: (pool.liquidityUsd / totalLiquidityUsd) * 100
