@@ -1,6 +1,6 @@
 const COINGECKO_PRO_BASE_URL = "https://pro-api.coingecko.com/api/v3";
 const COINGECKO_DEMO_BASE_URL = "https://api.coingecko.com/api/v3";
-const SOLANA_ADDRESS_PATTERN = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+import { isValidSolanaAddress } from "../../../../src/services/solanaAddress.js";
 const PLAN_CACHE_TTL_MS = 10 * 60_000;
 const REQUEST_WINDOW_MS = 60_000;
 const REQUEST_LIMIT = 30;
@@ -136,7 +136,7 @@ export default async function liquidityEventsHandler(request, response) {
 
   const query = request.query || {};
   const address = queryValue(query.address);
-  if (typeof address !== "string" || !SOLANA_ADDRESS_PATTERN.test(address)) {
+  if (typeof address !== "string" || !isValidSolanaAddress(address)) {
     return sendError(response, 400, "INVALID_POOL_ADDRESS", "A valid Solana pool address is required.");
   }
 
