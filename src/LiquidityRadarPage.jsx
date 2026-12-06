@@ -15,6 +15,7 @@ import { getRankablePools } from "./services/poolQuality.js";
 import {
   buildLiquidityIntelligence,
   buildLiquidityRadarCsv,
+  discoverSupportedLiquidityPools,
   scanSupportedPoolLiquidityEvents
 } from "./services/liquidityIntelligence.js";
 import { isLiquidityEventsSupported } from "./services/geckoTerminal.js";
@@ -85,14 +86,22 @@ function LiquidityRadarPage({ pools, onOpenPool }) {
     setEventFilter("all");
 
     try {
-      const result = await scanSupportedPoolLiquidityEvents(pools, {
+      const discovery = await discoverSupportedLiquidityPools({ signal: controller.signal });
+      if (controller.signal.aborted) return;
+      if (!discovery.pools.length && discovery.failedPages.length) {
+        throw new Error(discovery.failedPages[0].message);
+      }
+      const result = await scanSupportedPoolLiquidityEvents(discovery.pools, {
         signal: controller.signal
       });
       if (controller.signal.aborted) return;
-      setScanData(result);
+      setScanData({ ...result, discovery });
       const failures = result.scans.filter((scan) => scan.status === "error");
-      if (!result.scannedPoolCount && failures.length) {
-        setError(failures[0].error);
+      if (!result.scannedPoolCount && (failures.length || !discovery.pools.length)) {
+        setError(failures[0]?.error || {
+          code: "NO_SUPPORTED_POOLS_DISCOVERED",
+          message: "No supported PumpSwap or Meteora DAMM v2 pools were returned by the paginated DEX discovery."
+        });
         setStatus("error");
       } else {
         setStatus("ready");
@@ -158,22 +167,22 @@ function LiquidityRadarPage({ pools, onOpenPool }) {
         </div>
         <div className="liquidity-radar-controls">
           <div className="radar-coverage-copy">
-            <strong>{supportedPools.length}</strong>
-            <span>rankable supported pools in the currently loaded dataset</span>
-            {excludedAnomalousPools > 0 && <small className="radar-excluded-note">{excludedAnomalousPools} anomalous pool(s) excluded</small>}
+            <strong>{scanData?.supportedPoolCount ?? supportedPools.length}</strong>
+            <span>{scanData ? "rankable supported pools found by DEX-specific pagination" : "rankable supported pools in the initial loaded sample; scan expands discovery"}</span>
+            {(scanData?.excludedAnomalousPoolCount ?? excludedAnomalousPools) > 0 && <small className="radar-excluded-note">{scanData?.excludedAnomalousPoolCount ?? excludedAnomalousPools} anomalous pool(s) excluded</small>}
           </div>
           <button
             className="primary-button"
             type="button"
             onClick={runScan}
-            disabled={!supportedPools.length || status === "loading"}
+            disabled={!pools.length || status === "loading"}
           >
             <ArrowClockwise size={16} />
             {status === "loading" ? "Scanning pools…" : scanData ? "Run scan again" : "Scan liquidity activity"}
           </button>
         </div>
         <div className="radar-scope-note">
-          Scans up to 10 supported pools, ranked by current reported TVL, with up to 50 recent events per pool.
+          Each scan paginates the PumpSwap and Meteora DAMM v2 DEX pool feeds (up to 5 pages each), then scans up to 10 rankable pools by reported TVL with up to 50 recent events per pool.
           It does not represent every Solana pool or a complete historical event ledger.
         </div>
       </article>
@@ -182,19 +191,11 @@ function LiquidityRadarPage({ pools, onOpenPool }) {
         <article className="dashboard-panel">
           <EmptyState title="Waiting for live Solana pools" description="PoolTrace needs a live GeckoTerminal pool list before it can select supported pools for an event scan." />
         </article>
-      ) : !supportedPools.length ? (
-        <article className="dashboard-panel">
-          <EmptyState
-            title="No supported pools in the current dataset"
-            description="CoinGecko's current Solana liquidity-events endpoint supports PumpSwap and Meteora DAMM v2. Load more pools in Pool Explorer or try again when supported pools are available."
-            icon={Waves}
-          />
-        </article>
       ) : status === "idle" ? (
         <article className="dashboard-panel">
           <EmptyState
             title="Run your first cross-pool scan"
-            description={"PoolTrace found " + supportedPools.length + " supported pools. Run a scan to retrieve the latest provider-reported add/remove events and build an evidence timeline."}
+            description={"Run a DEX-specific discovery across PumpSwap and Meteora DAMM v2 pool pages, then retrieve the latest provider-reported add/remove events for up to 10 rankable pools. " + supportedPools.length + " supported pools are already visible in the initial loaded sample."}
             action="Scan liquidity activity"
             onAction={runScan}
             icon={ChartLineUp}
@@ -204,7 +205,7 @@ function LiquidityRadarPage({ pools, onOpenPool }) {
         <article className="dashboard-panel">
           <EmptyState
             title="Scanning supported Solana pools"
-            description={"Requesting up to 50 recent CoinGecko liquidity events per pool, with two requests in flight at a time. " + supportedPools.length + " supported pools are available."}
+            description={"Paginating supported DEX pool feeds, filtering anomalous records, then requesting up to 50 recent CoinGecko liquidity events per selected pool. Two event requests run at a time."}
             icon={Waves}
           />
         </article>
@@ -399,6 +400,15 @@ function LiquidityRadarPage({ pools, onOpenPool }) {
 
           <article className="dashboard-panel radar-coverage-panel">
             <PanelHeading title="Scan coverage and limitations" subtitle="The evidence behind this scan, including what was not available." />
+            {scanData.discovery && (
+              <div className="radar-discovery-summary">
+                <span>{scanData.discovery.pagesScanned} DEX pages checked</span>
+                <span>{scanData.discovery.candidatePoolCount} supported pool candidates discovered</span>
+                <span>{scanData.discovery.anomalousPoolCount} anomalous records excluded</span>
+                <span>{scanData.discovery.stalePageCount} cached/stale pages</span>
+                {scanData.discovery.failedPages.length > 0 && <span className="radar-excluded-note">{scanData.discovery.failedPages.length} discovery page(s) failed</span>}
+              </div>
+            )}
             <div className="radar-pool-status-list">
               {scanData.scans.map((scan) => (
                 <div className="radar-pool-status-row" key={scan.pool.address}>
