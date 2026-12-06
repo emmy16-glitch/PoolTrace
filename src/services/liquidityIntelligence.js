@@ -1,11 +1,14 @@
 import {
   fetchPoolLiquidityEvents,
+  fetchSolanaPoolsByDex,
   isLiquidityEventsSupported
 } from "./geckoTerminal.js";
 import { assessPoolDataQuality } from "./poolQuality.js";
 
 export const LIQUIDITY_RADAR_LIMITS = Object.freeze({
   maxPoolsPerScan: 10,
+  maxDiscoveryPagesPerDex: 5,
+  supportedDexIds: Object.freeze(["pumpswap", "meteora_damm_v2"]),
   eventsPerPool: 50,
   concurrency: 2,
   largeRemovalMinimumUsd: 10_000,
@@ -27,6 +30,67 @@ function abortError() {
   const error = new Error("The liquidity radar scan was cancelled.");
   error.name = "AbortError";
   return error;
+}
+
+export async function discoverSupportedLiquidityPools({
+  signal,
+  pagesPerDex = LIQUIDITY_RADAR_LIMITS.maxDiscoveryPagesPerDex
+} = {}) {
+  const safePages = Math.max(1, Math.min(
+    LIQUIDITY_RADAR_LIMITS.maxDiscoveryPagesPerDex,
+    Math.floor(pagesPerDex) || 1
+  ));
+  const discovered = new Map();
+  const dexResults = await Promise.all(
+    LIQUIDITY_RADAR_LIMITS.supportedDexIds.map(async (dexId) => {
+      let pagesScanned = 0;
+      let stalePages = 0;
+      const failedPages = [];
+
+      for (let page = 1; page <= safePages; page += 1) {
+        if (signal?.aborted) throw abortError();
+        try {
+          const result = await fetchSolanaPoolsByDex(dexId, { signal, page });
+          pagesScanned += 1;
+          if (result.stale) stalePages += 1;
+          const pagePools = result.pools.filter(isLiquidityEventsSupported);
+          let newPools = 0;
+          for (const pool of pagePools) {
+            if (!pool?.address || discovered.has(pool.address)) continue;
+            discovered.set(pool.address, pool);
+            newPools += 1;
+          }
+          if (!pagePools.length || !newPools) break;
+        } catch (error) {
+          if (error?.name === "AbortError" || signal?.aborted) throw abortError();
+          failedPages.push({
+            dexId,
+            page,
+            code: error?.code || "DEX_DISCOVERY_FAILED",
+            message: error?.message || "The supported DEX pool page could not be loaded."
+          });
+          break;
+        }
+      }
+
+      return { dexId, pagesScanned, stalePages, failedPages };
+    })
+  );
+
+  const pools = [...discovered.values()];
+  const anomalousPoolCount = pools.filter((pool) => !assessPoolDataQuality(pool).rankable).length;
+  return {
+    pools,
+    candidatePoolCount: pools.length,
+    rankablePoolCount: pools.length - anomalousPoolCount,
+    anomalousPoolCount,
+    pagesScanned: dexResults.reduce((sum, result) => sum + result.pagesScanned, 0),
+    stalePageCount: dexResults.reduce((sum, result) => sum + result.stalePages, 0),
+    failedPages: dexResults.flatMap((result) => result.failedPages),
+    dexes: dexResults,
+    pagesPerDex: safePages,
+    discoveredAt: new Date().toISOString()
+  };
 }
 
 export async function scanSupportedPoolLiquidityEvents(pools = [], {
