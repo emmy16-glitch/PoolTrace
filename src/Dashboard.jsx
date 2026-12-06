@@ -1577,6 +1577,7 @@ function TradeActivityPage({ pools }) {
 
 function MarketSignalsPage({ pools, onOpenPool }) {
   const signals = useMemo(() => buildMarketSignals(pools), [pools]);
+  const quality = useMemo(() => buildPoolQualityReport(pools), [pools]);
 
   return (
     <div className="page-content">
@@ -1585,10 +1586,15 @@ function MarketSignalsPage({ pools, onOpenPool }) {
           title="Current market signals"
           subtitle="Evidence-backed observations from provider metrics. These are not trading instructions, security audits or exploit detections."
         />
+        {quality.anomalousCount > 0 && (
+          <div className="signal-quality-note" role="status">
+            {quality.anomalousCount} anomalous pool(s) excluded from signal scoring. Review the Data quality & coverage section on Overview for the flagged records.
+          </div>
+        )}
         {!pools.length ? (
           <EmptyState title="No live data to evaluate" description="Signals appear only after the provider returns pool metrics." />
         ) : !signals.length ? (
-          <EmptyState title="No signals matched the current rules" description="The loaded pools did not cross any of the thresholds listed below." icon={Check} />
+          <EmptyState title="No signals matched the current rules" description="No rankable pool crossed the current thresholds. Missing and anomalous metrics are not promoted into alerts." icon={Check} />
         ) : (
           <div className="signal-list">
             {signals.map((signal) => (
@@ -1601,7 +1607,7 @@ function MarketSignalsPage({ pools, onOpenPool }) {
                   <small className="signal-evidence">Evidence: {signal.evidence}</small>
                   <small className="signal-rule">Rule: {signal.rule}</small>
                 </span>
-                <span className={"signal-severity severity-pill severity-pill-" + signal.severity}>{signal.severity}</span>
+                <span className={"signal-severity severity-pill severity-pill-" + signal.severity}>{signal.severity} · {signal.impactScore}/100</span>
                 <button className="text-action" type="button" onClick={() => onOpenPool(signal.pool)}>View pool <ArrowRight size={14} /></button>
               </div>
             ))}
@@ -1615,7 +1621,9 @@ function MarketSignalsPage({ pools, onOpenPool }) {
           <li>24H trading volume divided by reported TVL of at least {MARKET_SIGNAL_THRESHOLDS.volumeToLiquidity.toFixed(2)}× (high severity at {MARKET_SIGNAL_THRESHOLDS.elevatedVolumeToLiquidity.toFixed(2)}× or more).</li>
           <li>Absolute net trading flow of at least ${MARKET_SIGNAL_THRESHOLDS.absoluteNetFlowUsd.toLocaleString("en-US")} and at least {(MARKET_SIGNAL_THRESHOLDS.netFlowShare * 100).toFixed(0)}% of reported 24H volume. Net trading flow is not LP liquidity flow.</li>
           <li>Buy or sell transaction-count share of at least {(MARKET_SIGNAL_THRESHOLDS.transactionShare * 100).toFixed(0)}%, with {MARKET_SIGNAL_THRESHOLDS.minimumTransactions} or more reported transactions. Count share does not measure trade size.</li>
-          <li>Signals are skipped when the required provider metrics are missing or invalid. No composite risk score is calculated.</li>
+          <li>Turnover signals require at least $10,000 of reported TVL and are suppressed above 1,000×. High-severity data anomalies are excluded.</li>
+          <li>Each observation receives a bounded 0–100 impact-priority score for ordering. It is not a probability, security score or risk rating.</li>
+          <li>Signals are skipped when the required provider metrics are missing or invalid.</li>
         </ul>
       </article>
     </div>
@@ -1696,10 +1704,15 @@ function LiquidityRadarPage({ pools, onOpenPool }) {
   const [eventFilter, setEventFilter] = useState("all");
   const controllerRef = useRef(null);
 
-  const supportedPools = useMemo(
+  const supportedPoolRecords = useMemo(
     () => pools.filter(isLiquidityEventsSupported),
     [pools]
   );
+  const supportedPools = useMemo(
+    () => getRankablePools(supportedPoolRecords),
+    [supportedPoolRecords]
+  );
+  const excludedAnomalousPools = supportedPoolRecords.length - supportedPools.length;
   const intelligence = useMemo(
     () => buildLiquidityIntelligence(scanData?.scans || []),
     [scanData]
@@ -1749,10 +1762,12 @@ function LiquidityRadarPage({ pools, onOpenPool }) {
 
   const formatEventTime = (timestamp) => timestamp
     ? new Date(timestamp).toLocaleString([], {
+        year: "numeric",
         month: "short",
         day: "numeric",
         hour: "2-digit",
-        minute: "2-digit"
+        minute: "2-digit",
+        timeZoneName: "short"
       })
     : "Time unavailable";
 
@@ -1794,7 +1809,8 @@ function LiquidityRadarPage({ pools, onOpenPool }) {
         <div className="liquidity-radar-controls">
           <div className="radar-coverage-copy">
             <strong>{supportedPools.length}</strong>
-            <span>supported pools in the currently loaded dataset</span>
+            <span>rankable supported pools in the currently loaded dataset</span>
+            {excludedAnomalousPools > 0 && <small className="radar-excluded-note">{excludedAnomalousPools} anomalous pool(s) excluded</small>}
           </div>
           <button
             className="primary-button"
@@ -2009,7 +2025,7 @@ function LiquidityRadarPage({ pools, onOpenPool }) {
                     </div>
                     <div className="radar-event-value">
                       <strong>{formatUsd(row.event.volumeUsd)}</strong>
-                      <small>{row.eventToCurrentTvlPct === null ? "Current TVL ratio unavailable" : row.eventToCurrentTvlPct.toFixed(2) + "% of current reported TVL"}</small>
+                      <small>{row.eventToCurrentTvlPct === null ? (row.comparisonSuppressedReason || "Current TVL ratio unavailable") : row.eventToCurrentTvlPct.toFixed(2) + "% of current reported TVL"}</small>
                     </div>
                     <div className="radar-event-evidence">
                       {row.event.sender
