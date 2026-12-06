@@ -2,7 +2,7 @@ const GECKO_TERMINAL_BASE_URL = "https://api.geckoterminal.com/api/v2";
 import { isValidSolanaAddress } from "../../src/services/solanaAddress.js";
 const REQUEST_WINDOW_MS = 60_000;
 const REQUEST_LIMIT = 120;
-const CACHE_TTL_MS = 30_000;
+const CACHE_TTL_MS = 90_000;
 const requestBuckets = new Map();
 const responseCache = new Map();
 const inFlight = new Map();
@@ -217,7 +217,7 @@ export default async function geckoProxyHandler(request, response) {
   const cached = responseCache.get(cacheKey);
   if (cached && Date.now() - cached.savedAt < CACHE_TTL_MS) {
     return respond(response, 200, cached.payload, {
-      "Cache-Control": "public, s-maxage=45, stale-while-revalidate=180",
+      "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
       "X-Data-Source": "GeckoTerminal API v2",
       "X-Data-Fetched-At": new Date(cached.savedAt).toISOString(),
       "X-Data-Cache": "HIT",
@@ -288,7 +288,7 @@ export default async function geckoProxyHandler(request, response) {
   }
 
   return respond(response, 200, upstreamResult.payload, {
-    "Cache-Control": "public, s-maxage=45, stale-while-revalidate=180",
+    "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
     "X-Data-Source": "GeckoTerminal API v2",
     "X-Data-Fetched-At": new Date(savedAt).toISOString(),
     "X-Data-Cache": "MISS",
