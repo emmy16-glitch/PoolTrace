@@ -287,7 +287,7 @@ try {
       methodologyLink: [...document.querySelectorAll(".desktop-nav a, .mobile-nav a")].some((link) => link.getAttribute("href") === "#methodology"),
       methodologySection: Boolean(document.querySelector("#methodology")),
       coinGeckoCredit: [...document.querySelectorAll(".hero-data-credit a")].some((link) =>
-        link.textContent?.trim() === "Data by CoinGecko API" && link.href === "https://www.coingecko.com/en/api"
+        link.textContent?.trim() === "Built with CoinGecko API" && link.href === "https://docs.coingecko.com/reference/introduction"
       ),
       featureTextFits: [...document.querySelectorAll(".feature-copy")].every((copy) =>
         copy.scrollWidth <= copy.clientWidth + 1
