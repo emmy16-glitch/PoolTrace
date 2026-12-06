@@ -358,7 +358,7 @@ export default async function liquidityEventsHandler(request, response) {
         cursor ? "CURSOR_REJECTED" : "POOL_NOT_SUPPORTED",
         cursor
           ? "CoinGecko rejected this pagination cursor. Refresh the event list to start again."
-          : payload?.status?.error_message || "This pool may not be supported by the liquidity-events endpoint."
+          : upstream.payload?.status?.error_message || "This pool may not be supported by the liquidity-events endpoint."
       );
     }
 
@@ -400,7 +400,7 @@ export default async function liquidityEventsHandler(request, response) {
     );
   }
 
-  if (!payload || !Array.isArray(payload.data) || !payload.meta || !("next_cursor" in payload.meta)) {
+  if (!upstream.payload || !Array.isArray(upstream.payload.data) || !upstream.payload.meta || !("next_cursor" in upstream.payload.meta)) {
     return sendError(
       response,
       502,
@@ -410,14 +410,14 @@ export default async function liquidityEventsHandler(request, response) {
   }
 
   const savedAt = Date.now();
-  eventResponseCache.set(cacheKey, { payload, savedAt });
+  eventResponseCache.set(cacheKey, { payload: upstream.payload, savedAt });
   while (eventResponseCache.size > 500) {
     const oldestKey = eventResponseCache.keys().next().value;
     if (!oldestKey) break;
     eventResponseCache.delete(oldestKey);
   }
 
-  return sendJson(response, 200, payload, {
+  return sendJson(response, 200, upstream.payload, {
     "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
     "X-Data-Source": "CoinGecko Pro Onchain API",
     "X-Data-Fetched-At": new Date(savedAt).toISOString(),
