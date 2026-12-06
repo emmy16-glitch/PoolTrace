@@ -25,8 +25,8 @@ function requestHeader(request, name) {
 }
 
 function clientKey(request) {
-  const forwarded = requestHeader(request, "x-forwarded-for").split(",")[0].trim();
-  const realIp = requestHeader(request, "x-real-ip").trim();
+  const forwarded = String(requestHeader(request, "x-forwarded-for") || "").split(",")[0].trim();
+  const realIp = String(requestHeader(request, "x-real-ip") || "").trim();
   return (forwarded || realIp || "unknown").slice(0, 96);
 }
 
