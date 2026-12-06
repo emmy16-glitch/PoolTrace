@@ -189,9 +189,11 @@ async function mockGeckoTerminal(page) {
     });
   });
 
-  await page.route("https://api.geckoterminal.com/api/v2/**", async (route) => {
+  await page.route("**/api/gecko/**", async (route) => {
     const url = new URL(route.request().url());
-    const path = url.pathname;
+    const path = url.pathname.startsWith("/api/gecko/")
+      ? "/api/v2/" + url.pathname.slice("/api/gecko/".length)
+      : url.pathname;
     let payload;
 
     if (path.endsWith("/trades")) {
