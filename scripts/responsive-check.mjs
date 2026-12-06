@@ -314,6 +314,8 @@ try {
     await page.locator(".primary-button").click();
     await page.waitForURL("**/app/radar");
     await page.locator(".dashboard-shell").waitFor({ state: "visible" });
+    await page.locator(".sidebar-link").filter({ hasText: "Overview" }).click();
+    await page.waitForURL("**/app");
     const sourceStatus = page.locator(".source-status");
     await sourceStatus.waitFor({ state: "visible" });
     await page.screenshot({ path: "artifacts/debug-workspace-" + viewport.name + ".png", fullPage: true });
