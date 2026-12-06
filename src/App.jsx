@@ -1,9 +1,11 @@
-import React, { lazy, Suspense, useState } from "react";
+import React, { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { BrowserRouter, Route, Routes, useNavigate } from "react-router-dom";
 import ErrorBoundary from "./ErrorBoundary.jsx";
 
 const Dashboard = lazy(() => import("./Dashboard.jsx"));
 import { WaveLogo, MiniSolanaMark } from "./BrandMark.jsx";
+import { fetchSolanaPools, formatUsd } from "./services/geckoTerminal.js";
+import { getRankablePools } from "./services/poolQuality.js";
 
 function ArrowRight() {
   return (
@@ -134,6 +136,46 @@ const features = [
 function LandingPage() {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [liveSnapshot, setLiveSnapshot] = useState({
+    status: "loading",
+    pools: [],
+    fetchedAt: null
+  });
+  const liveMetrics = useMemo(() => {
+    const rankablePools = getRankablePools(liveSnapshot.pools);
+    const liquidityValues = rankablePools
+      .map((pool) => pool.liquidityUsd)
+      .filter((value) => Number.isFinite(value) && value > 0);
+    const topPool = [...rankablePools]
+      .filter((pool) => Number.isFinite(pool.liquidityUsd) && pool.liquidityUsd > 0)
+      .sort((left, right) => right.liquidityUsd - left.liquidityUsd)[0] || null;
+    return {
+      rankableCount: rankablePools.length,
+      reportedLiquidity: liquidityValues.length
+        ? liquidityValues.reduce((sum, value) => sum + value, 0)
+        : null,
+      topPool
+    };
+  }, [liveSnapshot.pools]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchSolanaPools({ signal: controller.signal })
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        setLiveSnapshot({
+          status: result.stale ? "stale" : result.pools.length ? "ready" : "empty",
+          pools: result.pools,
+          fetchedAt: result.fetchedAt
+        });
+      })
+      .catch((error) => {
+        if (error?.name !== "AbortError" && !controller.signal.aborted) {
+          setLiveSnapshot({ status: "error", pools: [], fetchedAt: null });
+        }
+      });
+    return () => controller.abort();
+  }, []);
 
   const closeMenu = () => setMenuOpen(false);
 
@@ -184,7 +226,7 @@ function LandingPage() {
               Discover Solana pools, monitor provider-reported liquidity changes, and investigate market activity with transaction-level evidence you can independently verify.
             </p>
             <p className="hero-data-credit">
-              <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Built with CoinGecko API</a>
+              <a href="https://docs.coingecko.com/reference/introduction" target="_blank" rel="noreferrer">Built with CoinGecko API</a>
               <span>Built for Solana liquidity providers and market researchers</span>
             </p>
 
@@ -210,6 +252,34 @@ function LandingPage() {
 
           <div className="hero-visual">
             <SolanaArtwork />
+            <aside className="hero-live-evidence" aria-label="Live GeckoTerminal data snapshot" aria-live="polite">
+              <div className="hero-live-evidence-heading">
+                <span className={"hero-live-dot" + (liveSnapshot.status === "ready" ? " is-live" : "")} />
+                <strong>LIVE PROVIDER SNAPSHOT</strong>
+                <small>{liveSnapshot.status === "ready" ? "LIVE" : liveSnapshot.status === "stale" ? "CACHED" : liveSnapshot.status === "loading" ? "CONNECTING" : "UNAVAILABLE"}</small>
+              </div>
+              {liveSnapshot.status === "ready" || liveSnapshot.status === "stale" ? (
+                <>
+                  <div className="hero-live-evidence-metrics">
+                    <div><span>Loaded pools</span><strong>{liveSnapshot.pools.length.toLocaleString("en-US")}</strong></div>
+                    <div><span>Rankable reported TVL</span><strong>{formatUsd(liveMetrics.reportedLiquidity)}</strong></div>
+                  </div>
+                  {liveMetrics.topPool && (
+                    <div className="hero-live-featured-pool">
+                      <span>Largest rankable pool by reported TVL</span>
+                      <strong>{liveMetrics.topPool.pair}</strong>
+                      <small>{liveMetrics.topPool.dex} · {formatUsd(liveMetrics.topPool.liquidityUsd)}</small>
+                    </div>
+                  )}
+                  <small className="hero-live-evidence-source">
+                    {liveMetrics.rankableCount} rankable · loaded provider set only
+                    {liveSnapshot.fetchedAt ? " · " + new Date(liveSnapshot.fetchedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZoneName: "short" }) : ""}
+                  </small>
+                </>
+              ) : (
+                <p>{liveSnapshot.status === "loading" ? "Requesting current Solana pool data…" : "Live provider evidence is temporarily unavailable. No sample metrics are shown."}</p>
+              )}
+            </aside>
             <div className="hero-visual-caption">
               <span className="visual-status-dot" />
               <span>Solana liquidity intelligence</span>
@@ -272,7 +342,7 @@ function LandingPage() {
           </div>
           <p>Read-only Solana liquidity intelligence. No wallet connection, custody or trade execution.</p>
           <div className="footer-links">
-            <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Built with CoinGecko API ↗</a>
+            <a href="https://docs.coingecko.com/reference/introduction" target="_blank" rel="noreferrer">Built with CoinGecko API ↗</a>
             <a href="/app">Open workspace ↗</a>
           </div>
         </footer>
