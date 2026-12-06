@@ -189,8 +189,9 @@ async function mockGeckoTerminal(page) {
     });
   });
 
-  await page.route("**/api/gecko/**", async (route) => {
+  await page.route(/\/api\/gecko\//, async (route) => {
     const url = new URL(route.request().url());
+    console.log("MOCK GECKO REQUEST", url.pathname);
     const path = url.pathname.startsWith("/api/gecko/")
       ? "/api/v2/" + url.pathname.slice("/api/gecko/".length)
       : url.pathname;
@@ -276,6 +277,8 @@ try {
     const page = await context.newPage();
     const pageErrors = [];
     page.on("pageerror", (error) => pageErrors.push(error.message));
+    page.on("requestfailed", (request) => { if (request.url().includes("/api/gecko/")) console.log("GECKO REQUEST FAILED", request.url(), request.failure()?.errorText); });
+    page.on("response", (response) => { if (response.url().includes("/api/gecko/")) console.log("GECKO RESPONSE", response.status(), response.url()); });
     await mockGeckoTerminal(page);
 
     await page.goto(baseUrl, { waitUntil: "networkidle" });
@@ -311,7 +314,13 @@ try {
     await page.locator(".primary-button").click();
     await page.waitForURL("**/app/radar");
     await page.locator(".dashboard-shell").waitFor({ state: "visible" });
-    await page.locator(".source-status.status-ready").waitFor({ state: "visible" });
+    const sourceStatus = page.locator(".source-status");
+    await sourceStatus.waitFor({ state: "visible" });
+    await page.screenshot({ path: "artifacts/debug-workspace-" + viewport.name + ".png", fullPage: true });
+    const sourceStatusClass = await sourceStatus.getAttribute("class");
+    if (!sourceStatusClass?.includes("status-ready")) {
+      throw new Error(viewport.name + ": workspace source status did not become ready: " + sourceStatusClass + " · " + await sourceStatus.innerText());
+    }
     const workspaceCredit = page.locator(".workspace-data-credit");
     if (await workspaceCredit.textContent() !== "Built with CoinGecko API ↗" || !(await workspaceCredit.getAttribute("href"))?.includes("docs.coingecko.com/reference/introduction")) {
       throw new Error(viewport.name + ": persistent CoinGecko data attribution is missing.");
