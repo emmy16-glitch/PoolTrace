@@ -10,6 +10,10 @@ const MAX_CACHE_ENTRIES = 120;
 const MAX_RETRIES = 2;
 const responseCache = new Map();
 
+export function resetGeckoTerminalCacheForTests() {
+  responseCache.clear();
+}
+
 function number(value) {
   if (value === null || value === undefined || value === "") return null;
   const parsed = Number(value);
