@@ -222,6 +222,49 @@ test("neutralizes spreadsheet formulas in untrusted CSV text fields", async () =
 });
 
 
+
+test("continues DEX pagination when a page repeats pools already discovered", async () => {
+  const originalFetch = global.fetch;
+  const requested = [];
+  const firstAddress = "So11111111111111111111111111111111111111112";
+  const secondAddress = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
+  global.fetch = async (url) => {
+    const parsed = new URL(url, "https://pooltrace.test");
+    requested.push(parsed);
+    const parts = parsed.pathname.split("/");
+    const dexId = parts[6];
+    const page = Number(parsed.searchParams.get("page"));
+    const address = dexId !== "pumpswap"
+      ? null
+      : page === 3
+        ? secondAddress
+        : firstAddress;
+    return {
+      ok: true,
+      headers: { get: () => null },
+      async json() {
+        return {
+          data: address ? [{
+            id: "solana_" + address,
+            attributes: { address, name: "TEST/SOL", reserve_in_usd: "50000", volume_usd: { h24: "100000" } },
+            relationships: { dex: { data: { id: dexId } } }
+          }] : [],
+          included: []
+        };
+      }
+    };
+  };
+
+  try {
+    const result = await discoverSupportedLiquidityPools({ pagesPerDex: 3 });
+    assert.equal(result.candidatePoolCount, 2);
+    assert.equal(result.pagesScanned, 4);
+    assert.ok(requested.some((url) => url.pathname.includes("/dexes/pumpswap/pools") && url.searchParams.get("page") === "3"));
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test("discovers supported pools from paginated PumpSwap and Meteora DEX feeds", async () => {
   const originalFetch = global.fetch;
   const requested = [];
