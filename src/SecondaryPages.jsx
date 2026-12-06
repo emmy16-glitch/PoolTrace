@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
+  CaretDown,
   ChartLineUp,
   Check,
   Database,
