@@ -1,5 +1,5 @@
 const DEFAULT_RPC_URL = "https://api.mainnet-beta.solana.com";
-const SOLANA_ADDRESS_PATTERN = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+import { isValidSolanaAddress } from "../../src/services/solanaAddress.js";
 const SIGNATURE_PATTERN = /^[1-9A-HJ-NP-Za-km-z]{64,88}$/;
 const WINDOW_MS = 60_000;
 const REQUEST_LIMIT = 20;
@@ -82,7 +82,7 @@ export default async function solanaVerifyHandler(request, response) {
   const pool = Array.isArray(request.query?.pool) ? request.query.pool[0] : request.query?.pool;
   const signature = Array.isArray(request.query?.signature) ? request.query.signature[0] : request.query?.signature;
   if (!pool && !signature) return fail(response, 400, "MISSING_EVIDENCE", "Provide a Solana pool address or transaction signature.");
-  if (pool && (typeof pool !== "string" || !SOLANA_ADDRESS_PATTERN.test(pool))) {
+  if (pool && (typeof pool !== "string" || !isValidSolanaAddress(pool))) {
     return fail(response, 400, "INVALID_POOL_ADDRESS", "The pool address is not a valid Solana address.");
   }
   if (signature && (typeof signature !== "string" || !SIGNATURE_PATTERN.test(signature))) {
