@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { resetGeckoTerminalCacheForTests } from "../src/services/geckoTerminal.js";
 import {
   buildLiquidityIntelligence,
+  discoverSupportedLiquidityPools,
   scanSupportedPoolLiquidityEvents
 } from "../src/services/liquidityIntelligence.js";
 
@@ -184,4 +186,127 @@ test("CSV export contains a header even when no provider events were returned", 
   const csv = buildLiquidityRadarCsv([]);
   assert.match(csv, /^"source","scan_completed_at"/);
   assert.equal(csv.split("\r\n").filter(Boolean).length, 1);
+});
+
+
+test("suppresses event-to-current-TVL ratios for near-zero liquidity and extreme ratios", () => {
+  const tinyPool = pool("TinyPool11111111111111111111111111111", "PumpSwap", 0.000002);
+  const normalPool = pool("NormalPool111111111111111111111111111", "Meteora DAMM v2", 20_000);
+  const timestamp = 1_800_000_000_000;
+  const result = buildLiquidityIntelligence([
+    { pool: tinyPool, status: "success", events: [event("huge-event", "remove", timestamp, 34_520_000)] },
+    { pool: normalPool, status: "success", events: [event("large-event", "remove", timestamp + 1, 300_000)] }
+  ], { now: timestamp + 10_000 });
+
+  const tinyEvent = result.events.find((item) => item.id === "huge-event");
+  const normalEvent = result.events.find((item) => item.id === "large-event");
+  assert.ok(tinyEvent);
+  assert.ok(normalEvent);
+  assert.equal(tinyEvent.eventToCurrentTvlPct, null);
+  assert.match(tinyEvent.comparisonSuppressedReason, /below the \$10,000 comparison floor/);
+  assert.equal(normalEvent.eventToCurrentTvlPct, null);
+  assert.match(normalEvent.comparisonSuppressedReason, /1,000% sanity limit/);
+  assert.equal(result.largeRemovals.length, 0);
+});
+
+test("neutralizes spreadsheet formulas in untrusted CSV text fields", async () => {
+  const { buildLiquidityRadarCsv } = await import("../src/services/liquidityIntelligence.js");
+  const targetPool = pool("PoolA111111111111111111111111111111111", "PumpSwap", 1_000_000);
+  targetPool.pair = "=HYPERLINK(\"https://evil.example\",\"click\")";
+  const csv = buildLiquidityRadarCsv([{
+    pool: targetPool,
+    status: "success",
+    events: [event("event-2", "add", 1_800_000_000_000, 100, "@SUM(A1:A2)")]
+  }]);
+  assert.ok(csv.includes("\"'=HYPERLINK"));
+  assert.ok(csv.includes("\"'@SUM"));
+});
+
+
+
+test("continues DEX pagination when a page repeats pools already discovered", async () => {
+  const originalFetch = global.fetch;
+  resetGeckoTerminalCacheForTests();
+  const requested = [];
+  const firstAddress = "So11111111111111111111111111111111111111112";
+  const secondAddress = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
+  global.fetch = async (url) => {
+    const parsed = new URL(url, "https://pooltrace.test");
+    requested.push(parsed);
+    const parts = parsed.pathname.split("/");
+    const dexId = parts[6];
+    const page = Number(parsed.searchParams.get("page"));
+    const address = dexId !== "pumpswap"
+      ? null
+      : page === 3
+        ? secondAddress
+        : firstAddress;
+    return {
+      ok: true,
+      headers: { get: () => null },
+      async json() {
+        return {
+          data: address ? [{
+            id: "solana_" + address,
+            attributes: { address, name: "TEST/SOL", reserve_in_usd: "50000", volume_usd: { h24: "100000" } },
+            relationships: { dex: { data: { id: dexId } } }
+          }] : [],
+          included: []
+        };
+      }
+    };
+  };
+
+  try {
+    const result = await discoverSupportedLiquidityPools({ pagesPerDex: 3 });
+    assert.equal(result.candidatePoolCount, 2);
+    assert.equal(result.pagesScanned, 4);
+    assert.ok(requested.some((url) => url.pathname.includes("/dexes/pumpswap/pools") && url.searchParams.get("page") === "3"));
+  } finally {
+    global.fetch = originalFetch;
+    resetGeckoTerminalCacheForTests();
+  }
+});
+
+test("discovers supported pools from paginated PumpSwap and Meteora DEX feeds", async () => {
+  const originalFetch = global.fetch;
+  resetGeckoTerminalCacheForTests();
+  const requested = [];
+  const pumpAddress = "So11111111111111111111111111111111111111112";
+  const meteoraAddress = "11111111111111111111111111111111";
+  global.fetch = async (url) => {
+    const parsed = new URL(url, "https://pooltrace.test");
+    requested.push(parsed);
+    const parts = parsed.pathname.split("/");
+    const dexId = parts[6];
+    const isFirstPage = parsed.searchParams.get("page") === "1";
+    const address = dexId === "pumpswap" ? pumpAddress : meteoraAddress;
+    return {
+      ok: true,
+      headers: { get: () => null },
+      async json() {
+        return {
+          data: isFirstPage ? [{
+            id: "solana_" + address,
+            attributes: { address, name: "TEST/SOL", reserve_in_usd: "50000", volume_usd: { h24: "100000" } },
+            relationships: { dex: { data: { id: dexId } } }
+          }] : [],
+          included: []
+        };
+      }
+    };
+  };
+
+  try {
+    const result = await discoverSupportedLiquidityPools({ pagesPerDex: 2 });
+    assert.equal(result.candidatePoolCount, 2);
+    assert.equal(result.rankablePoolCount, 2);
+    assert.equal(result.anomalousPoolCount, 0);
+    assert.equal(result.pagesScanned, 4);
+    assert.deepEqual(new Set(requested.map((url) => url.pathname.split("/")[6])), new Set(["pumpswap", "meteora_damm_v2"]));
+    assert.ok(requested.some((url) => url.searchParams.get("page") === "2"));
+  } finally {
+    global.fetch = originalFetch;
+    resetGeckoTerminalCacheForTests();
+  }
 });

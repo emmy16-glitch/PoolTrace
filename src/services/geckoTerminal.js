@@ -1,4 +1,7 @@
-const API_BASE = "https://api.geckoterminal.com/api/v2";
+import { isValidSolanaAddress } from "./solanaAddress.js";
+
+const API_BASE = "/api/gecko";
+export { isValidSolanaAddress };
 const NETWORK = "solana";
 const API_VERSION = "20230203";
 const CACHE_TTL_MS = 55_000;
@@ -6,6 +9,10 @@ const STALE_CACHE_TTL_MS = 5 * 60_000;
 const MAX_CACHE_ENTRIES = 120;
 const MAX_RETRIES = 2;
 const responseCache = new Map();
+
+export function resetGeckoTerminalCacheForTests() {
+  responseCache.clear();
+}
 
 function number(value) {
   if (value === null || value === undefined || value === "") return null;
@@ -274,6 +281,49 @@ export async function fetchSolanaPools({ signal, page = 1, query = "" } = {}) {
   };
 }
 
+export async function fetchSolanaDexes({ signal, page = 1 } = {}) {
+  const safePage = Math.max(1, Math.min(10, Math.trunc(Number(page) || 1)));
+  const { payload, fetchedAt, cached, stale, refreshError } = await requestJson(
+    "/networks/" + NETWORK + "/dexes?page=" + safePage,
+    { signal }
+  );
+  return {
+    dexes: (payload.data || []).map((resource) => ({
+      id: resource.id,
+      name: resource.attributes?.name || resource.id
+    })).filter((dex) => dex.id),
+    fetchedAt,
+    cached,
+    stale,
+    refreshError: refreshError || null,
+    source: "GeckoTerminal"
+  };
+}
+
+export async function fetchSolanaPoolsByDex(dexId, { signal, page = 1, sort = "h24_volume_usd_desc" } = {}) {
+  if (typeof dexId !== "string" || !/^[a-z0-9_]{2,64}$/u.test(dexId)) {
+    throw new Error("A valid GeckoTerminal Solana DEX identifier is required.");
+  }
+  const safePage = Math.max(1, Math.min(10, Math.trunc(Number(page) || 1)));
+  const safeSort = ["h24_volume_usd_desc", "h24_tx_count_desc"].includes(sort)
+    ? sort
+    : "h24_volume_usd_desc";
+  const path = "/networks/" + NETWORK + "/dexes/" + encodeURIComponent(dexId) +
+    "/pools?include=base_token,quote_token,dex&sort=" + safeSort + "&page=" + safePage;
+  const { payload, fetchedAt, cached, stale, refreshError } = await requestJson(path, { signal });
+  return {
+    pools: mapPools(payload),
+    fetchedAt,
+    cached,
+    stale,
+    refreshError: refreshError || null,
+    source: "GeckoTerminal",
+    network: NETWORK,
+    dexId,
+    page: safePage
+  };
+}
+
 export async function fetchSolanaPoolsByAddresses(addresses, { signal } = {}) {
   const uniqueAddresses = [...new Set(addresses.filter(Boolean))].slice(0, 20);
   if (!uniqueAddresses.length) {
@@ -361,7 +411,15 @@ export async function fetchPoolTrades(address, { signal } = {}) {
       txHash: attributes.tx_hash || "",
       timestamp,
       time: timestamp
-        ? new Date(timestamp).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" })
+        ? new Date(timestamp).toLocaleString([], {
+            year: "numeric",
+            month: "short",
+            day: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+            timeZoneName: "short"
+          })
         : "—",
       anomalous: attributes.is_anomalous === true
     };
@@ -408,7 +466,8 @@ function mapLiquidityEvent(resource) {
           day: "numeric",
           hour: "2-digit",
           minute: "2-digit",
-          second: "2-digit"
+          second: "2-digit",
+          timeZoneName: "short"
         })
       : "—",
     baseTokenAddress: attributes.base_token_address || "",

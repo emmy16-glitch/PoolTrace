@@ -1,17 +1,25 @@
 import {
   fetchPoolLiquidityEvents,
+  fetchSolanaPoolsByDex,
   isLiquidityEventsSupported
 } from "./geckoTerminal.js";
+import { assessPoolDataQuality } from "./poolQuality.js";
 
 export const LIQUIDITY_RADAR_LIMITS = Object.freeze({
   maxPoolsPerScan: 10,
+  maxDiscoveryPagesPerDex: 5,
+  supportedDexIds: Object.freeze(["pumpswap", "meteora_damm_v2"]),
   eventsPerPool: 50,
   concurrency: 2,
   largeRemovalMinimumUsd: 10_000,
   largeRemovalMinimumCurrentTvlPct: 5,
   highRemovalMinimumUsd: 25_000,
   highRemovalMinimumCurrentTvlPct: 10,
-  reallocationWindowMs: 6 * 60 * 60 * 1000
+  reallocationWindowMs: 6 * 60 * 60 * 1000,
+  minimumReliableCurrentTvlUsd: 10_000,
+  maximumComparableEventToTvlPct: 1_000,
+  maxEventsPerSender: 100,
+  maxReallocationPatterns: 500
 });
 
 function finite(value) {
@@ -24,6 +32,67 @@ function abortError() {
   return error;
 }
 
+export async function discoverSupportedLiquidityPools({
+  signal,
+  pagesPerDex = LIQUIDITY_RADAR_LIMITS.maxDiscoveryPagesPerDex
+} = {}) {
+  const safePages = Math.max(1, Math.min(
+    LIQUIDITY_RADAR_LIMITS.maxDiscoveryPagesPerDex,
+    Math.floor(pagesPerDex) || 1
+  ));
+  const discovered = new Map();
+  const dexResults = await Promise.all(
+    LIQUIDITY_RADAR_LIMITS.supportedDexIds.map(async (dexId) => {
+      let pagesScanned = 0;
+      let stalePages = 0;
+      const failedPages = [];
+
+      for (let page = 1; page <= safePages; page += 1) {
+        if (signal?.aborted) throw abortError();
+        try {
+          const result = await fetchSolanaPoolsByDex(dexId, { signal, page });
+          pagesScanned += 1;
+          if (result.stale) stalePages += 1;
+          const pagePools = result.pools.filter(isLiquidityEventsSupported);
+          let newPools = 0;
+          for (const pool of pagePools) {
+            if (!pool?.address || discovered.has(pool.address)) continue;
+            discovered.set(pool.address, pool);
+            newPools += 1;
+          }
+          if (!pagePools.length) break;
+        } catch (error) {
+          if (error?.name === "AbortError" || signal?.aborted) throw abortError();
+          failedPages.push({
+            dexId,
+            page,
+            code: error?.code || "DEX_DISCOVERY_FAILED",
+            message: error?.message || "The supported DEX pool page could not be loaded."
+          });
+          break;
+        }
+      }
+
+      return { dexId, pagesScanned, stalePages, failedPages };
+    })
+  );
+
+  const pools = [...discovered.values()];
+  const anomalousPoolCount = pools.filter((pool) => !assessPoolDataQuality(pool).rankable).length;
+  return {
+    pools,
+    candidatePoolCount: pools.length,
+    rankablePoolCount: pools.length - anomalousPoolCount,
+    anomalousPoolCount,
+    pagesScanned: dexResults.reduce((sum, result) => sum + result.pagesScanned, 0),
+    stalePageCount: dexResults.reduce((sum, result) => sum + result.stalePages, 0),
+    failedPages: dexResults.flatMap((result) => result.failedPages),
+    dexes: dexResults,
+    pagesPerDex: safePages,
+    discoveredAt: new Date().toISOString()
+  };
+}
+
 export async function scanSupportedPoolLiquidityEvents(pools = [], {
   signal,
   limit = LIQUIDITY_RADAR_LIMITS.maxPoolsPerScan,
@@ -34,7 +103,7 @@ export async function scanSupportedPoolLiquidityEvents(pools = [], {
   const seen = new Set();
 
   for (const pool of Array.isArray(pools) ? pools : []) {
-    if (!pool?.address || seen.has(pool.address) || !isLiquidityEventsSupported(pool)) continue;
+    if (!pool?.address || seen.has(pool.address) || !isLiquidityEventsSupported(pool) || !assessPoolDataQuality(pool).rankable) continue;
     seen.add(pool.address);
     uniquePools.push(pool);
   }
@@ -98,6 +167,9 @@ export async function scanSupportedPoolLiquidityEvents(pools = [], {
 
   return {
     supportedPoolCount: uniquePools.length,
+    excludedAnomalousPoolCount: (Array.isArray(pools) ? pools : []).filter((pool) =>
+      pool?.address && isLiquidityEventsSupported(pool) && !assessPoolDataQuality(pool).rankable
+    ).length,
     selectedPoolCount: selectedPools.length,
     scannedPoolCount: scans.filter((scan) => scan?.status === "success").length,
     scans,
@@ -120,16 +192,29 @@ export function buildLiquidityIntelligence(scans = [], { now = Date.now() } = {}
       const currentTvlUsd = finite(scan.pool.liquidityUsd) && scan.pool.liquidityUsd > 0
         ? scan.pool.liquidityUsd
         : null;
-      const eventToCurrentTvlPct = currentTvlUsd !== null && finite(event.volumeUsd) && event.volumeUsd >= 0
+      const rawEventToCurrentTvlPct = currentTvlUsd !== null && finite(event.volumeUsd) && event.volumeUsd >= 0
         ? (event.volumeUsd / currentTvlUsd) * 100
         : null;
+      const reliableTvl = currentTvlUsd !== null &&
+        currentTvlUsd >= LIQUIDITY_RADAR_LIMITS.minimumReliableCurrentTvlUsd;
+      const ratioWithinGuardrail = rawEventToCurrentTvlPct !== null &&
+        rawEventToCurrentTvlPct <= LIQUIDITY_RADAR_LIMITS.maximumComparableEventToTvlPct;
+      const eventToCurrentTvlPct = reliableTvl && ratioWithinGuardrail
+        ? rawEventToCurrentTvlPct
+        : null;
+      const comparisonSuppressedReason = !reliableTvl
+        ? "Current reported TVL is below the $10,000 comparison floor."
+        : !ratioWithinGuardrail
+          ? "The event-to-current-TVL ratio exceeds the 1,000% sanity limit."
+          : null;
 
       events.push({
         id: String(event.id || event.txHash || scan.pool.address + "-" + event.timestamp),
         event,
         pool: scan.pool,
         currentTvlUsd,
-        eventToCurrentTvlPct
+        eventToCurrentTvlPct,
+        comparisonSuppressedReason
       });
     }
   }
@@ -188,7 +273,11 @@ export function buildLiquidityIntelligence(scans = [], { now = Date.now() } = {}
   const possibleReallocations = [];
   const reallocationKeys = new Set();
 
-  for (const [sender, senderEvents] of bySender.entries()) {
+  let senderPatternLimitReached = false;
+  for (const [sender, unsortedEvents] of bySender.entries()) {
+    const senderEvents = unsortedEvents
+      .sort((a, b) => a.event.timestamp - b.event.timestamp)
+      .slice(-LIQUIDITY_RADAR_LIMITS.maxEventsPerSender);
     const distinctPools = new Map(senderEvents.map((row) => [row.pool.address, row.pool]));
     if (distinctPools.size < 2) continue;
 
@@ -202,6 +291,10 @@ export function buildLiquidityIntelligence(scans = [], { now = Date.now() } = {}
     const additions = senderEvents.filter((row) => row.event.kind === "add");
 
     for (const removal of removals) {
+      if (possibleReallocations.length >= LIQUIDITY_RADAR_LIMITS.maxReallocationPatterns) {
+        senderPatternLimitReached = true;
+        break;
+      }
       for (const addition of additions) {
         const elapsedMs = addition.event.timestamp - removal.event.timestamp;
         if (
@@ -221,8 +314,14 @@ export function buildLiquidityIntelligence(scans = [], { now = Date.now() } = {}
           elapsedMinutes: Math.round(elapsedMs / 60_000),
           rule: "Same transaction sender removed liquidity from one pool, then added liquidity to another within six hours"
         });
+        if (possibleReallocations.length >= LIQUIDITY_RADAR_LIMITS.maxReallocationPatterns) {
+          senderPatternLimitReached = true;
+          break;
+        }
       }
+      if (senderPatternLimitReached) break;
     }
+    if (senderPatternLimitReached) break;
   }
 
   possibleReallocations.sort((a, b) => a.elapsedMs - b.elapsedMs);
@@ -244,6 +343,7 @@ export function buildLiquidityIntelligence(scans = [], { now = Date.now() } = {}
     failedPoolCount: failedScans.length,
     emptyPoolCount: emptyScans.length,
     moreHistoryAvailable,
+    senderPatternLimitReached,
     last24HoursEventCount: last24Hours.length,
     summary: {
       eventCount: events.length,
@@ -260,7 +360,10 @@ export function buildLiquidityIntelligence(scans = [], { now = Date.now() } = {}
 
 
 function csvCell(value) {
-  const text = value === null || value === undefined ? "" : String(value);
+  let text = value === null || value === undefined ? "" : String(value);
+  if (typeof value === "string" && /^[\s]*[=+@\-\t\r]/u.test(value)) {
+    text = "'" + text;
+  }
   return '"' + text.replaceAll('"', '""') + '"';
 }
 
@@ -292,9 +395,16 @@ export function buildLiquidityRadarCsv(scans = [], { completedAt = null } = {}) 
       const currentTvlUsd = finite(scan.pool.liquidityUsd) && scan.pool.liquidityUsd > 0
         ? scan.pool.liquidityUsd
         : null;
-      const eventToCurrentTvlPct = currentTvlUsd !== null && finite(event.volumeUsd)
+      const rawRatio = currentTvlUsd !== null && finite(event.volumeUsd)
         ? (event.volumeUsd / currentTvlUsd) * 100
         : null;
+      const eventToCurrentTvlPct =
+        currentTvlUsd !== null &&
+        currentTvlUsd >= LIQUIDITY_RADAR_LIMITS.minimumReliableCurrentTvlUsd &&
+        rawRatio !== null &&
+        rawRatio <= LIQUIDITY_RADAR_LIMITS.maximumComparableEventToTvlPct
+          ? rawRatio
+          : null;
       const timestamp = finite(event.timestamp) ? new Date(event.timestamp).toISOString() : "";
 
       rows.push([
