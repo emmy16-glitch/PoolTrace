@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#080d18"/>
+      <stop offset=".58" stop-color="#10172b"/>
+      <stop offset="1" stop-color="#07151f"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#a78bfa"/>
+      <stop offset=".55" stop-color="#7774ff"/>
+      <stop offset="1" stop-color="#43d6ce"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop offset="0" stop-color="#6755d8" stop-opacity=".38"/>
+      <stop offset="1" stop-color="#6755d8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <circle cx="920" cy="300" r="340" fill="url(#glow)"/>
+  <g transform="translate(770 170)">
+    <circle cx="170" cy="140" r="150" fill="#111e35" stroke="#4b66c5" stroke-opacity=".5" stroke-width="2"/>
+    <ellipse cx="170" cy="140" rx="270" ry="95" fill="none" stroke="url(#accent)" stroke-width="4" transform="rotate(-20 170 140)" opacity=".8"/>
+    <path d="M85 76h180l-30 30H55q-10 0-3-9l24-18q4-3 9-3Zm-30 75h180q7 0 12 6l22 24q7 8-3 8H86q-8 0-13-6l-22-23q-7-9 4-9Zm30 73h180l-30 30H55q-10 0-3-9l24-18q4-3 9-3Z" fill="url(#accent)"/>
+  </g>
+  <g transform="translate(90 150)">
+    <text x="0" y="0" fill="#a9b7cb" font-family="Arial,sans-serif" font-size="20" letter-spacing="6">SOLANA ON-CHAIN INTELLIGENCE</text>
+    <text x="0" y="130" fill="#f5f7fc" font-family="Arial,sans-serif" font-size="100" font-weight="700" letter-spacing="-5">Pool<tspan fill="url(#accent)">Trace</tspan></text>
+    <text x="0" y="205" fill="#f0f4fb" font-family="Arial,sans-serif" font-size="40" font-weight="600">Understand liquidity.</text>
+    <text x="0" y="258" fill="#f0f4fb" font-family="Arial,sans-serif" font-size="40" font-weight="600">Verify the evidence.</text>
+    <text x="0" y="340" fill="#9eacc1" font-family="Arial,sans-serif" font-size="22">Discover pools · Monitor LP activity · Verify transactions</text>
+    <text x="0" y="400" fill="#73dcd5" font-family="Arial,sans-serif" font-size="17" letter-spacing="3">READ-ONLY SOLANA LIQUIDITY INTELLIGENCE</text>
+  </g>
+</svg>
