@@ -115,6 +115,24 @@ const PAGE_COPY = {
   settings: ["Settings", "Manage data refresh and review provider coverage"]
 };
 
+const PAGE_ROUTES = {
+  overview: "/app",
+  explorer: "/app/explorer",
+  radar: "/app/dex",
+  trades: "/app/trades",
+  liquidity: "/app/liquidity-events",
+  "liquidity-radar": "/app/radar",
+  watchtower: "/app/signals",
+  watchlist: "/app/watchlist",
+  settings: "/app/settings"
+};
+
+function pageFromPath(pathname) {
+  if (/^\/app\/pools\/[^/]+\/?$/.test(pathname)) return "pool-detail";
+  const match = Object.entries(PAGE_ROUTES).find(([, path]) => path === pathname || (path === "/app" && pathname === "/app/"));
+  return match?.[0] || null;
+}
+
 const CHART_COLORS = ["#a855f7", "#27c9b4", "#3b82f6", "#e6a23c", "#e66b9a", "#7782a8"];
 
 function readStoredValue(key, fallback) {
@@ -2096,9 +2114,18 @@ function SettingsPage({ autoRefresh, onToggleAutoRefresh, watchlistCount, onClea
 }
 
 export default function Dashboard() {
-  const [activePage, setActivePage] = useState("overview");
+  const location = useLocation();
+  const navigate = useNavigate();
+  const routePage = pageFromPath(location.pathname);
+  const activePage = routePage || "overview";
+  const routePoolAddress = useMemo(() => {
+    const match = location.pathname.match(/^\/app\/pools\/([^/]+)\/?$/);
+    if (!match) return null;
+    try { return decodeURIComponent(match[1]); } catch { return null; }
+  }, [location.pathname]);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [selectedPool, setSelectedPool] = useState(null);
+  const [watchlistNotice, setWatchlistNotice] = useState("");
   const [watchlist, setWatchlist] = useState(() => readWatchlist());
   const [autoRefresh, setAutoRefresh] = useState(() => readStoredValue("pooltrace.autoRefresh", true));
   const [pools, setPools] = useState([]);
@@ -2165,31 +2192,55 @@ export default function Dashboard() {
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [mobileNavOpen]);
 
-  const currentSelectedPool = selectedPool
-    ? pools.find((pool) => pool.address === selectedPool.address) || selectedPool
+  const currentSelectedPool = routePoolAddress
+    ? pools.find((pool) => pool.address === routePoolAddress) ||
+      (selectedPool?.address === routePoolAddress ? selectedPool : null)
     : null;
 
-  const title = activePage === "pool-detail" ? "Pool Detail" : PAGE_COPY[activePage][0];
-  const subtitle = activePage === "pool-detail" ? "Live pool metrics and provider OHLCV history" : PAGE_COPY[activePage][1];
+  useEffect(() => {
+    if (!routePoolAddress || currentSelectedPool) return undefined;
+    const controller = new AbortController();
+    fetchSolanaPoolDetails(routePoolAddress, { signal: controller.signal })
+      .then((pool) => {
+        if (!controller.signal.aborted) setSelectedPool(pool);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [routePoolAddress, currentSelectedPool]);
+
+  useEffect(() => {
+    if (!routePage) navigate("/app", { replace: true });
+  }, [routePage, navigate]);
+
+  const title = activePage === "pool-detail" ? (currentSelectedPool?.pair || "Pool Detail") : PAGE_COPY[activePage][0];
+  const subtitle = activePage === "pool-detail" ? (currentSelectedPool ? currentSelectedPool.dex + " · live pool metrics and provider OHLCV history" : "Loading provider pool details") : PAGE_COPY[activePage][1];
   const activeNav = activePage === "pool-detail" ? "explorer" : activePage;
 
   const navigateTo = (page) => {
-    setActivePage(page);
+    navigate(PAGE_ROUTES[page] || "/app");
     setMobileNavOpen(false);
   };
 
   const openPool = (pool) => {
     setSelectedPool(pool);
-    setActivePage("pool-detail");
+    navigate("/app/pools/" + encodeURIComponent(pool.address));
     setMobileNavOpen(false);
   };
 
   const toggleWatch = (address) => {
-    setWatchlist((current) => {
-      if (current.includes(address)) return current.filter((item) => item !== address);
-      if (current.length >= 20) return current;
-      return [...current, address];
-    });
+    if (!isValidSolanaAddress(address)) {
+      setWatchlistNotice("This pool address is not a valid Solana address.");
+      return;
+    }
+    const isSaved = watchlist.includes(address);
+    if (!isSaved && watchlist.length >= 20) {
+      setWatchlistNotice("Your watchlist is full. Remove a pool before adding another.");
+      return;
+    }
+    setWatchlist((current) => isSaved
+      ? current.filter((item) => item !== address)
+      : [...current, address]);
+    setWatchlistNotice(isSaved ? "Pool removed from your watchlist." : "Pool added to your watchlist.");
   };
 
   const refreshPools = () => setRefreshKey((key) => key + 1);
@@ -2198,7 +2249,7 @@ export default function Dashboard() {
     <div className="dashboard-shell">
       {mobileNavOpen && <button className="sidebar-scrim" type="button" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)} />}
       <aside id="workspace-navigation" className={"dashboard-sidebar " + (mobileNavOpen ? "sidebar-open" : "")}>
-        <button className="dashboard-brand" type="button" onClick={() => window.location.assign("/")}>
+        <button className="dashboard-brand" type="button" onClick={() => navigate("/")}>
           <WaveLogo className="dashboard-wave-logo" />
           <span>PoolTrace</span>
         </button>
@@ -2212,7 +2263,10 @@ export default function Dashboard() {
                   return (
                     <button key={item.id} type="button" className={"sidebar-link " + (activeNav === item.id ? "active" : "")} aria-current={activeNav === item.id ? "page" : undefined} onClick={() => navigateTo(item.id)}>
                       <Icon size={18} weight={activeNav === item.id ? "fill" : "regular"} aria-hidden="true" />
-                      <span>{item.label}</span>
+                      <span className="sidebar-link-label">
+                        {item.label}
+                        {item.id === "watchlist" && watchlist.length > 0 && <small className="sidebar-nav-count">{watchlist.length}</small>}
+                      </span>
                     </button>
                   );
                 })}
@@ -2222,19 +2276,25 @@ export default function Dashboard() {
         </nav>
         <div className="sidebar-bottom">
           <div className="sidebar-network"><span className="network-status-dot" /><span><strong>{dataStatus === "ready" ? "LIVE DATA" : dataStatus === "stale" ? "CACHED DATA" : dataStatus === "error" ? "DATA OFFLINE" : "CONNECTING"}</strong><small>GeckoTerminal · Solana</small></span></div>
-          <button className="sidebar-back-link" type="button" onClick={() => window.location.assign("/")}>Back to landing page <ArrowRight size={14} /></button>
+          <button className="sidebar-back-link" type="button" onClick={() => navigate("/")}>Back to landing page <ArrowRight size={14} /></button>
         </div>
       </aside>
 
       <a className="skip-link workspace-skip-link" href="#workspace-content">Skip to workspace content</a>
       <main className="dashboard-main" id="workspace-content">
+        {watchlistNotice && (
+          <div className="workspace-toast" role="status">
+            <span>{watchlistNotice}</span>
+            <button type="button" aria-label="Dismiss notification" onClick={() => setWatchlistNotice("")}><X size={14} /></button>
+          </div>
+        )}
         <header className="workspace-header">
           <div className="workspace-heading-wrap">
             <button className="mobile-sidebar-toggle" type="button" aria-label="Open workspace navigation" aria-controls="workspace-navigation" aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen(true)}><List size={21} aria-hidden="true" /></button>
             <div className="workspace-heading"><span className="workspace-overline">POOLTRACE / SOLANA WORKSPACE</span><h1>{title}</h1><p>{subtitle}</p></div>
           </div>
           <div className="workspace-controls">
-            <a className="workspace-data-credit" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data by CoinGecko API ↗</a>
+            <a className="workspace-data-credit" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Built with CoinGecko API ↗</a>
             <div className="chain-select"><MiniSolanaMark className="chain-solana-mark" />Solana</div>
             <button className="header-refresh" type="button" onClick={refreshPools} aria-label="Refresh live pool data"><ArrowClockwise size={16} /> Refresh</button>
           </div>
@@ -2242,7 +2302,10 @@ export default function Dashboard() {
 
         {activePage === "overview" && <OverviewPage pools={pools} status={dataStatus} fetchedAt={fetchedAt} onRefresh={refreshPools} onOpenPool={openPool} />}
         {activePage === "explorer" && <PoolExplorerPage pools={pools} status={dataStatus} fetchedAt={fetchedAt} onRefresh={refreshPools} watchlist={watchlist} onToggleWatch={toggleWatch} onOpenPool={openPool} />}
-        {activePage === "pool-detail" && currentSelectedPool && <PoolDetailPage pool={currentSelectedPool} onBack={() => navigateTo("explorer")} watchlist={watchlist} onToggleWatch={toggleWatch} />}
+        {activePage === "pool-detail" && (currentSelectedPool
+          ? <PoolDetailPage pool={currentSelectedPool} onBack={() => navigateTo("explorer")} watchlist={watchlist} onToggleWatch={toggleWatch} />
+          : <article className="dashboard-panel"><EmptyState title="Loading pool details" description="Fetching the requested Solana pool from the provider." /></article>
+        )}
         {activePage === "radar" && <DexOverviewPage pools={pools} />}
         {activePage === "trades" && <TradeActivityPage pools={pools} />}
         {activePage === "liquidity" && <LiquidityEventsPage pools={pools} onOpenPool={openPool} />}
