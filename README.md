@@ -105,6 +105,8 @@ PoolTrace is built around actual Solana DEX pools and Solana transaction referen
 - The active network is Solana (network ID: solana) and all pool/token addresses in the live workspace are Solana addresses returned by the data provider.
 - Liquidity-event and swap records refer to Solana transactions and transaction-sender addresses.
 - Event and sender links open the corresponding transaction/address views in Solscan so a user can independently inspect the on-chain evidence.
+- The read-only `/api/solana/verify` route can independently query a pool account or transaction signature through Solana mainnet JSON-RPC, returning account owner/slot or transaction status/slot evidence.
+- An optional server-side `SOLANA_RPC_URL` can point to a dedicated HTTPS Solana mainnet RPC provider; if unset, the route uses the public Solana mainnet endpoint.
 - Liquidity Radar correlates provider-reported event records across supported Solana pools; it does not claim beneficial wallet ownership or prove that funds moved directly between pools.
 - The current product is read-only. It does not request wallet signatures, submit transactions, or custody user assets.
 
