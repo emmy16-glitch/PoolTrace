@@ -366,7 +366,15 @@ export async function fetchPoolTrades(address, { signal } = {}) {
       txHash: attributes.tx_hash || "",
       timestamp,
       time: timestamp
-        ? new Date(timestamp).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" })
+        ? new Date(timestamp).toLocaleString([], {
+            year: "numeric",
+            month: "short",
+            day: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+            timeZoneName: "short"
+          })
         : "—",
       anomalous: attributes.is_anomalous === true
     };
@@ -413,7 +421,8 @@ function mapLiquidityEvent(resource) {
           day: "numeric",
           hour: "2-digit",
           minute: "2-digit",
-          second: "2-digit"
+          second: "2-digit",
+          timeZoneName: "short"
         })
       : "—",
     baseTokenAddress: attributes.base_token_address || "",
