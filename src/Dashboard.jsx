@@ -1106,6 +1106,7 @@ function LiquidityEventsPanel({ pool }) {
   const [fetchedAt, setFetchedAt] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const supported = isLiquidityEventsSupported(pool);
+  const datedEvents = events.filter((event) => Number.isFinite(event.timestamp));
 
   useEffect(() => {
     if (!supported) {
@@ -1173,11 +1174,11 @@ function LiquidityEventsPanel({ pool }) {
         <div>
           <h3>{pool.pair} liquidity events</h3>
           <p>{pool.dex} · {events.length.toLocaleString("en-US")} records loaded{nextCursor ? " · more history available" : ""}</p>
-          {events.length > 0 && (
+          {datedEvents.length > 0 && (
             <small className="liquidity-time-range">
-              Sample range: {new Date(Math.min(...events.map((event) => event.timestamp).filter(Number.isFinite))).toLocaleString([], { dateStyle: "medium", timeStyle: "short", timeZoneName: "short" })}
+              Sample range: {new Date(Math.min(...datedEvents.map((event) => event.timestamp))).toLocaleString([], { dateStyle: "medium", timeStyle: "short", timeZoneName: "short" })}
               {" — "}
-              {new Date(Math.max(...events.map((event) => event.timestamp).filter(Number.isFinite))).toLocaleString([], { dateStyle: "medium", timeStyle: "short", timeZoneName: "short" })}
+              {new Date(Math.max(...datedEvents.map((event) => event.timestamp))).toLocaleString([], { dateStyle: "medium", timeStyle: "short", timeZoneName: "short" })}
             </small>
           )}
         </div>
