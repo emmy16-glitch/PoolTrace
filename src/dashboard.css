@@ -4931,3 +4931,18 @@
   font-size: 9px;
 }
 .radar-discovery-summary .radar-excluded-note { color: #f1a59b; }
+
+.liquidity-events-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 14px;
+  margin: 10px 0 13px;
+  color: #8f9ab6;
+  font-size: 9px;
+}
+.liquidity-events-meta span {
+  padding: 5px 7px;
+  border: 1px solid rgba(125, 139, 177, .16);
+  border-radius: 7px;
+  background: rgba(17, 20, 39, .55);
+}
