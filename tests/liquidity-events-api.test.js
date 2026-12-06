@@ -136,7 +136,9 @@ test("detects a paid key and forwards filters with the Pro authentication header
   assert.equal(requestOptions.headers["x-cg-pro-api-key"], "test-server-key");
   assert.equal(requestOptions.headers.Accept, "application/json");
   assert.deepEqual(response.body, providerPayload);
-  assert.match(response.headers["Cache-Control"], /s-maxage=20/);
+  assert.match(response.headers["Cache-Control"], /s-maxage=120/);
+  assert.equal(response.headers["X-Data-Cache"], "MISS");
+  assert.equal(response.headers["X-RateLimit-Limit"], "30");
   assert.equal(response.headers["X-Data-Source"], "CoinGecko Pro Onchain API");
   assert.ok(response.headers["X-Data-Fetched-At"]);
 });
@@ -214,4 +216,46 @@ test("returns retry metadata for provider rate limits", async () => {
   assert.equal(response.statusCode, 503);
   assert.equal(response.body.error.code, "PROVIDER_RATE_LIMITED");
   assert.equal(response.body.error.retryAfter, "30");
+});
+
+
+test("coalesces and caches identical successful event requests", async () => {
+  let calls = 0;
+  global.fetch = async (url) => {
+    calls += 1;
+    if (isPing(new URL(url))) return jsonResponse(200, {});
+    return jsonResponse(200, { data: [{ id: "cached-event" }], meta: { next_cursor: null } });
+  };
+
+  const first = createResponse();
+  await liquidityEventsHandler(createRequest({ query: { address: VALID_ADDRESS } }), first);
+  const second = createResponse();
+  await liquidityEventsHandler(createRequest({ query: { address: VALID_ADDRESS } }), second);
+
+  assert.equal(first.statusCode, 200);
+  assert.equal(second.statusCode, 200);
+  assert.equal(second.headers["X-Data-Cache"], "HIT");
+  assert.equal(calls, 2);
+});
+
+test("enforces a per-client request budget before using the paid provider key", async () => {
+  let calls = 0;
+  global.fetch = async (url) => {
+    calls += 1;
+    if (isPing(new URL(url))) return jsonResponse(200, {});
+    return jsonResponse(200, { data: [], meta: { next_cursor: null } });
+  };
+
+  for (let index = 0; index < 30; index += 1) {
+    const response = createResponse();
+    await liquidityEventsHandler(createRequest({ query: { address: VALID_ADDRESS } }), response);
+    assert.equal(response.statusCode, 200);
+  }
+
+  const limited = createResponse();
+  await liquidityEventsHandler(createRequest({ query: { address: VALID_ADDRESS } }), limited);
+  assert.equal(limited.statusCode, 429);
+  assert.equal(limited.body.error.code, "CLIENT_RATE_LIMITED");
+  assert.ok(limited.headers["Retry-After"]);
+  assert.equal(calls, 2);
 });
