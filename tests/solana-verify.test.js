@@ -36,6 +36,38 @@ test.afterEach(() => {
   resetSolanaVerifyStateForTests();
 });
 
+
+test("rejects methods other than GET", async () => {
+  global.fetch = async () => { throw new Error("RPC must not be called."); };
+  const result = response();
+  await verifyHandler(request({ pool: VALID_POOL }, "POST"), result);
+  assert.equal(result.statusCode, 405);
+  assert.equal(result.headers.Allow, "GET");
+  assert.equal(result.body.error.code, "METHOD_NOT_ALLOWED");
+});
+
+test("enforces a bounded per-client RPC request budget", async () => {
+  let calls = 0;
+  global.fetch = async () => {
+    calls += 1;
+    return rpcResponse({ context: { slot: 200 }, value: null });
+  };
+
+  for (let index = 0; index < 20; index += 1) {
+    const result = response();
+    await verifyHandler(request({ pool: VALID_POOL }), result);
+    assert.equal(result.statusCode, 200);
+  }
+
+  const limited = response();
+  await verifyHandler(request({ pool: VALID_POOL }), limited);
+  assert.equal(limited.statusCode, 429);
+  assert.equal(limited.body.error.code, "CLIENT_RATE_LIMITED");
+  assert.equal(limited.headers["X-RateLimit-Limit"], "20");
+  assert.ok(limited.headers["Retry-After"]);
+  assert.equal(calls, 1);
+});
+
 test("requires at least one valid pool address or transaction signature", async () => {
   global.fetch = async () => { throw new Error("RPC must not be called."); };
   const missing = response();
