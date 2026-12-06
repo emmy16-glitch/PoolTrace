@@ -1,6 +1,8 @@
-import React, { useState } from "react";
+import React, { lazy, Suspense, useState } from "react";
 import { BrowserRouter, Route, Routes, useNavigate } from "react-router-dom";
-import Dashboard from "./Dashboard.jsx";
+import ErrorBoundary from "./ErrorBoundary.jsx";
+
+const Dashboard = lazy(() => import("./Dashboard.jsx"));
 import { WaveLogo, MiniSolanaMark } from "./BrandMark.jsx";
 
 function ArrowRight() {
@@ -147,7 +149,7 @@ function LandingPage() {
         <nav className="desktop-nav" aria-label="Main navigation">
           <a href="#features">Platform</a>
           <a href="#methodology">Methodology</a>
-          <a className="nav-workspace-link" href="/app">Open workspace <ArrowRight /></a>
+          <a className="nav-workspace-link" href="/app/radar">Open workspace <ArrowRight /></a>
         </nav>
 
         <button
@@ -165,7 +167,7 @@ function LandingPage() {
           <nav className="mobile-nav" id="mobile-navigation" aria-label="Mobile navigation">
             <a href="#features" onClick={closeMenu}>Platform</a>
             <a href="#methodology" onClick={closeMenu}>Methodology</a>
-            <a href="/app" onClick={closeMenu}>Open workspace <ArrowRight /></a>
+            <a href="/app/radar" onClick={closeMenu}>Open workspace <ArrowRight /></a>
           </nav>
         )}
       </header>
@@ -182,12 +184,12 @@ function LandingPage() {
               Discover Solana pools, monitor provider-reported liquidity changes, and investigate market activity with transaction-level evidence you can independently verify.
             </p>
             <p className="hero-data-credit">
-              <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data by CoinGecko API</a>
+              <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Built with CoinGecko API</a>
               <span>Built for Solana liquidity providers and market researchers</span>
             </p>
 
             <div className="hero-actions">
-              <button className="action-button primary-button" type="button" onClick={() => navigate("/app")}>
+              <button className="action-button primary-button" type="button" onClick={() => navigate("/app/radar")}>
                 <span>Launch workspace</span>
                 <ArrowRight />
               </button>
@@ -270,7 +272,7 @@ function LandingPage() {
           </div>
           <p>Read-only Solana liquidity intelligence. No wallet connection, custody or trade execution.</p>
           <div className="footer-links">
-            <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data by CoinGecko API ↗</a>
+            <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Built with CoinGecko API ↗</a>
             <a href="/app">Open workspace ↗</a>
           </div>
         </footer>
@@ -284,7 +286,16 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<LandingPage />} />
-        <Route path="/app" element={<Dashboard />} />
+        <Route
+          path="/app/*"
+          element={
+            <ErrorBoundary>
+              <Suspense fallback={<main className="app-loading-shell"><span className="app-loading-mark">PoolTrace</span><p>Loading Solana workspace…</p></main>}>
+                <Dashboard />
+              </Suspense>
+            </ErrorBoundary>
+          }
+        />
         <Route path="*" element={<LandingPage />} />
       </Routes>
     </BrowserRouter>
