@@ -185,3 +185,33 @@ test("CSV export contains a header even when no provider events were returned", 
   assert.match(csv, /^"source","scan_completed_at"/);
   assert.equal(csv.split("\r\n").filter(Boolean).length, 1);
 });
+
+
+test("suppresses event-to-current-TVL ratios for near-zero liquidity and extreme ratios", () => {
+  const tinyPool = pool("TinyPool11111111111111111111111111111", "PumpSwap", 0.000002);
+  const normalPool = pool("NormalPool111111111111111111111111111", "Meteora DAMM v2", 20_000);
+  const timestamp = 1_800_000_000_000;
+  const result = buildLiquidityIntelligence([
+    { pool: tinyPool, status: "success", events: [event("huge-event", "remove", timestamp, 34_520_000)] },
+    { pool: normalPool, status: "success", events: [event("large-event", "remove", timestamp + 1, 300_000)] }
+  ], { now: timestamp + 10_000 });
+
+  assert.equal(result.events[0].eventToCurrentTvlPct, null);
+  assert.match(result.events[0].comparisonSuppressedReason, /below the \$10,000 comparison floor/);
+  assert.equal(result.events[1].eventToCurrentTvlPct, null);
+  assert.match(result.events[1].comparisonSuppressedReason, /1,000% sanity limit/);
+  assert.equal(result.largeRemovals.length, 0);
+});
+
+test("neutralizes spreadsheet formulas in untrusted CSV text fields", async () => {
+  const { buildLiquidityRadarCsv } = await import("../src/services/liquidityIntelligence.js");
+  const targetPool = pool("PoolA111111111111111111111111111111111", "PumpSwap", 1_000_000);
+  targetPool.pair = "=HYPERLINK(\"https://evil.example\",\"click\")";
+  const csv = buildLiquidityRadarCsv([{
+    pool: targetPool,
+    status: "success",
+    events: [event("event-2", "add", 1_800_000_000_000, 100, "@SUM(A1:A2)")]
+  }]);
+  assert.ok(csv.includes("\"'=HYPERLINK"));
+  assert.ok(csv.includes("\"'@SUM"));
+});
