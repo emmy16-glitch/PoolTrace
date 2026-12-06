@@ -279,6 +279,49 @@ export async function fetchSolanaPools({ signal, page = 1, query = "" } = {}) {
   };
 }
 
+export async function fetchSolanaDexes({ signal, page = 1 } = {}) {
+  const safePage = Math.max(1, Math.min(10, Math.trunc(Number(page) || 1)));
+  const { payload, fetchedAt, cached, stale, refreshError } = await requestJson(
+    "/networks/" + NETWORK + "/dexes?page=" + safePage,
+    { signal }
+  );
+  return {
+    dexes: (payload.data || []).map((resource) => ({
+      id: resource.id,
+      name: resource.attributes?.name || resource.id
+    })).filter((dex) => dex.id),
+    fetchedAt,
+    cached,
+    stale,
+    refreshError: refreshError || null,
+    source: "GeckoTerminal"
+  };
+}
+
+export async function fetchSolanaPoolsByDex(dexId, { signal, page = 1, sort = "h24_volume_usd_desc" } = {}) {
+  if (typeof dexId !== "string" || !/^[a-z0-9_]{2,64}$/u.test(dexId)) {
+    throw new Error("A valid GeckoTerminal Solana DEX identifier is required.");
+  }
+  const safePage = Math.max(1, Math.min(10, Math.trunc(Number(page) || 1)));
+  const safeSort = ["h24_volume_usd_desc", "h24_tx_count_desc"].includes(sort)
+    ? sort
+    : "h24_volume_usd_desc";
+  const path = "/networks/" + NETWORK + "/dexes/" + encodeURIComponent(dexId) +
+    "/pools?include=base_token,quote_token,dex&sort=" + safeSort + "&page=" + safePage;
+  const { payload, fetchedAt, cached, stale, refreshError } = await requestJson(path, { signal });
+  return {
+    pools: mapPools(payload),
+    fetchedAt,
+    cached,
+    stale,
+    refreshError: refreshError || null,
+    source: "GeckoTerminal",
+    network: NETWORK,
+    dexId,
+    page: safePage
+  };
+}
+
 export async function fetchSolanaPoolsByAddresses(addresses, { signal } = {}) {
   const uniqueAddresses = [...new Set(addresses.filter(Boolean))].slice(0, 20);
   if (!uniqueAddresses.length) {
