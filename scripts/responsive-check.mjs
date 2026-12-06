@@ -318,7 +318,7 @@ try {
       await page.locator(".mobile-sidebar-toggle").click();
       await page.locator(".sidebar-scrim").waitFor({ state: "visible" });
     }
-    await page.locator(".sidebar-link").filter({ hasText: "Overview" }).click();
+    await page.getByRole("button", { name: "Overview", exact: true }).click();
     await page.waitForURL("**/app");
     const sourceStatus = page.locator(".source-status");
     await sourceStatus.waitFor({ state: "visible" });
