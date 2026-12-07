@@ -194,22 +194,39 @@ body{background:var(--bg);color:var(--text)}
 .dashboard-shell .explorer-toolbar .search-field{grid-column:1/-1;min-height:44px}
 .dashboard-shell .explorer-toolbar .outline-button{min-height:40px;width:100%;justify-content:center}
 .dashboard-shell .explorer-summary{margin:8px 0;padding:0 2px}
+/* One authoritative mobile row layout: override legacy two-column cards and absolute actions. */
 .dashboard-shell .pool-table .pool-table-head{display:none}
-.dashboard-shell .pool-table .pool-table-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(80px,auto) auto;grid-template-areas:"identity liquidity watch" "identity change compare";gap:4px 8px;align-items:center;background:transparent;border:0;border-bottom:1px solid #29364b;border-radius:0;padding:12px 2px;min-width:0;box-shadow:none}
-.dashboard-shell .pool-table-row .pool-identity-cell{grid-area:identity;min-width:0;align-self:center}
-.dashboard-shell .pool-table-row .pool-identity{padding:0;gap:9px;min-width:0;max-width:100%;text-align:left}
-.dashboard-shell .pool-table-row .pool-identity strong{font-size:14px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
-.dashboard-shell .pool-table-row .pool-identity small{font-size:10px;white-space:normal;overflow-wrap:anywhere}
-.dashboard-shell .pool-table-row .pool-cell[data-label]{display:none}
-.dashboard-shell .pool-table-row .pool-cell[data-label="Liquidity"]{display:block;grid-area:liquidity;text-align:right;font-size:14px;font-weight:700}
-.dashboard-shell .pool-table-row .pool-cell[data-label="Liquidity"]::before{display:block;content:"TVL";font-size:9px;font-weight:400;color:#a9b7cb}
-.dashboard-shell .pool-table-row .pool-cell[data-label="24H change"]{display:block;grid-area:change;text-align:right}
-.dashboard-shell .pool-table-row .pool-cell[data-label="24H change"]::before{display:none}
-.dashboard-shell .pool-table-row .pool-watch-cell{grid-area:watch;align-self:center}
-.dashboard-shell .pool-table-row .pool-compare-cell{grid-area:compare;align-self:center}
-.dashboard-shell .pool-table-row .row-watch,.dashboard-shell .pool-table-row .row-compare{width:38px;height:36px;min-height:36px}
-.dashboard-shell .pool-table-row .pool-watch-cell::before,.dashboard-shell .pool-table-row .pool-compare-cell::before{display:none}
+.dashboard-shell .pool-table .pool-table-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) !important;grid-template-areas:"identity liquidity" "identity change";gap:4px 10px;align-items:center;background:transparent;border:0;border-bottom:1px solid #29364b;border-radius:0;padding:12px 2px;min-width:0;min-height:76px;box-shadow:none}
+.dashboard-shell .pool-table:is(.has-watch,.has-compare) .pool-table-row{grid-template-columns:minmax(0,1fr) minmax(0,auto) 44px !important;grid-template-areas:"identity liquidity watch" "identity change compare"}
+.dashboard-shell .pool-table.has-compare:not(.has-watch) .pool-table-row{grid-template-areas:"identity liquidity compare" "identity change compare"}
+.dashboard-shell .pool-table.has-watch:not(.has-compare) .pool-table-row{grid-template-areas:"identity liquidity watch" "identity change watch"}
+.dashboard-shell .pool-table .pool-table-row .pool-identity-cell{grid-area:identity;min-width:0;align-self:center;position:static;inset:auto;width:auto;max-width:100%;display:block}
+.dashboard-shell .pool-table .pool-table-row .pool-identity{display:grid;grid-template-columns:36px minmax(0,1fr);grid-column:auto;align-items:center;gap:8px;min-width:0;width:100%;max-width:100%;padding:0;text-align:left;min-height:44px}
+.dashboard-shell .pool-table .pool-table-row .pool-identity .pair-avatar{display:flex;width:36px;height:24px;min-width:36px;max-width:36px;padding:0;flex:none;align-items:center;position:static;transform:none}
+.dashboard-shell .pool-table .pool-table-row .pair-avatar .token{width:22px;height:22px;flex:0 0 22px;font-size:8px;position:static;transform:none;box-shadow:none}
+.dashboard-shell .pool-table .pool-table-row .pair-avatar .token+.token{margin-left:-8px}
+.dashboard-shell .pool-table .pool-table-row .pool-identity>span:last-child{display:grid;min-width:0;max-width:100%;gap:3px;align-content:center}
+.dashboard-shell .pool-table .pool-table-row .pool-identity strong{font-size:13px;line-height:1.3;white-space:normal;overflow-wrap:anywhere;color:#f3f6fc}
+.dashboard-shell .pool-table .pool-table-row .pool-identity small{font-size:10px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+.dashboard-shell .pool-table .pool-table-row .pool-quality-badge{max-width:100%;width:fit-content;padding:3px 5px;font-size:9px;line-height:1.3;white-space:normal;overflow-wrap:anywhere}
+.dashboard-shell .pool-table .pool-table-row .pool-cell[data-label]{display:none}
+.dashboard-shell .pool-table .pool-table-row .pool-cell[data-label="Liquidity"]{display:block;grid-area:liquidity;position:static;min-width:0;max-width:104px;text-align:right;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;align-self:end}
+.dashboard-shell .pool-table .pool-table-row .pool-cell[data-label="Liquidity"]::before{display:block;content:"TVL";font-size:9px;font-weight:400;color:#a9b7cb;margin:0 0 2px}
+.dashboard-shell .pool-table .pool-table-row .pool-cell[data-label="24H change"]{display:block;grid-area:change;position:static;min-width:0;max-width:104px;text-align:right;align-self:start}
+.dashboard-shell .pool-table .pool-table-row .pool-cell[data-label="24H change"]::before{display:none}
+.dashboard-shell .pool-table .pool-table-row .change-pill{display:inline-flex;align-items:center;justify-content:flex-end;gap:3px;font-size:11px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.dashboard-shell .pool-table .pool-table-row .change-pill svg{flex:none;width:11px;height:11px}
+.dashboard-shell .pool-table .pool-table-row .pool-watch-cell,.dashboard-shell .pool-table .pool-table-row .pool-compare-cell{position:static!important;inset:auto!important;transform:none!important;display:flex;align-items:center;justify-content:center;align-self:center;justify-self:end;width:44px;height:44px;min-width:0;min-height:0;margin:0;padding:0}
+.dashboard-shell .pool-table .pool-table-row .pool-watch-cell{grid-area:watch}
+.dashboard-shell .pool-table .pool-table-row .pool-compare-cell{grid-area:compare}
+.dashboard-shell .pool-table .pool-table-row .row-watch,.dashboard-shell .pool-table .pool-table-row .row-compare{position:static!important;inset:auto!important;transform:none!important;display:grid;place-items:center;width:44px;height:44px;min-width:44px;min-height:44px;max-width:44px;max-height:44px;margin:0;padding:0;border:0;background:transparent;box-shadow:none;border-radius:8px;color:#a9b7cb}
+.dashboard-shell .pool-table .pool-table-row .row-watch svg,.dashboard-shell .pool-table .pool-table-row .row-compare svg{width:17px;height:17px}
+.dashboard-shell .pool-table .pool-table-row .row-watch.is-saved{color:#b7a0ff}
+.dashboard-shell .pool-table .pool-table-row .row-compare.is-selected{color:#4bd7d0}
+.dashboard-shell .pool-table .pool-table-row .pool-watch-cell::before,.dashboard-shell .pool-table .pool-table-row .pool-compare-cell::before{display:none}
 .dashboard-shell .pool-table,.dashboard-shell .table-scroll{min-width:0;width:100%;max-width:100%}
+.dashboard-shell .dashboard-main{padding-bottom:calc(108px + env(safe-area-inset-bottom,0px))!important}
+html:has(.mobile-primary-nav){scroll-padding-bottom:calc(108px + env(safe-area-inset-bottom,0px))}
 .dashboard-shell .detail-tabs{display:flex;gap:4px;overflow-x:auto;white-space:nowrap}
 .dashboard-shell .detail-tabs button{flex:1 0 auto;min-height:44px;padding:8px 9px;font-size:12px}
 .mobile-primary-nav{display:flex;position:fixed;z-index:24;bottom:calc(10px + env(safe-area-inset-bottom,0px));left:12px;right:12px;max-width:520px;margin:auto;align-items:center;justify-content:space-around;padding:5px 7px;background:#101a2a;border:1px solid #43516a;border-radius:19px;box-shadow:0 8px 30px #0008}
@@ -219,3 +236,6 @@ body{background:var(--bg);color:var(--text)}
 .dashboard-shell .dashboard-sidebar.sidebar-open{overflow-y:auto}
 }
 @media(prefers-reduced-motion:reduce){.mobile-primary-nav button,.sidebar-link,.section-switch button{transition:none}}
+
+/* Keep shared paired avatars inside their allocated width, including desktop tables. */
+.dashboard-shell .pair-avatar{width:36px;flex-basis:36px;min-width:36px;padding:0}

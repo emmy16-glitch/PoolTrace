@@ -206,7 +206,10 @@ async function mockGeckoTerminal(page) {
       payload = poolPayload(poolRows.filter((pool) => addresses.includes(pool.address)));
     } else if (path === "/api/v2/search/pools") {
       const query = (url.searchParams.get("query") || "").toLowerCase();
-      payload = poolPayload(poolRows.filter((pool) => pool.name.toLowerCase().includes(query) || pool.address.toLowerCase().includes(query)));
+      payload = query==="layoutqa" ? poolPayload([
+        {...poolRows[0],address:"11111111111111111111111111111116",name:"EXCEPTIONALLY-LONG-POOL-NAME / USDC",tvl:"184400",volume:"200000"},
+        {...poolRows[1],address:"11111111111111111111111111111117",name:"WIF / SOL",tvl:"0.000002",volume:"200000",change:"571.70"}
+      ]) : poolPayload(poolRows.filter((pool) => pool.name.toLowerCase().includes(query) || pool.address.toLowerCase().includes(query)));
     } else if (path.endsWith("/pools") && path.includes("/networks/solana/")) {
       payload = poolPayload(poolRows);
     } else if (path.includes("/pools/")) {
@@ -254,6 +257,37 @@ async function assertNoOverflow(page, viewport, surface) {
   if (measurements.document > viewport.width + 1 || measurements.body > viewport.width + 1) {
     throw new Error(viewport.name + " " + surface + ": horizontal overflow " + JSON.stringify(measurements));
   }
+}
+
+// Unlike document overflow, this catches elements intersecting inside a valid-width row.
+async function assertPoolRowGeometry(page, viewport, surface) {
+  if (!viewport.mobile) return;
+  const issues=await page.evaluate(()=>{
+    const issues=[];
+    const visible=el=>el&&el.getClientRects().length>0&&getComputedStyle(el).visibility!=="hidden";
+    const rect=el=>el.getBoundingClientRect();
+    const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+    const inside=(a,b)=>a.left>=b.left-1&&a.right<=b.right+1&&a.top>=b.top-1&&a.bottom<=b.bottom+1;
+    for(const row of document.querySelectorAll(".pool-table-row")){
+      if(!visible(row))continue;
+      const outer=rect(row);
+      const selectors=[".pair-avatar",".pool-identity>span:last-child",'[data-label="Liquidity"]','[data-label="24H change"]',".row-watch",".row-compare"];
+      const parts=selectors.map(name=>({name,el:row.querySelector(name)})).filter(p=>visible(p.el)).map(p=>({...p,r:rect(p.el)}));
+      for(const part of parts){
+        if(!inside(part.r,outer))issues.push(part.name+" outside row");
+        if(part.name===".row-watch"||part.name===".row-compare"){
+          if(getComputedStyle(part.el).position==="absolute")issues.push(part.name+" absolutely positioned");
+          if(part.r.width<43||part.r.height<43)issues.push(part.name+" touch target too small");
+        }
+      }
+      const tokens=[...row.querySelectorAll(".pair-avatar .token")];
+      const avatar=parts.find(p=>p.name===".pair-avatar");
+      if(avatar)for(const token of tokens)if(!inside(rect(token),avatar.r))issues.push("token outside avatar");
+      for(let i=0;i<parts.length;i++)for(let j=i+1;j<parts.length;j++)if(overlap(parts[i].r,parts[j].r))issues.push(parts[i].name+" overlaps "+parts[j].name);
+    }
+    return issues.slice(0,20);
+  });
+  if(issues.length)throw Error(viewport.name+" "+surface+": "+issues.join("; "));
 }
 
 async function openSidebarPage(page, viewport, label) {
@@ -368,6 +402,7 @@ try {
       throw new Error(viewport.name + ": live overview check failed " + JSON.stringify(overview));
     }
     await assertNoOverflow(page, viewport, "overview");
+    await assertPoolRowGeometry(page,viewport,"overview");
     if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
       await page.screenshot({ path: "artifacts/pooltrace-overview-" + viewport.name + ".png", fullPage: true });
     }
@@ -421,6 +456,7 @@ try {
         }
       }
       await assertNoOverflow(page, viewport, "pool explorer");
+      await assertPoolRowGeometry(page,viewport,"search result");
       await page.locator(".pool-identity").filter({ hasText: "WIF/SOL" }).click();
       await page.locator(".workspace-heading h1").filter({ hasText: "WIF/SOL" }).waitFor({ state: "visible" });
       await page.locator(".live-detail-chart .recharts-area").waitFor({ state: "visible" });
@@ -567,6 +603,20 @@ try {
       }
     }
 
+    if(viewport.mobile){
+      await openSidebarPage(page,viewport,"Pool Explorer");
+      await page.locator(".pool-table-row").first().waitFor({state:"visible"});
+      await assertPoolRowGeometry(page,viewport,"explorer all widths");
+      await page.getByRole("textbox",{name:"Search pools"}).fill("layoutqa");
+      await page.locator(".explorer-toolbar button[type=submit]").click();
+      const anomaly=page.locator(".explorer-anomaly-panel");
+      await anomaly.waitFor({state:"visible"});
+      await anomaly.locator("summary").click();
+      await anomaly.locator(".pool-table-row").first().waitFor({state:"visible"});
+      await assertPoolRowGeometry(page,viewport,"flagged and long-label fixtures");
+      await assertNoOverflow(page,viewport,"flagged pool layout");
+      if(viewport.name==="mobile-390")await page.screenshot({path:"artifacts/pooltrace-mobile-collision-check.png",fullPage:true});
+    }
     if (pageErrors.length) throw new Error(viewport.name + ": browser runtime errors " + pageErrors.join(" | "));
     console.log("PASS " + viewport.name + ": live dashboard renders without horizontal overflow.");
     await context.close();
