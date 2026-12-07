@@ -29,7 +29,7 @@ function ChartTooltip({ active, payload, label, valueType = "usd" }) {
   );
 }
 
-export default function DashboardCharts({ type, data = [], metric = "Price", colors = [], height = 300 }) {
+export default function DashboardCharts({ type, data = [], metric = "Price", colors = [], height = 300, onOpenPool }) {
   if (type === "volume") {
     return (
       <div className="live-chart-area live-volume-chart-area" style={{ height }}>
@@ -39,7 +39,7 @@ export default function DashboardCharts({ type, data = [], metric = "Price", col
             <XAxis type="number" tick={{ fill: "#8990ac", fontSize: 10 }} tickFormatter={formatUsd} axisLine={false} tickLine={false} />
             <YAxis type="category" dataKey="pair" tick={{ fill: "#c9cce0", fontSize: 11 }} axisLine={false} tickLine={false} interval={0} width={112} />
             <Tooltip content={<ChartTooltip />} />
-            <Bar isAnimationActive={false} dataKey="volumeUsd" name="24H volume" fill="#a855f7" radius={[0, 5, 5, 0]} />
+            <Bar isAnimationActive={false} dataKey="volumeUsd" name="24H volume" fill="#a855f7" radius={[0, 5, 5, 0]} cursor={onOpenPool?"pointer":"default"} onClick={entry=>{const pool=entry?.payload||entry;if(pool?.address)onOpenPool?.(pool)}} />
           </BarChart>
         </ResponsiveContainer>
       </div>

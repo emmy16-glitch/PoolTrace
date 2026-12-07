@@ -47,6 +47,8 @@ import {
 import { assessPoolDataQuality, buildPoolQualityReport, getRankablePools } from "./services/poolQuality.js";
 import { verifySolanaEvidence } from "./services/solanaVerification.js";
 import { loadHistory, persistHistory, recordPoolSnapshot } from "./services/liquidityHistory.js";
+import {readResearch,saveResearch,removeResearch} from "./services/savedResearch.js";
+import SavedResearch from "./SavedResearch.jsx";
 import { DexOverviewPage, MarketSignalsPage, SettingsPage, TradeActivityPage, TradeTable } from "./SecondaryPages.jsx";
 const DashboardCharts = lazy(() => import("./DashboardCharts.jsx"));
 const LiquidityRadarPage = lazy(() => import("./LiquidityRadarPage.jsx"));
@@ -353,13 +355,13 @@ function getDexSummary(pools) {
   }));
 }
 
-function DataQualityPanel({ pools, fetchedAt }) {
+function DataQualityPanel({ pools, fetchedAt, onOpenPool }) {
   const quality = useMemo(() => buildDataQuality(pools, fetchedAt), [pools, fetchedAt]);
   const freshnessLabel = formatFreshness(quality.ageMs);
   const anomalyCount = quality.poolQuality?.anomalousCount || 0;
 
   return (
-    <details className="dashboard-panel data-quality-panel">
+    <details id="home-quality" className="dashboard-panel data-quality-panel">
       <summary className="data-quality-summary">
         <span className="data-quality-summary-title">Data quality & coverage</span>
         <span>{quality.poolCount} loaded pools</span>
@@ -378,12 +380,8 @@ function DataQualityPanel({ pools, fetchedAt }) {
         </div>
         {anomalyCount > 0 && (
           <div className="quality-warning-list" role="status">
-            {quality.poolQuality.flaggedPools.filter((item) => item.isAnomalous).slice(0, 5).map((item) => (
-              <div key={item.pool.address}>
-                <strong>{item.pool.pair || "Unlabelled pool"} · {item.pool.dex || "Unknown DEX"}</strong>
-                <span>{item.flags.map((flag) => flag.title).join(" · ")}</span>
-                <small>{item.pool.address}</small>
-              </div>
+            {quality.poolQuality.flaggedPools.filter((item) => item.isAnomalous).map((item) => (
+              <button type="button" className="quality-pool-action" key={item.pool.address} onClick={()=>onOpenPool(item.pool)}><span><strong>{item.pool.pair || "Unlabelled pool"} · {item.pool.dex || "Unknown DEX"}</strong><small>{item.flags.map((flag) => flag.title).join(" · ")}</small><small>{item.pool.address}</small></span><ArrowRight size={17}/></button>
             ))}
           </div>
         )}
@@ -405,7 +403,7 @@ function DataQualityPanel({ pools, fetchedAt }) {
     </details>
   );
 }
-function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
+function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool, onNavigate, savedCount, reportCount }) {
   const rankablePools = useMemo(() => getRankablePools(pools), [pools]);
   const totals = useMemo(() => {
     const aggregate = (field) => {
@@ -435,6 +433,14 @@ function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
   return (
     <div className="page-content overview-page">
       <SourceStatus status={status} fetchedAt={fetchedAt} onRefresh={onRefresh} hasData={pools.length > 0} />
+      <section className="investigation-home" aria-labelledby="investigation-title"><h2 id="investigation-title">What would you like to investigate?</h2><p>Find a pool, understand its liquidity, verify the evidence and save what matters.</p>
+        <button type="button" className="investigation-search" onClick={()=>onNavigate("explorer")}><MagnifyingGlass size={21}/><span>Search token or pool address</span><ArrowRight size={17}/></button>
+        <div className="investigation-grid">
+          {[[Waves,"Track liquidity movements","See recent additions and withdrawals.","liquidity-radar"],[WarningCircle,"Investigate unusual activity",qualityReport.anomalousCount+" flagged pools in the loaded sample.","quality"],[ChartLineUp,"Test liquidity risk","Model hypothetical withdrawals and price impact.","stress"],[BookmarkSimple,"My saved research",savedCount+" pools · "+reportCount+" reports","watchlist"]].map(([Icon,title,copy,id])=><button className="investigation-action" type="button" key={id} onClick={()=>{if(id==="quality"){const panel=document.getElementById("home-quality");if(panel){panel.open=true;panel.scrollIntoView({block:"start"})}}else onNavigate(id)}}><Icon size={21}/><span><strong>{title}</strong><small>{copy}</small></span><ArrowRight size={17}/></button>)}
+        </div>
+      </section>
+      {pools.length>0&&<div id="home-quality-wrap"><DataQualityPanel pools={pools} fetchedAt={fetchedAt} onOpenPool={onOpenPool}/></div>}
+      <details className="progressive-panel market-summary-disclosure"><summary>Market summary <CaretDown size={16}/></summary>
       <section className="metric-grid" aria-label="Live Solana pool metrics">
         <MetricCard icon={Waves} label="Rankable reported liquidity" value={formatUsd(totals.liquidity.value)} note={totals.liquidity.count + " of " + rankablePools.length + " rankable pools report TVL"} tone="cyan" />
         <MetricCard icon={ChartLineUp} label="Rankable 24H volume" value={formatUsd(totals.volume.value)} note={totals.volume.count + " of " + rankablePools.length + " rankable pools report volume"} tone="violet" />
@@ -457,7 +463,7 @@ function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
           </div>
         </div>
       )}
-      {pools.length > 0 && <details className="progressive-panel"><summary>Data quality &amp; coverage <CaretDown size={16}/></summary><DataQualityPanel pools={pools} fetchedAt={fetchedAt} /></details>}
+      </details>
 
       {!pools.length ? (
         <article className="dashboard-panel">
@@ -483,7 +489,7 @@ function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
               <PanelHeading title="Highest 24H volume" subtitle="Rankable pools with provider-reported volume in the current response" />
               {topPools.length ? (
                 <Suspense fallback={<div className="chart-loading" role="status">Loading volume chart…</div>}>
-                  <DashboardCharts type="volume" data={topPools} height={Math.max(300, topPools.length * 44 + 12)} />
+                  <DashboardCharts type="volume" data={topPools} onOpenPool={onOpenPool} height={Math.max(300, topPools.length * 44 + 12)} />
                 </Suspense>
               ) : (
                 <EmptyState title="Volume history unavailable" description="No rankable pool currently has a provider-reported 24H volume value." />
@@ -498,7 +504,7 @@ function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
                     <button className="movement-row" type="button" key={pool.address} onClick={() => onOpenPool(pool)}>
                       <span className="movement-token tone-violet">{pool.baseSymbol.slice(0, 1) || "?"}</span>
                       <span className="movement-pair"><strong>{pool.pair}</strong><small>{pool.dex}</small></span>
-                      <strong className="movement-amount">{formatUsd(pool.volumeUsd)}</strong>
+                      <strong className="movement-amount">{formatUsd(pool.volumeUsd)}</strong><ArrowRight size={15} aria-hidden="true"/>
                     </button>
                   ))}
                 </div>
@@ -1307,7 +1313,7 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
         </div>
         <div className="pool-price-block"><span>Base token price</span><strong>{formatPrice(detail.priceUsd)}</strong><ChangePill value={detail.priceChange24h} /></div>
         <div className="detail-actions">
-          <button className={"outline-button " + (isSaved ? "saved-button" : "")} type="button" onClick={() => onToggleWatch(pool.address)}>{isSaved ? <Check size={15} /> : <Star size={15} />} {isSaved ? "Saved" : "Save pool"}</button>
+          <button className={"outline-button " + (isSaved ? "saved-button" : "")} type="button" onClick={() => onToggleWatch(pool.address)}>{isSaved ? <Check size={15} /> : <Star size={15} />} {isSaved ? "Saved to watchlist" : "Save to watchlist"}</button>
           <button className="outline-button" type="button" onClick={copyPoolAddress}>
             <Copy size={15} aria-hidden="true" /> {copyStatus === "success" ? "Address copied" : "Copy address"}
           </button>
@@ -1450,7 +1456,7 @@ function LiquidityEventsPage({ pools, onOpenPool }) {
   );
 }
 
-function WatchlistPage({ watchlist, onToggleWatch, onOpenPool, refreshToken }) {
+function WatchlistPage({ watchlist, onToggleWatch, onOpenPool, refreshToken, reports, onRemoveReport }) {
   const [savedPools, setSavedPools] = useState([]);
   const [status, setStatus] = useState("loading");
   const [refreshKey, setRefreshKey] = useState(0);
@@ -1514,7 +1520,8 @@ function WatchlistPage({ watchlist, onToggleWatch, onOpenPool, refreshToken }) {
           </>
         )}
       </article>
-      <div className="source-note"><Database size={13} /> Watchlist addresses are stored in this browser; displayed pool values are fetched again from GeckoTerminal.</div>
+      <SavedResearch reports={reports} onRemove={onRemoveReport} onOpenPool={onOpenPool}/>
+      <div className="source-note"><Database size={13} /> Watchlist addresses and research reports are stored in this browser. Pool values refresh from GeckoTerminal; saved reports remain historical.</div>
     </div>
   );
 }
@@ -1533,6 +1540,10 @@ export default function Dashboard() {
   const [selectedPool, setSelectedPool] = useState(null);
   const [watchlistNotice, setWatchlistNotice] = useState("");
   const [watchlist, setWatchlist] = useState(() => readWatchlist());
+  const [reports,setReports]=useState(()=>{try{return readResearch(window.localStorage)}catch{return []}});
+  const saveReport=async scan=>{const result=await saveResearch(window.localStorage,scan);setReports(result.reports);return result.alreadySaved;};
+  const removeReport=sha=>setReports(removeResearch(window.localStorage,sha));
+  useEffect(()=>{if(!watchlistNotice)return;const timer=setTimeout(()=>setWatchlistNotice(""),4500);return()=>clearTimeout(timer)},[watchlistNotice]);
   const [autoRefresh, setAutoRefresh] = useState(() => readStoredValue("pooltrace.autoRefresh", true));
   const [pools, setPools] = useState([]);
   const [dataStatus, setDataStatus] = useState("loading");
@@ -1628,7 +1639,7 @@ export default function Dashboard() {
   const activeNav = activePage === "pool-detail" ? "explorer" : activePage;
 
   const navigateTo = (page) => {
-    navigate(PAGE_ROUTES[page] || "/app");
+    navigate(page==="stress"?"/app/radar#stress-tools":PAGE_ROUTES[page] || "/app");
     setMobileNavOpen(false);
   };
 
@@ -1648,10 +1659,9 @@ export default function Dashboard() {
       setWatchlistNotice("Your watchlist is full. Remove a pool before adding another.");
       return;
     }
-    setWatchlist((current) => isSaved
-      ? current.filter((item) => item !== address)
-      : [...current, address]);
-    setWatchlistNotice(isSaved ? "Pool removed from your watchlist." : "Pool added to your watchlist.");
+    const next=isSaved?watchlist.filter(item=>item!==address):[...watchlist,address];
+    setWatchlist(next);
+    try{window.localStorage.setItem("pooltrace.watchlist",JSON.stringify(next));setWatchlistNotice(isSaved?"Pool removed from your watchlist.":"Saved to your watchlist.");}catch{setWatchlistNotice(isSaved?"Removed for this session only.":"Saved for this session only — browser storage unavailable.");}
   };
 
   const refreshPools = () => setRefreshKey((key) => key + 1);
@@ -1699,7 +1709,7 @@ export default function Dashboard() {
       <main className="dashboard-main" id="workspace-content">
         {watchlistNotice && (
           <div className="workspace-toast" role="status">
-            <span>{watchlistNotice}</span>
+            <span>{watchlistNotice}</span>{watchlistNotice.startsWith("Saved to")&&<button type="button" className="toast-view" onClick={()=>{setWatchlistNotice("");navigateTo("watchlist")}}>View saved</button>}
             <button type="button" aria-label="Dismiss notification" onClick={() => setWatchlistNotice("")}><X size={14} /></button>
           </div>
         )}
@@ -1715,7 +1725,7 @@ export default function Dashboard() {
           </div>
         </header>
 
-        {activePage === "overview" && <OverviewPage pools={pools} status={dataStatus} fetchedAt={fetchedAt} onRefresh={refreshPools} onOpenPool={openPool} />}
+        {activePage === "overview" && <OverviewPage pools={pools} status={dataStatus} fetchedAt={fetchedAt} onRefresh={refreshPools} onOpenPool={openPool} onNavigate={navigateTo} savedCount={watchlist.length} reportCount={reports.length} />}
         {activePage === "explorer" && <PoolExplorerPage pools={pools} status={dataStatus} fetchedAt={fetchedAt} onRefresh={refreshPools} watchlist={watchlist} onToggleWatch={toggleWatch} onOpenPool={openPool} />}
         {activePage === "pool-detail" && (currentSelectedPool
           ? <PoolDetailPage pool={currentSelectedPool} onBack={() => navigateTo("explorer")} watchlist={watchlist} onToggleWatch={toggleWatch} />
@@ -1726,11 +1736,11 @@ export default function Dashboard() {
         {activePage === "liquidity" && <LiquidityEventsPage pools={pools} onOpenPool={openPool} />}
         {activePage === "liquidity-radar" && (
           <Suspense fallback={<article className="dashboard-panel"><EmptyState title="Loading Liquidity Radar" description="Preparing cross-pool evidence tools." /></article>}>
-            <LiquidityRadarPage pools={pools} onOpenPool={openPool} dataStatus={dataStatus} fetchedAt={fetchedAt} history={history} storageAvailable={historyStorageAvailable} onClearHistory={()=>setHistory([])} />
+            <LiquidityRadarPage pools={pools} onOpenPool={openPool} dataStatus={dataStatus} fetchedAt={fetchedAt} history={history} storageAvailable={historyStorageAvailable} onClearHistory={()=>setHistory([])} onSaveResearch={saveReport} onViewSaved={()=>navigateTo("watchlist")} />
           </Suspense>
         )}
         {activePage === "watchtower" && <Suspense fallback={<article className="dashboard-panel"><EmptyState title="Loading market signals" description="Preparing provider-backed signal rules." /></article>}><MarketSignalsPage pools={pools} onOpenPool={openPool} /></Suspense>}
-        {activePage === "watchlist" && <WatchlistPage watchlist={watchlist} onToggleWatch={toggleWatch} onOpenPool={openPool} refreshToken={fetchedAt} />}
+        {activePage === "watchlist" && <WatchlistPage watchlist={watchlist} onToggleWatch={toggleWatch} onOpenPool={openPool} refreshToken={fetchedAt} reports={reports} onRemoveReport={removeReport} />}
         {activePage === "settings" && <Suspense fallback={<article className="dashboard-panel"><EmptyState title="Loading settings" description="Preparing workspace settings." /></article>}><SettingsPage autoRefresh={autoRefresh} onToggleAutoRefresh={() => setAutoRefresh((value) => !value)} watchlistCount={watchlist.length} onClearWatchlist={() => setWatchlist([])} fetchedAt={fetchedAt} /></Suspense>}
       </main>
       <nav className="mobile-primary-nav" aria-label="Quick navigation">

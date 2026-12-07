@@ -90,8 +90,11 @@ function SolanaTransactionVerification({ signature }) {
   );
 }
 
-function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history, storageAvailable, onClearHistory }) {
+function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history, storageAvailable, onClearHistory, onSaveResearch, onViewSaved }) {
   const [scanData, setScanData] = useState(null);
+  const [saveState,setSaveState]=useState("idle");
+  const [saveError,setSaveError]=useState("");
+  const saveResult=async()=>{setSaveState("saving");setSaveError("");try{await onSaveResearch(scanData);setSaveState("saved")}catch(e){setSaveState("error");setSaveError(e.message||"Could not save research.")}};
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState(null);
   const [eventFilter, setEventFilter] = useState("all");
@@ -126,6 +129,8 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history,
     const controller = new AbortController();
     controllerRef.current = controller;
     setStatus("loading");
+    setSaveState("idle");
+    setSaveError("");
     setError(null);
     setEventFilter("all");
 
@@ -278,6 +283,7 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history,
             <span>{new Date(scanData.completedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
           </div>
 
+          <div className="research-save-bar"><div><strong>Keep this investigation</strong><small>Save a historical evidence report in this browser.</small></div><button type="button" className="primary-button" disabled={saveState==="saving"||saveState==="saved"} onClick={saveResult}>{saveState==="saved"?"Saved to research":saveState==="saving"?"Saving…":"Save research"}</button>{saveState==="saved"&&<button type="button" className="outline-button" onClick={onViewSaved}>View saved research <ArrowRight size={14}/></button>}{saveError&&<p role="alert">{saveError}</p>}</div>
           {intelligence.failedPoolCount > 0 && (
             <p className="inline-error" role="status">
               {intelligence.failedPoolCount} pool request(s) failed. Successful pool results remain visible; inspect the per-pool status below.

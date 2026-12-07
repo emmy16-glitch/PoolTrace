@@ -1,0 +1,5 @@
+import test from "node:test";import assert from "node:assert/strict";import {webcrypto} from "node:crypto";import {readResearch,saveResearch,removeResearch,parseReport} from "../src/services/savedResearch.js";
+const storage=()=>{const map=new Map();return {getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)}};
+const scan={completedAt:"2026-12-07T12:00:00Z",selectedPoolCount:1,scannedPoolCount:1,scans:[{status:"success",pool:{address:"pool",pair:"SOL/USDC"},events:[{kind:"add",txHash:"tx"}]}]};
+test("save, deduplicate, reopen and remove evidence",async()=>{const s=storage();const a=await saveResearch(s,scan,webcrypto);assert.equal(a.reports.length,1);assert.equal(parseReport(readResearch(s)[0]).scans[0].events[0].txHash,"tx");assert.equal((await saveResearch(s,scan,webcrypto)).alreadySaved,true);assert.equal(removeResearch(s,a.reports[0].sha256).length,0)});
+test("failed scan or blocked storage does not claim saved",async()=>{await assert.rejects(saveResearch(storage(),{scans:[]},webcrypto));await assert.rejects(saveResearch({getItem:()=>null,setItem:()=>{throw Error("denied")}},scan,webcrypto),/denied/)});

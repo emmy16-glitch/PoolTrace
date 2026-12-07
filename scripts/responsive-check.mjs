@@ -392,6 +392,8 @@ try {
       throw new Error(viewport.name + ": grouped workspace navigation is incomplete.");
     }
 
+    await page.getByRole("heading",{name:"What would you like to investigate?"}).waitFor({state:"visible"});
+    await page.locator(".market-summary-disclosure>summary").click();
     const overview = await page.evaluate(() => {
       const chartLabels = [...document.querySelectorAll(".live-chart-area .recharts-yAxis .recharts-cartesian-axis-tick-value")]
         .map((node) => {
@@ -544,6 +546,8 @@ try {
       if (await page.locator(".radar-event-row").count() !== 2) {
         throw new Error(viewport.name + ": cross-pool event evidence list did not render both pool events.");
       }
+      await page.getByRole("button",{name:"Save research",exact:true}).click();
+      await page.getByRole("button",{name:"Saved to research",exact:true}).waitFor({state:"visible"});
       const exportButton = page.getByRole("button", { name: "Export evidence CSV" });
       if (await exportButton.count() !== 1 || await exportButton.isDisabled()) {
         throw new Error(viewport.name + ": auditable liquidity evidence export is not available.");
@@ -592,6 +596,10 @@ try {
         await page.locator(".row-watch").first().click();
       }
       await openSidebarPage(page, viewport, "Watchlist");
+      await page.getByRole("heading",{name:"Saved research"}).waitFor({state:"visible"});
+      await page.getByRole("button",{name:/Liquidity scan/}).waitFor({state:"visible"});
+      await page.getByRole("button",{name:/Liquidity scan/}).click();
+      await page.getByRole("button",{name:"Export JSON"}).waitFor({state:"visible"});
       if (viewport.name === "desktop-1536") {
         await page.locator(".pool-table-row").first().waitFor({ state: "visible" });
       } else {
@@ -627,7 +635,7 @@ try {
       await page.locator(".explorer-toolbar button[type=submit]").click();
       const anomaly=page.locator(".explorer-anomaly-panel");
       await anomaly.waitFor({state:"visible"});
-      await page.getByText("EXCEPTIONALLY-LONG-POOL-NAME/USDC",{exact:true}).waitFor({state:"visible"});
+      await page.getByRole("button",{name:"Open EXCEPTIONALLY-LONG-POOL-NAME/USDC pool details",exact:true}).waitFor({state:"visible"});
       await anomaly.locator("summary").click();
       await anomaly.locator(".pool-table-row").first().waitFor({state:"visible"});
       await assertPoolRowGeometry(page,viewport,"flagged and long-label fixtures");
