@@ -1538,6 +1538,7 @@ export default function Dashboard() {
   }, [location.pathname]);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [selectedPool, setSelectedPool] = useState(null);
+  const [detailError,setDetailError]=useState(false);
   const [watchlistNotice, setWatchlistNotice] = useState("");
   const [watchlist, setWatchlist] = useState(() => readWatchlist());
   const [reports,setReports]=useState(()=>{try{return readResearch(window.localStorage)}catch{return []}});
@@ -1621,12 +1622,13 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (!routePoolAddress || currentSelectedPool) return undefined;
+    setDetailError(false);
     const controller = new AbortController();
     fetchSolanaPoolDetails(routePoolAddress, { signal: controller.signal })
       .then((pool) => {
         if (!controller.signal.aborted) setSelectedPool(pool);
       })
-      .catch(() => {});
+      .catch(()=>{if(!controller.signal.aborted)setDetailError(true)});
     return () => controller.abort();
   }, [routePoolAddress, currentSelectedPool]);
 
@@ -1644,7 +1646,7 @@ export default function Dashboard() {
   };
 
   const openPool = (pool) => {
-    setSelectedPool(pool);
+    setSelectedPool(pool.pair ? pool : null);
     navigate("/app/pools/" + encodeURIComponent(pool.address));
     setMobileNavOpen(false);
   };
@@ -1729,7 +1731,7 @@ export default function Dashboard() {
         {activePage === "explorer" && <PoolExplorerPage pools={pools} status={dataStatus} fetchedAt={fetchedAt} onRefresh={refreshPools} watchlist={watchlist} onToggleWatch={toggleWatch} onOpenPool={openPool} />}
         {activePage === "pool-detail" && (currentSelectedPool
           ? <PoolDetailPage pool={currentSelectedPool} onBack={() => navigateTo("explorer")} watchlist={watchlist} onToggleWatch={toggleWatch} />
-          : <article className="dashboard-panel"><EmptyState title="Loading pool details" description="Fetching the requested Solana pool from the provider." /></article>
+          : <article className="dashboard-panel"><EmptyState title={detailError?"Pool details unavailable":"Loading pool details"} description={detailError?"The provider did not return this pool. Your saved evidence remains available.":"Fetching the requested Solana pool from the provider."} action={detailError?"Back to Explore":null} onAction={()=>navigateTo("explorer")} /></article>
         )}
         {activePage === "radar" && <Suspense fallback={<article className="dashboard-panel"><EmptyState title="Loading DEX overview" description="Preparing the loaded DEX breakdown." /></article>}><DexOverviewPage pools={pools} /></Suspense>}
         {activePage === "trades" && <Suspense fallback={<article className="dashboard-panel"><EmptyState title="Loading trade activity" description="Preparing the selected pool trade feed." /></article>}><TradeActivityPage pools={pools} /></Suspense>}

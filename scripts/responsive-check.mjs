@@ -394,6 +394,7 @@ try {
 
     await page.getByRole("heading",{name:"What would you like to investigate?"}).waitFor({state:"visible"});
     await page.locator(".market-summary-disclosure>summary").click();
+    await page.locator(".live-chart-area .recharts-bar-rectangle").first().waitFor({state:"visible"});
     const overview = await page.evaluate(() => {
       const chartLabels = [...document.querySelectorAll(".live-chart-area .recharts-yAxis .recharts-cartesian-axis-tick-value")]
         .map((node) => {
