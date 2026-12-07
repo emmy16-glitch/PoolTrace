@@ -1241,6 +1241,20 @@
   font-size: 10px;
 }
 
+.detail-error-actions {
+  display: flex;
+  justify-content: center;
+  padding-bottom: 18px;
+}
+
+.radar-failed-pages {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  color: #f0b429;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .pool-detail-page {
   gap: 14px;
 }
