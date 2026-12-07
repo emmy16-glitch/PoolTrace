@@ -494,6 +494,16 @@ try {
           throw new Error("Liquidity evidence export did not produce a CSV file.");
         }
       }
+      await page.getByRole("heading", { name: "Liquidity stress lab" }).waitFor({ state: "visible" });
+      await page.getByLabel("Hypothetical order (USD)").fill("2000");
+      await page.getByLabel("Liquidity withdrawn (%)").fill("75");
+      await page.getByText("Stressed modeled impact").waitFor({ state: "visible" });
+      const receiptButton = page.getByRole("button", { name: "Export evidence receipt" });
+      if (await receiptButton.isDisabled()) throw new Error("Successful scan receipt unavailable");
+      if (viewport.name === "desktop-1536") {
+        const [receipt] = await Promise.all([page.waitForEvent("download"), receiptButton.click()]);
+        if (!receipt.suggestedFilename().endsWith(".json")) throw new Error("Receipt export failed");
+      }
       await assertNoOverflow(page, viewport, "liquidity radar");
       if (viewport.name === "mobile-390") {
         await page.screenshot({ path: "artifacts/pooltrace-liquidity-radar-mobile-390.png", fullPage: true });

@@ -171,3 +171,10 @@ Freshness policy: stale fallback is limited to the top-pool list, search results
 - Vercel has a sensitive COINGECKO_API_KEY configured for Production and a branch-scoped Preview environment; the key is read only by the serverless route and is never exposed to the browser. The route auto-detects Demo versus Pro credentials, and liquidity events require Analyst or higher.
 
 The Liquidity Radar, provider safeguards, responsive UI and accessibility changes were merged into main on 5 December 2026 and deployed to the Production Vercel project. The production deployment is marked READY at https://pooltrace.vercel.app. The repository's automated build, API tests and responsive UI checks passed for the merge commit. A live successful CoinGecko liquidity-events request is still required to confirm the configured production key's current plan entitlement and provider access.
+
+## Liquidity stress lab and reproducible receipts (integration upgrade)
+
+- Radar now models hypothetical proportional liquidity withdrawal and order size from a rankable provider pool snapshot. The balanced constant-product proxy uses half of reported TVL as each side's USD reserve; modeled average execution impact is order/(reserve+order). This excludes fees, routing, dynamic and concentrated liquidity, and is not a live quote or risk verdict.
+- The lab labels snapshot freshness and refuses invalid/missing liquidity or scenario inputs. No new provider calls or wallet privileges are needed.
+- A successful Radar scan can be exported as a JSON evidence receipt containing coverage, source, timestamp, transaction references and SHA-256 of the exact UTF-8 payloadJson string. Recompute the digest against an independently trusted hash to detect changes. This is not a signature, on-chain timestamp or proof of source accuracy.
+- New unit and responsive checks cover scenario calculations, input rejection, evidence hashing and export.

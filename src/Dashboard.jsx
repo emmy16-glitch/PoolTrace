@@ -1711,7 +1711,7 @@ export default function Dashboard() {
         {activePage === "liquidity" && <LiquidityEventsPage pools={pools} onOpenPool={openPool} />}
         {activePage === "liquidity-radar" && (
           <Suspense fallback={<article className="dashboard-panel"><EmptyState title="Loading Liquidity Radar" description="Preparing cross-pool evidence tools." /></article>}>
-            <LiquidityRadarPage pools={pools} onOpenPool={openPool} />
+            <LiquidityRadarPage pools={pools} onOpenPool={openPool} dataStatus={dataStatus} fetchedAt={fetchedAt} />
           </Suspense>
         )}
         {activePage === "watchtower" && <Suspense fallback={<article className="dashboard-panel"><EmptyState title="Loading market signals" description="Preparing provider-backed signal rules." /></article>}><MarketSignalsPage pools={pools} onOpenPool={openPool} /></Suspense>}

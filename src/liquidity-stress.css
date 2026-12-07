@@ -1,0 +1,11 @@
+.stress-panel { min-width: 0; }
+.stress-note,.stress-receipt p { font-size: .85rem; line-height: 1.6; opacity: .85; overflow-wrap: anywhere; }
+.stress-fields,.stress-results { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,190px),1fr)); gap: 12px; margin: 16px 0; }
+.stress-fields label { display: grid; gap: 6px; min-width: 0; font-size: .85rem; }
+.stress-fields input,.stress-fields select { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; border: 1px solid #596078; background: #11182b; color: #f2f5ff; border-radius: 8px; padding: 10px; font: inherit; }
+.stress-results > div { display: grid; gap: 8px; padding: 12px; border: 1px solid #485169; border-radius: 10px; min-width: 0; overflow-wrap: anywhere; }
+.stress-results span { font-size: .8rem; opacity: .85; }
+.stress-results strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.stress-receipt { border-top: 1px solid #485169; padding-top: 14px; margin-top: 16px; }
+.stress-digest { overflow-wrap: anywhere; }
+.stress-receipt button:disabled { opacity: .55; cursor: not-allowed; }

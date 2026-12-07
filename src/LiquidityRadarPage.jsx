@@ -11,6 +11,7 @@ import {
   Waves
 } from "@phosphor-icons/react";
 import { formatUsd } from "./services/geckoTerminal.js";
+import LiquidityStressPanel from "./LiquidityStressPanel.jsx";
 import { getRankablePools } from "./services/poolQuality.js";
 import {
   buildLiquidityIntelligence,
@@ -88,7 +89,7 @@ function SolanaTransactionVerification({ signature }) {
   );
 }
 
-function LiquidityRadarPage({ pools, onOpenPool }) {
+function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt }) {
   const [scanData, setScanData] = useState(null);
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState(null);
@@ -226,6 +227,8 @@ function LiquidityRadarPage({ pools, onOpenPool }) {
           It does not represent every Solana pool or a complete historical event ledger.
         </div>
       </article>
+
+      <LiquidityStressPanel pools={pools} dataStatus={dataStatus} fetchedAt={fetchedAt} scanData={status === "ready" ? scanData : null} />
 
       {!pools.length ? (
         <article className="dashboard-panel">
