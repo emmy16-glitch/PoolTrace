@@ -12,6 +12,7 @@ import {
 } from "@phosphor-icons/react";
 import { formatUsd } from "./services/geckoTerminal.js";
 import LiquidityStressPanel from "./LiquidityStressPanel.jsx";
+import LiquidityHistoryPanel from "./LiquidityHistoryPanel.jsx";
 import { getRankablePools } from "./services/poolQuality.js";
 import {
   buildLiquidityIntelligence,
@@ -89,7 +90,7 @@ function SolanaTransactionVerification({ signature }) {
   );
 }
 
-function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt }) {
+function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history, storageAvailable, onClearHistory }) {
   const [scanData, setScanData] = useState(null);
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState(null);
@@ -229,6 +230,7 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt }) {
       </article>
 
       <LiquidityStressPanel pools={pools} dataStatus={dataStatus} fetchedAt={fetchedAt} scanData={status === "ready" ? scanData : null} />
+      <LiquidityHistoryPanel history={history} storageAvailable={storageAvailable} onClearHistory={onClearHistory} />
 
       {!pools.length ? (
         <article className="dashboard-panel">

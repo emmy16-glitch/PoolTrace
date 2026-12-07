@@ -1,4 +1,4 @@
-import { isValidSolanaAddress } from "../../src/services/solanaAddress.js";
+import { isValidSolanaAddress } from "../src/services/solanaAddress.js";
 
 const GECKO_TERMINAL_BASE_URL = "https://api.geckoterminal.com/api/v2";
 

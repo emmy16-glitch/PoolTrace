@@ -7,6 +7,10 @@
   },
   "rewrites": [
     {
+      "source": "/api/gecko/:path*",
+      "destination": "/api/gecko-proxy?path=:path*"
+    },
+    {
       "source": "/app",
       "destination": "/index.html"
     },

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import geckoProxyHandler, { resetGeckoProxyStateForTests } from "../api/gecko/[...path].js";
+import geckoProxyHandler, { resetGeckoProxyStateForTests } from "../api/gecko-proxy.js";
 
 const VALID_ADDRESS = "So11111111111111111111111111111111111111112";
 const originalFetch = global.fetch;
@@ -144,4 +144,11 @@ test("exposes the Solana DEX list and paginated pools for one DEX", async () => 
   assert.equal(requested[1].pathname, "/api/v2/networks/solana/dexes/meteora_damm_v2/pools");
   assert.equal(requested[1].searchParams.get("page"), "4");
   assert.equal(requested[1].searchParams.get("sort"), "h24_volume_usd_desc");
+});
+
+test("accepts a slash-delimited rewrite path without exposing arbitrary upstream URLs", async () => {
+  let calls=0;
+  global.fetch=async url=>{calls++;assert.equal(new URL(url).pathname,"/api/v2/networks/solana/pools");return jsonResponse(200,{data:[]});};
+  const ok=createResponse();await geckoProxyHandler(request("networks/solana/pools"),ok);assert.equal(ok.statusCode,200);
+  const blocked=createResponse();await geckoProxyHandler(request("https://example.com/private"),blocked);assert.equal(blocked.statusCode,404);assert.equal(calls,1);
 });

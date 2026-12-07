@@ -167,8 +167,8 @@ function waitForRetry(milliseconds, signal) {
   });
 }
 
-function rememberResponse(path, data, savedAt) {
-  responseCache.set(path, { data, savedAt });
+function rememberResponse(path, data, savedAt, providerFetchedAt) {
+  responseCache.set(path, { data, savedAt, providerFetchedAt });
   while (responseCache.size > MAX_CACHE_ENTRIES) {
     let oldestKey = null;
     let oldestTime = Infinity;
@@ -189,7 +189,8 @@ async function requestJson(path, { signal, allowStale = true } = {}) {
   if (cached && cacheAge < CACHE_TTL_MS) {
     return {
       payload: cached.data,
-      fetchedAt: new Date(cached.savedAt).toISOString(),
+      fetchedAt: cached.providerFetchedAt || new Date(cached.savedAt).toISOString(),
+      providerFetchedAt: cached.providerFetchedAt || null,
       cached: true,
       stale: false
     };
@@ -226,10 +227,13 @@ async function requestJson(path, { signal, allowStale = true } = {}) {
 
       const data = await response.json();
       const savedAt = Date.now();
-      rememberResponse(path, data, savedAt);
+      const upstreamTime = Date.parse(response.headers.get("X-Data-Fetched-At") || "");
+      const providerFetchedAt = Number.isFinite(upstreamTime) && upstreamTime <= savedAt + 60_000 ? new Date(upstreamTime).toISOString() : null;
+      rememberResponse(path, data, savedAt, providerFetchedAt);
       return {
         payload: data,
-        fetchedAt: new Date(savedAt).toISOString(),
+        fetchedAt: providerFetchedAt || new Date(savedAt).toISOString(),
+        providerFetchedAt,
         cached: false,
         stale: false
       };
@@ -251,7 +255,8 @@ async function requestJson(path, { signal, allowStale = true } = {}) {
   if (allowStale && cached && canUseStaleCache && Date.now() - cached.savedAt <= STALE_CACHE_TTL_MS) {
     return {
       payload: cached.data,
-      fetchedAt: new Date(cached.savedAt).toISOString(),
+      fetchedAt: cached.providerFetchedAt || new Date(cached.savedAt).toISOString(),
+      providerFetchedAt: cached.providerFetchedAt || null,
       cached: true,
       stale: true,
       refreshError: lastError?.message || "The provider could not refresh this response."
@@ -268,10 +273,11 @@ export async function fetchSolanaPools({ signal, page = 1, query = "" } = {}) {
     : "/networks/" + NETWORK +
       "/pools?include=base_token,quote_token,dex&sort=h24_volume_usd_desc&page=" + page;
 
-  const { payload, fetchedAt, cached, stale, refreshError } = await requestJson(path, { signal });
+  const { payload, fetchedAt, providerFetchedAt, cached, stale, refreshError } = await requestJson(path, { signal });
   return {
     pools: mapPools(payload),
     fetchedAt,
+    providerFetchedAt,
     cached,
     stale,
     refreshError: refreshError || null,

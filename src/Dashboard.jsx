@@ -46,6 +46,7 @@ import {
 } from "./services/marketSignals.js";
 import { assessPoolDataQuality, buildPoolQualityReport, getRankablePools } from "./services/poolQuality.js";
 import { verifySolanaEvidence } from "./services/solanaVerification.js";
+import { loadHistory, persistHistory, recordPoolSnapshot } from "./services/liquidityHistory.js";
 import { DexOverviewPage, MarketSignalsPage, SettingsPage, TradeActivityPage, TradeTable } from "./SecondaryPages.jsx";
 const DashboardCharts = lazy(() => import("./DashboardCharts.jsx"));
 const LiquidityRadarPage = lazy(() => import("./LiquidityRadarPage.jsx"));
@@ -1532,7 +1533,10 @@ export default function Dashboard() {
   const [dataStatus, setDataStatus] = useState("loading");
   const [fetchedAt, setFetchedAt] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [history,setHistory] = useState(() => { try { return loadHistory(window.localStorage); } catch { return []; } });
+  const [historyStorageAvailable,setHistoryStorageAvailable] = useState(true);
   const refreshInFlightRef = useRef(false);
+  useEffect(() => { try { setHistoryStorageAvailable(persistHistory(window.localStorage,history)); } catch { setHistoryStorageAvailable(false); } },[history]);
 
   useEffect(() => {
     try {
@@ -1557,7 +1561,9 @@ export default function Dashboard() {
     setDataStatus("loading");
     fetchSolanaPools({ signal: controller.signal })
       .then((result) => {
+        if(controller.signal.aborted)return;
         setPools(result.pools);
+        if(!result.stale && result.providerFetchedAt) setHistory(previous=>recordPoolSnapshot(previous,result.pools,result.providerFetchedAt));
         setFetchedAt(result.fetchedAt);
         setDataStatus(result.stale ? "stale" : result.pools.length ? "ready" : "empty");
       })
@@ -1711,7 +1717,7 @@ export default function Dashboard() {
         {activePage === "liquidity" && <LiquidityEventsPage pools={pools} onOpenPool={openPool} />}
         {activePage === "liquidity-radar" && (
           <Suspense fallback={<article className="dashboard-panel"><EmptyState title="Loading Liquidity Radar" description="Preparing cross-pool evidence tools." /></article>}>
-            <LiquidityRadarPage pools={pools} onOpenPool={openPool} dataStatus={dataStatus} fetchedAt={fetchedAt} />
+            <LiquidityRadarPage pools={pools} onOpenPool={openPool} dataStatus={dataStatus} fetchedAt={fetchedAt} history={history} storageAvailable={historyStorageAvailable} onClearHistory={()=>setHistory([])} />
           </Suspense>
         )}
         {activePage === "watchtower" && <Suspense fallback={<article className="dashboard-panel"><EmptyState title="Loading market signals" description="Preparing provider-backed signal rules." /></article>}><MarketSignalsPage pools={pools} onOpenPool={openPool} /></Suspense>}

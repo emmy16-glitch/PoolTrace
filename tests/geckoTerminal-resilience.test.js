@@ -143,3 +143,5 @@ test("rejects invalid DEX identifiers before making a request", async () => {
   await assert.rejects(() => fetchSolanaPoolsByDex("../pools"));
   assert.equal(calls, 0);
 });
+
+test("preserves original proxy timestamp through client cache",async()=>{const stamp=new Date(Date.now()-30000).toISOString();global.fetch=async()=>jsonResponse(200,{data:[],included:[]},{"X-Data-Fetched-At":stamp});const first=await fetchSolanaPools({page:899});const second=await fetchSolanaPools({page:899});assert.equal(first.providerFetchedAt,stamp);assert.equal(second.fetchedAt,stamp);assert.equal(second.providerFetchedAt,stamp);});

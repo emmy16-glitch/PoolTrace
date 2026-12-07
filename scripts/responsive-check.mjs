@@ -220,6 +220,7 @@ async function mockGeckoTerminal(page) {
     await route.fulfill({
       status: 200,
       contentType: "application/json",
+      headers: {"X-Data-Fetched-At":new Date(Date.now()-1000).toISOString()},
       body: JSON.stringify(payload)
     });
   });
@@ -504,6 +505,11 @@ try {
         const [receipt] = await Promise.all([page.waitForEvent("download"), receiptButton.click()]);
         if (!receipt.suggestedFilename().endsWith(".json")) throw new Error("Receipt export failed");
       }
+      await page.getByRole("heading",{name:"Liquidity history & alerts"}).waitFor({state:"visible"});
+      await page.getByRole("heading",{name:"LP position planner"}).waitFor({state:"visible"});
+      await page.getByLabel("TVL decline threshold").selectOption("10");
+      await page.getByLabel("Relative asset price change (%)").fill("100");
+      await page.getByText("Impermanent loss before fees").waitFor({state:"visible"});
       await assertNoOverflow(page, viewport, "liquidity radar");
       if (viewport.name === "mobile-390") {
         await page.screenshot({ path: "artifacts/pooltrace-liquidity-radar-mobile-390.png", fullPage: true });

@@ -178,3 +178,9 @@ The Liquidity Radar, provider safeguards, responsive UI and accessibility change
 - The lab labels snapshot freshness and refuses invalid/missing liquidity or scenario inputs. No new provider calls or wallet privileges are needed.
 - A successful Radar scan can be exported as a JSON evidence receipt containing coverage, source, timestamp, transaction references and SHA-256 of the exact UTF-8 payloadJson string. Recompute the digest against an independently trusted hash to detect changes. This is not a signature, on-chain timestamp or proof of source accuracy.
 - New unit and responsive checks cover scenario calculations, input rejection, evidence hashing and export.
+
+## Historical monitoring and LP planning (integration upgrade)
+
+- The GeckoTerminal catch-all is replaced with an explicit `/api/gecko-proxy` function and a narrow `/api/gecko/:path*` rewrite, retaining the same upstream allowlist, validation, budgets and caching. Existing browser API URLs stay unchanged. The protected CoinGecko events route is unchanged.
+- The browser preserves the proxy's original `X-Data-Fetched-At` instead of assigning a new timestamp on cached replies. The local history records only fresh, timestamped, rankable top-pool observations while the workspace is open. Limits: 40 pools per response, five-minute minimum interval per pool, 2,400 records, 30 days. This is not a continuous data service, historical backfill or complete Solana history. TVL changes may reflect price changes rather than LP actions. Alert threshold crossings are computed from retained observations, not push notifications.
+- LP planner compares an idealized balanced full-range constant-product LP with holding both assets, using relative price change and user-entered fees. It does not quote protocol-specific positions or predict fees or returns.
