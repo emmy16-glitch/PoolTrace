@@ -49,7 +49,14 @@ import { verifySolanaEvidence } from "./services/solanaVerification.js";
 import { loadHistory, persistHistory, recordPoolSnapshot } from "./services/liquidityHistory.js";
 import {readResearch,saveResearch,removeResearch} from "./services/savedResearch.js";
 import SavedResearch from "./SavedResearch.jsx";
-import { DexOverviewPage, MarketSignalsPage, SettingsPage, TradeActivityPage, TradeTable } from "./SecondaryPages.jsx";
+// Secondary pages are lazy-loaded (PR #7's split, lost in the PR #8 merge):
+// the workspace shell and Overview load without pulling in the DEX,
+// trades, signals, settings and trade-table code up front.
+const DexOverviewPage = lazy(() => import("./SecondaryPages.jsx").then((module) => ({ default: module.DexOverviewPage })));
+const MarketSignalsPage = lazy(() => import("./SecondaryPages.jsx").then((module) => ({ default: module.MarketSignalsPage })));
+const SettingsPage = lazy(() => import("./SecondaryPages.jsx").then((module) => ({ default: module.SettingsPage })));
+const TradeActivityPage = lazy(() => import("./SecondaryPages.jsx").then((module) => ({ default: module.TradeActivityPage })));
+const TradeTable = lazy(() => import("./SecondaryPages.jsx").then((module) => ({ default: module.TradeTable })));
 const DashboardCharts = lazy(() => import("./DashboardCharts.jsx"));
 const LiquidityRadarPage = lazy(() => import("./LiquidityRadarPage.jsx"));
 
@@ -398,7 +405,7 @@ function DataQualityPanel({ pools, fetchedAt, onOpenPool }) {
             </div>
           ))}
         </div>
-        <p className="data-quality-footnote">Coverage measures whether a provider field is present, not whether a pool is safe or tradable. Anomalous records remain inspectable but are excluded from headline rankings and market signals.</p>
+        <p className="data-quality-footnote">Coverage measures whether a provider field is present, not whether a pool is safe or tradable. Anomalous records remain inspectable but are excluded from headline rankings and market signals. Net trading flow is not reported by the provider for this dataset, so it is not shown as a coverage metric.</p>
       </div>
     </details>
   );
@@ -611,7 +618,6 @@ function ComparePoolsPanel({ pools, onClear, onOpenPool }) {
     },
     { label: "Base-token price", value: (pool) => formatPrice(pool.priceUsd) },
     { label: "24H price change", value: (pool) => formatPercent(pool.priceChange24h) },
-    { label: "Net trading flow", value: (pool) => formatUsd(pool.netBuyVolumeUsd) },
     { label: "24H transactions", value: (pool) => Number.isFinite(pool.transactions24h) ? pool.transactions24h.toLocaleString("en-US") : "—" },
     { label: "Market cap", value: (pool) => formatUsd(pool.marketCapUsd) },
     { label: "FDV", value: (pool) => formatUsd(pool.fdvUsd) },
@@ -1367,7 +1373,6 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
                 <div><span>Liquidity (TVL)</span><strong>{formatUsd(detail.liquidityUsd)}</strong></div>
                 <div><span>24H volume</span><strong>{formatUsd(detail.volumeUsd)}</strong></div>
                 <div><span>24H transactions</span><strong>{detail.transactions24h?.toLocaleString() ?? "—"}</strong></div>
-                <div><span>Net buy volume</span><strong>{formatUsd(detail.netBuyVolumeUsd)}</strong></div>
                 <div><span>Pool age</span><strong>{formatAge(detail.poolCreatedAt)}</strong></div>
                 <div><span>Pool address</span><strong className="address-value">{detail.address}</strong></div>
               </div>
@@ -1539,6 +1544,8 @@ export default function Dashboard() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [selectedPool, setSelectedPool] = useState(null);
   const [detailError,setDetailError]=useState(false);
+  const [detailErrorMessage,setDetailErrorMessage]=useState("");
+  const [detailRetryKey,setDetailRetryKey]=useState(0);
   const [watchlistNotice, setWatchlistNotice] = useState("");
   const [watchlist, setWatchlist] = useState(() => readWatchlist());
   const [reports,setReports]=useState(()=>{try{return readResearch(window.localStorage)}catch{return []}});
@@ -1620,17 +1627,68 @@ export default function Dashboard() {
       (selectedPool?.address === routePoolAddress ? selectedPool : null)
     : null;
 
+  // A deep-linked pool is not necessarily in the loaded top-20 list (Radar
+  // pools come from DEX pagination), so fetch it by address on direct load
+  // or refresh. A single transient provider failure used to latch the
+  // "Pool details unavailable" error permanently, with no retry: the effect
+  // never re-ran because its inputs had not changed.
+  useEffect(() => {
+    setDetailError(false);
+    setDetailErrorMessage("");
+    setSelectedPool((previous) => (previous && previous.address !== routePoolAddress ? null : previous));
+  }, [routePoolAddress]);
+
   useEffect(() => {
     if (!routePoolAddress || currentSelectedPool) return undefined;
     setDetailError(false);
+    setDetailErrorMessage("");
     const controller = new AbortController();
-    fetchSolanaPoolDetails(routePoolAddress, { signal: controller.signal })
-      .then((pool) => {
-        if (!controller.signal.aborted) setSelectedPool(pool);
-      })
-      .catch(()=>{if(!controller.signal.aborted)setDetailError(true)});
+    const isTransient = (error) => !Number.isFinite(error?.status) || error.status === 429 || error.status >= 500;
+    const wait = (milliseconds) => new Promise((resolve, reject) => {
+      const timer = setTimeout(resolve, milliseconds);
+      controller.signal.addEventListener("abort", () => {
+        clearTimeout(timer);
+        const aborted = new Error("The request was aborted.");
+        aborted.name = "AbortError";
+        reject(aborted);
+      }, { once: true });
+    });
+    (async () => {
+      let lastError = null;
+      for (let attempt = 0; attempt <= 1; attempt += 1) {
+        if (controller.signal.aborted) return;
+        try {
+          const pool = await fetchSolanaPoolDetails(routePoolAddress, { signal: controller.signal });
+          if (!controller.signal.aborted) setSelectedPool(pool);
+          return;
+        } catch (error) {
+          if (error?.name === "AbortError" || controller.signal.aborted) return;
+          lastError = error;
+          // Fallback: the multi-pool endpoint sometimes returns a pool the
+          // single-pool endpoint rejects, and vice versa.
+          try {
+            const multi = await fetchSolanaPoolsByAddresses([routePoolAddress], { signal: controller.signal });
+            const pool = multi.pools?.[0];
+            if (pool) {
+              if (!controller.signal.aborted) setSelectedPool(pool);
+              return;
+            }
+          } catch (fallbackError) {
+            if (fallbackError?.name === "AbortError" || controller.signal.aborted) return;
+            lastError = fallbackError;
+          }
+          if (attempt === 0 && isTransient(lastError)) {
+            try { await wait(800); } catch { return; }
+          }
+        }
+      }
+      if (!controller.signal.aborted) {
+        setDetailErrorMessage(lastError?.message || "The provider did not return this pool.");
+        setDetailError(true);
+      }
+    })();
     return () => controller.abort();
-  }, [routePoolAddress, currentSelectedPool]);
+  }, [routePoolAddress, currentSelectedPool, detailRetryKey]);
 
   useEffect(() => {
     if (!routePage) navigate("/app", { replace: true });
@@ -1731,7 +1789,9 @@ export default function Dashboard() {
         {activePage === "explorer" && <PoolExplorerPage pools={pools} status={dataStatus} fetchedAt={fetchedAt} onRefresh={refreshPools} watchlist={watchlist} onToggleWatch={toggleWatch} onOpenPool={openPool} />}
         {activePage === "pool-detail" && (currentSelectedPool
           ? <PoolDetailPage pool={currentSelectedPool} onBack={() => navigateTo("explorer")} watchlist={watchlist} onToggleWatch={toggleWatch} />
-          : <article className="dashboard-panel"><EmptyState title={detailError?"Pool details unavailable":"Loading pool details"} description={detailError?"The provider did not return this pool. Your saved evidence remains available.":"Fetching the requested Solana pool from the provider."} action={detailError?"Back to Explore":null} onAction={()=>navigateTo("explorer")} /></article>
+          : detailError
+            ? <article className="dashboard-panel"><EmptyState title="Pool details unavailable" description={detailErrorMessage + " Your saved evidence remains available."} action="Try again" onAction={() => { setDetailError(false); setDetailRetryKey((value) => value + 1); }} icon={WarningCircle} /><div className="detail-error-actions"><button className="outline-button" type="button" onClick={() => navigateTo("explorer")}>Back to Explore</button></div></article>
+            : <article className="dashboard-panel"><EmptyState title="Loading pool details" description="Fetching the requested Solana pool from the provider." /></article>
         )}
         {activePage === "radar" && <Suspense fallback={<article className="dashboard-panel"><EmptyState title="Loading DEX overview" description="Preparing the loaded DEX breakdown." /></article>}><DexOverviewPage pools={pools} /></Suspense>}
         {activePage === "trades" && <Suspense fallback={<article className="dashboard-panel"><EmptyState title="Loading trade activity" description="Preparing the selected pool trade feed." /></article>}><TradeActivityPage pools={pools} /></Suspense>}

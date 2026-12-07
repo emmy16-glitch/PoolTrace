@@ -32,6 +32,26 @@ function abortError() {
   return error;
 }
 
+function isTransientDiscoveryError(error) {
+  // A 429 / 5xx / network failure may clear on the next page or after a
+  // short wait; a 4xx validation failure will not, so do not retry those.
+  return !Number.isFinite(error?.status) || error.status === 429 || error.status >= 500;
+}
+
+function waitForDiscoveryRetry(milliseconds, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(abortError());
+      return;
+    }
+    const timer = setTimeout(() => resolve(), milliseconds);
+    signal?.addEventListener("abort", () => {
+      clearTimeout(timer);
+      reject(abortError());
+    }, { once: true });
+  });
+}
+
 export async function discoverSupportedLiquidityPools({
   signal,
   pagesPerDex = LIQUIDITY_RADAR_LIMITS.maxDiscoveryPagesPerDex
@@ -45,32 +65,55 @@ export async function discoverSupportedLiquidityPools({
     LIQUIDITY_RADAR_LIMITS.supportedDexIds.map(async (dexId) => {
       let pagesScanned = 0;
       let stalePages = 0;
+      let consecutiveFailures = 0;
       const failedPages = [];
 
       for (let page = 1; page <= safePages; page += 1) {
         if (signal?.aborted) throw abortError();
-        try {
-          const result = await fetchSolanaPoolsByDex(dexId, { signal, page });
-          pagesScanned += 1;
-          if (result.stale) stalePages += 1;
-          const pagePools = result.pools.filter(isLiquidityEventsSupported);
-          let newPools = 0;
-          for (const pool of pagePools) {
-            if (!pool?.address || discovered.has(pool.address)) continue;
-            discovered.set(pool.address, pool);
-            newPools += 1;
+        let result = null;
+        let lastError = null;
+        // One short retry for transient provider failures, then record the
+        // page as failed and move on instead of abandoning the whole DEX:
+        // a single bad page used to kill discovery for that DEX entirely.
+        for (let attempt = 0; attempt <= 1; attempt += 1) {
+          try {
+            result = await fetchSolanaPoolsByDex(dexId, { signal, page });
+            lastError = null;
+            break;
+          } catch (error) {
+            if (error?.name === "AbortError" || signal?.aborted) throw abortError();
+            lastError = error;
+            if (attempt === 0 && isTransientDiscoveryError(error)) {
+              await waitForDiscoveryRetry(500, signal);
+            } else {
+              break;
+            }
           }
-          if (!pagePools.length) break;
-        } catch (error) {
-          if (error?.name === "AbortError" || signal?.aborted) throw abortError();
+        }
+        if (!result) {
           failedPages.push({
             dexId,
             page,
-            code: error?.code || "DEX_DISCOVERY_FAILED",
-            message: error?.message || "The supported DEX pool page could not be loaded."
+            code: lastError?.code || "DEX_DISCOVERY_FAILED",
+            message: lastError?.message || "The supported DEX pool page could not be loaded."
           });
-          break;
+          consecutiveFailures += 1;
+          // Stop a DEX after two failed pages in a row (likely a rate
+          // limit), but a single failed page no longer ends discovery.
+          if (consecutiveFailures >= 2) break;
+          continue;
         }
+        consecutiveFailures = 0;
+        pagesScanned += 1;
+        if (result.stale) stalePages += 1;
+        const pagePools = result.pools.filter(isLiquidityEventsSupported);
+        let newPools = 0;
+        for (const pool of pagePools) {
+          if (!pool?.address || discovered.has(pool.address)) continue;
+          discovered.set(pool.address, pool);
+          newPools += 1;
+        }
+        if (!pagePools.length) break;
       }
 
       return { dexId, pagesScanned, stalePages, failedPages };

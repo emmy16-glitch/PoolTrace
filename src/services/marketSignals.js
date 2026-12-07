@@ -152,13 +152,17 @@ export function buildMarketSignals(pools = []) {
   });
 }
 
+// Net trading flow is deliberately NOT a coverage metric: GeckoTerminal
+// does not report net_buy_volume_usd for the loaded pools, so it rendered
+// as an empty "Net trading flow 0/20 · 0%" row. The net-flow market signal
+// in buildMarketSignals still fires when a provider does report the field;
+// coverage only lists fields the provider actually supplies here.
 const COVERAGE_METRICS = [
   { key: "liquidityUsd", label: "Liquidity" },
   { key: "volumeUsd", label: "24H volume" },
   { key: "priceUsd", label: "Token price" },
   { key: "priceChange24h", label: "24H price change" },
-  { key: "transactions24h", label: "Transaction count" },
-  { key: "netBuyVolumeUsd", label: "Net trading flow" }
+  { key: "transactions24h", label: "Transaction count" }
 ];
 
 export function buildDataQuality(pools = [], fetchedAt = null) {
