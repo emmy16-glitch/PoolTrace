@@ -74,3 +74,34 @@ test("reports field coverage and duplicate addresses without inventing values", 
   assert.equal(quality.coverage.find((metric) => metric.key === "volumeUsd").percent, 50);
   assert.equal(quality.freshness, "fresh");
 });
+
+
+test("suppresses extreme provider anomalies instead of promoting them to market signals", () => {
+  const anomalous = pool({
+    baseSymbol: "UЅDT",
+    quoteSymbol: "USDT",
+    baseTokenAddress: "TokenMintA",
+    quoteTokenAddress: "TokenMintB",
+    liquidityUsd: 0.000002,
+    volumeUsd: 34_520_000,
+    priceChange24h: 33_000_000
+  });
+  const signals = buildMarketSignals([anomalous]);
+  assert.deepEqual(signals, []);
+  const quality = buildDataQuality([anomalous], new Date().toISOString());
+  assert.equal(quality.poolQuality.anomalousCount, 1);
+  assert.equal(quality.poolQuality.rankableCount, 0);
+  assert.ok(quality.poolQuality.flaggedPools[0].flags.some((flag) => flag.code === "non_ascii_token_symbol"));
+  assert.ok(quality.poolQuality.flaggedPools[0].flags.some((flag) => flag.code === "near_zero_liquidity_volume_mismatch"));
+  assert.ok(quality.poolQuality.flaggedPools[0].flags.some((flag) => flag.code === "extreme_price_change"));
+});
+
+test("assigns bounded impact scores and avoids labelling every ordinary signal high", () => {
+  const signals = buildMarketSignals([
+    pool(),
+    pool({ address: "AnotherPool1111111111111111111111111111", priceChange24h: 15, volumeUsd: 600_000 })
+  ]);
+  assert.ok(signals.every((signal) => signal.impactScore >= 0 && signal.impactScore <= 100));
+  assert.ok(signals.every((signal) => ["low", "medium", "high"].includes(signal.severity)));
+  assert.ok(signals.some((signal) => signal.severity !== "high"));
+});

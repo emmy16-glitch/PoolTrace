@@ -1,8 +1,14 @@
+import { isValidSolanaAddress } from "../src/services/solanaAddress.js";
+
 const GECKO_TERMINAL_BASE_URL = "https://api.geckoterminal.com/api/v2";
-const SOLANA_ADDRESS_PATTERN = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+
+function providerUrl(path) {
+  return new URL(String(path).replace(/^\/+/, ""), GECKO_TERMINAL_BASE_URL + "/");
+}
+
 const REQUEST_WINDOW_MS = 60_000;
 const REQUEST_LIMIT = 120;
-const CACHE_TTL_MS = 30_000;
+const CACHE_TTL_MS = 90_000;
 const requestBuckets = new Map();
 const responseCache = new Map();
 const inFlight = new Map();
@@ -18,8 +24,9 @@ function header(request, name) {
 }
 
 function clientKey(request) {
-  return (header(request, "x-forwarded-for").split(",")[0].trim() ||
-    header(request, "x-real-ip").trim() || "unknown").slice(0, 96);
+  const forwarded = String(header(request, "x-forwarded-for") || "").split(",")[0].trim();
+  const realIp = String(header(request, "x-real-ip") || "").trim();
+  return (forwarded || realIp || "unknown").slice(0, 96);
 }
 
 function consumeBudget(request, now = Date.now()) {
@@ -65,14 +72,12 @@ function buildUpstreamUrl(pathParts, query) {
     return { error: "INVALID_PATH" };
   }
 
-  let pathname = "";
   if (parts.length === 2 && parts[0] === "search" && parts[1] === "pools") {
     const search = String(first(query.query) || "").trim();
     if (!search || search.length > 100) return { error: "INVALID_SEARCH_QUERY" };
     const page = validPage(first(query.page));
     if (!page) return { error: "INVALID_PAGE" };
-    pathname = "/search/pools";
-    const url = new URL(pathname, GECKO_TERMINAL_BASE_URL);
+    const url = providerUrl("/search/pools");
     url.searchParams.set("query", search);
     url.searchParams.set("network", "solana");
     url.searchParams.set("include", "base_token,quote_token,dex");
@@ -80,15 +85,38 @@ function buildUpstreamUrl(pathParts, query) {
     return { url };
   }
 
-  if (parts[0] !== "networks" || parts[1] !== "solana" || parts[2] !== "pools") {
+  if (parts[0] !== "networks" || parts[1] !== "solana") {
     return { error: "UNSUPPORTED_ENDPOINT" };
   }
+
+  if (parts.length === 3 && parts[2] === "dexes") {
+    const page = validPage(first(query.page));
+    if (!page) return { error: "INVALID_PAGE" };
+    const url = providerUrl("/networks/solana/dexes");
+    url.searchParams.set("page", String(page));
+    return { url };
+  }
+
+  if (parts.length === 5 && parts[2] === "dexes" && parts[4] === "pools") {
+    const dexId = parts[3];
+    const page = validPage(first(query.page));
+    const sort = String(first(query.sort) || "h24_volume_usd_desc");
+    if (!/^[a-z0-9_]{2,64}$/u.test(dexId)) return { error: "INVALID_DEX_ID" };
+    if (!page || !["h24_volume_usd_desc", "h24_tx_count_desc"].includes(sort)) return { error: "INVALID_DEX_QUERY" };
+    const url = providerUrl("/networks/solana/dexes/" + dexId + "/pools");
+    url.searchParams.set("include", "base_token,quote_token,dex");
+    url.searchParams.set("sort", sort);
+    url.searchParams.set("page", String(page));
+    return { url };
+  }
+
+  if (parts[2] !== "pools") return { error: "UNSUPPORTED_ENDPOINT" };
 
   if (parts.length === 3) {
     const page = validPage(first(query.page));
     const sort = String(first(query.sort) || "h24_volume_usd_desc");
     if (!page || sort !== "h24_volume_usd_desc") return { error: "INVALID_POOL_QUERY" };
-    const url = new URL("/networks/solana/pools", GECKO_TERMINAL_BASE_URL);
+    const url = providerUrl("/networks/solana/pools");
     url.searchParams.set("include", "base_token,quote_token,dex");
     url.searchParams.set("sort", sort);
     url.searchParams.set("page", String(page));
@@ -97,25 +125,25 @@ function buildUpstreamUrl(pathParts, query) {
 
   if (parts.length === 5 && parts[3] === "multi") {
     const addresses = parts[4].split(",");
-    if (!addresses.length || addresses.length > 20 || addresses.some((address) => !SOLANA_ADDRESS_PATTERN.test(address))) {
+    if (!addresses.length || addresses.length > 20 || addresses.some((address) => !isValidSolanaAddress(address))) {
       return { error: "INVALID_POOL_ADDRESSES" };
     }
-    const url = new URL("/networks/solana/pools/multi/" + addresses.join(","), GECKO_TERMINAL_BASE_URL);
+    const url = providerUrl("/networks/solana/pools/multi/" + addresses.join(","));
     url.searchParams.set("include", "base_token,quote_token,dex");
     return { url };
   }
 
   const address = parts[3];
-  if (!SOLANA_ADDRESS_PATTERN.test(address)) return { error: "INVALID_POOL_ADDRESS" };
+  if (!isValidSolanaAddress(address)) return { error: "INVALID_POOL_ADDRESS" };
 
   if (parts.length === 4) {
-    const url = new URL("/networks/solana/pools/" + address, GECKO_TERMINAL_BASE_URL);
+    const url = providerUrl("/networks/solana/pools/" + address);
     url.searchParams.set("include", "base_token,quote_token,dex");
     return { url };
   }
 
   if (parts.length === 5 && parts[4] === "trades") {
-    return { url: new URL("/networks/solana/pools/" + address + "/trades", GECKO_TERMINAL_BASE_URL) };
+    return { url: providerUrl("/networks/solana/pools/" + address + "/trades") };
   }
 
   if (parts.length === 6 && parts[4] === "ohlcv") {
@@ -128,7 +156,7 @@ function buildUpstreamUrl(pathParts, query) {
     if (!Number.isInteger(aggregate) || aggregate < 1 || aggregate > 24) return { error: "INVALID_AGGREGATE" };
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) return { error: "INVALID_LIMIT" };
     if (currency !== "usd" || !["base", "quote"].includes(token)) return { error: "INVALID_CANDLE_OPTIONS" };
-    const url = new URL("/networks/solana/pools/" + address + "/ohlcv/" + timeframe, GECKO_TERMINAL_BASE_URL);
+    const url = providerUrl("/networks/solana/pools/" + address + "/ohlcv/" + timeframe);
     url.searchParams.set("aggregate", String(aggregate));
     url.searchParams.set("limit", String(limit));
     url.searchParams.set("currency", currency);
@@ -164,7 +192,7 @@ export default async function geckoProxyHandler(request, response) {
     }, { ...rateHeaders, "Retry-After": String(retryAfter) });
   }
 
-  const rawPath = first(request.query?.path);
+  const rawPath = request.query?.path;
   const pathParts = Array.isArray(rawPath)
     ? rawPath
     : typeof rawPath === "string"
@@ -176,6 +204,8 @@ export default async function geckoProxyHandler(request, response) {
       INVALID_SEARCH_QUERY: "A search query between 1 and 100 characters is required.",
       INVALID_PAGE: "The provider page must be an integer between 1 and 10.",
       INVALID_POOL_QUERY: "Only supported Solana pool-list queries are available.",
+      INVALID_DEX_ID: "The Solana DEX identifier is invalid.",
+      INVALID_DEX_QUERY: "The Solana DEX page or sort option is invalid.",
       INVALID_POOL_ADDRESSES: "Provide between 1 and 20 valid Solana pool addresses.",
       INVALID_POOL_ADDRESS: "A valid Solana pool address is required.",
       INVALID_TIMEFRAME: "The OHLCV timeframe is not supported.",
@@ -194,7 +224,7 @@ export default async function geckoProxyHandler(request, response) {
   const cached = responseCache.get(cacheKey);
   if (cached && Date.now() - cached.savedAt < CACHE_TTL_MS) {
     return respond(response, 200, cached.payload, {
-      "Cache-Control": "public, s-maxage=45, stale-while-revalidate=180",
+      "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
       "X-Data-Source": "GeckoTerminal API v2",
       "X-Data-Fetched-At": new Date(cached.savedAt).toISOString(),
       "X-Data-Cache": "HIT",
@@ -265,7 +295,7 @@ export default async function geckoProxyHandler(request, response) {
   }
 
   return respond(response, 200, upstreamResult.payload, {
-    "Cache-Control": "public, s-maxage=45, stale-while-revalidate=180",
+    "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
     "X-Data-Source": "GeckoTerminal API v2",
     "X-Data-Fetched-At": new Date(savedAt).toISOString(),
     "X-Data-Cache": "MISS",

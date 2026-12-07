@@ -85,7 +85,7 @@ The public endpoint is rate limited. The dashboard caches responses in memory an
 - Event history begins in May 2026.
 - Supports add/remove filters, minimum USD value, and cursor pagination.
 
-The API key is read only by the serverless route from `COINGECKO_API_KEY`. It is never bundled into the browser. Configure it in Vercel Project Settings → Environment Variables for the environments where the API route will run. The `.env.example` file documents the variable name; do not commit a real key.
+The API key is read only by the serverless route from `COINGECKO_API_KEY`. It is never bundled into the browser. Configure it in Vercel Project Settings → Environment Variables for the environments where the API route will run. The `.env.example` file documents the variable name; do not commit a real key. The paid liquidity-event route is protected by a Vercel Firewall rule (30 GET requests per source IP per 60 seconds), an additional server-side distinct-pool scan budget (20 pools per client per five minutes), request coalescing, and a five-minute shared response cache.
 
 
 ## How CoinGecko API is used
@@ -96,7 +96,7 @@ CoinGecko data is part of the product workflow, not a decorative price feed:
 - CoinGecko Onchain API supplies the add/remove liquidity-event records used by Liquidity Events and the new cross-pool Liquidity Radar.
 - Liquidity Radar uses event direction, USD event value, timestamp, transaction sender, transaction hash, and pool address to create transparent monitoring observations and a reviewable evidence timeline.
 - Protected Analyst+ requests pass through Vercel serverless functions. API keys are server-side only and are never exposed in browser bundles or committed to Git.
-- CoinGecko attribution is visible in the landing page and workspace header and links to the official API page.
+- The required attribution appears as **“Built with CoinGecko API”** on the landing page and in the workspace header, with both links pointing to the [official CoinGecko API documentation](https://docs.coingecko.com/reference/introduction).
 
 ## How Solana is used
 
@@ -105,6 +105,8 @@ PoolTrace is built around actual Solana DEX pools and Solana transaction referen
 - The active network is Solana (network ID: solana) and all pool/token addresses in the live workspace are Solana addresses returned by the data provider.
 - Liquidity-event and swap records refer to Solana transactions and transaction-sender addresses.
 - Event and sender links open the corresponding transaction/address views in Solscan so a user can independently inspect the on-chain evidence.
+- The read-only `/api/solana/verify` route can independently query a pool account or transaction signature through Solana mainnet JSON-RPC, returning account owner/slot or transaction status/slot evidence.
+- An optional server-side `SOLANA_RPC_URL` can point to a dedicated HTTPS Solana mainnet RPC provider; if unset, the route uses the public Solana mainnet endpoint.
 - Liquidity Radar correlates provider-reported event records across supported Solana pools; it does not claim beneficial wallet ownership or prove that funds moved directly between pools.
 - The current product is read-only. It does not request wallet signatures, submit transactions, or custody user assets.
 
@@ -169,3 +171,28 @@ Freshness policy: stale fallback is limited to the top-pool list, search results
 - Vercel has a sensitive COINGECKO_API_KEY configured for Production and a branch-scoped Preview environment; the key is read only by the serverless route and is never exposed to the browser. The route auto-detects Demo versus Pro credentials, and liquidity events require Analyst or higher.
 
 The Liquidity Radar, provider safeguards, responsive UI and accessibility changes were merged into main on 5 December 2026 and deployed to the Production Vercel project. The production deployment is marked READY at https://pooltrace.vercel.app. The repository's automated build, API tests and responsive UI checks passed for the merge commit. A live successful CoinGecko liquidity-events request is still required to confirm the configured production key's current plan entitlement and provider access.
+
+## Liquidity stress lab and reproducible receipts (integration upgrade)
+
+- Radar now models hypothetical proportional liquidity withdrawal and order size from a rankable provider pool snapshot. The balanced constant-product proxy uses half of reported TVL as each side's USD reserve; modeled average execution impact is order/(reserve+order). This excludes fees, routing, dynamic and concentrated liquidity, and is not a live quote or risk verdict.
+- The lab labels snapshot freshness and refuses invalid/missing liquidity or scenario inputs. No new provider calls or wallet privileges are needed.
+- A successful Radar scan can be exported as a JSON evidence receipt containing coverage, source, timestamp, transaction references and SHA-256 of the exact UTF-8 payloadJson string. Recompute the digest against an independently trusted hash to detect changes. This is not a signature, on-chain timestamp or proof of source accuracy.
+- New unit and responsive checks cover scenario calculations, input rejection, evidence hashing and export.
+
+## Historical monitoring and LP planning (integration upgrade)
+
+- The GeckoTerminal catch-all is replaced with an explicit `/api/gecko-proxy` function and a narrow `/api/gecko/:path*` rewrite, retaining the same upstream allowlist, validation, budgets and caching. Existing browser API URLs stay unchanged. The protected CoinGecko events route is unchanged.
+- The browser preserves the proxy's original `X-Data-Fetched-At` instead of assigning a new timestamp on cached replies. The local history records only fresh, timestamped, rankable top-pool observations while the workspace is open. Limits: 40 pools per response, five-minute minimum interval per pool, 2,400 records, 30 days. This is not a continuous data service, historical backfill or complete Solana history. TVL changes may reflect price changes rather than LP actions. Alert threshold crossings are computed from retained observations, not push notifications.
+- LP planner compares an idealized balanced full-range constant-product LP with holding both assets, using relative price change and user-entered fees. It does not quote protocol-specific positions or predict fees or returns.
+
+## Design system — Graphite & Mint
+
+The integration redesign uses shared semantic tokens, restrained typography, a real provider-backed landing preview, clear tool links, task-based research cards, grouped workspace navigation and a scan-first Radar with in-page jumps. Charts, tables, filters, forms and states retain the existing data contracts. Motion is brief and respects reduced-motion preferences. Existing Phosphor icons are retained; no third-party gallery assets or fonts are copied. Design inspiration references: curated.design, landing.love, saaspo.com, navbar.gallery, cta.gallery, appmotion.design, mobbin.com, rebrand.gallery, hugeicons.com, component.gallery, awwwards.com, land-book.com, refero.design, onepagelove.com, lapa.ninja, siteinspire.com, dribbble.com, behance.net, httpster.net, recent.design, footer.design.
+
+## Mobile-first navigation and progressive disclosure
+
+Restores the original navy/violet/cyan brand. Landing opens Explore first. Mobile navigation exposes Home, Explore, Activity and Saved; all existing routes remain in the drawer. Explore prioritizes pool identity, reported TVL and 24h price change on mobile, with extra fields available in pool detail. Filters and concentration/coverage are expandable. Pool detail separates independent verification into its own tab. Radar uses Activity, Stress test, History and LP planner tabs; switching tabs preserves active scan and form state. Existing data, provider security and read-only architecture are unchanged. No external animation or icon dependencies added.
+
+Mobile layout collision fix: pool identity, TVL, price change and action controls occupy explicit non-overlapping grid areas; legacy absolute-positioned action rules are neutralized. Token badges remain within a reserved 36px avatar column. Icon glyphs are 17px with 44px hit targets. Responsive tests now assert row-level geometry across mobile widths and flagged fixtures, not only document width.
+
+Investigation-first Home: direct actions to Explore, Radar, flagged data and Saved; advanced market summary is collapsed. Flagged pool cards and volume bars open pool details. Completed Radar scans can be explicitly saved locally (up to 12 reports, no silent eviction), reopened and exported with their original evidence digest. The watchlist gives immediate persistence-aware feedback. Local reports are device/browser-specific, not cloud accounts or new live data.

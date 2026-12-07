@@ -20,7 +20,7 @@ test("SPA rewrites do not intercept serverless API routes", async () => {
   const config = JSON.parse(await readFile(configUrl, "utf8"));
   const rewrites = config.rewrites || [];
 
-  assert.equal(rewrites.some((rule) => rule.source === "/api" || rule.source.startsWith("/api/")), false);
-  assert.equal(rewrites.every((rule) => rule.source === "/app" || rule.source === "/app/:path*"), true);
+  assert.deepEqual(rewrites.filter(rule => rule.source.startsWith("/api")), [{source:"/api/gecko/:path*",destination:"/api/gecko-proxy?path=:path*"}]);
+  assert.equal(rewrites.every(rule => rule.source === "/app" || rule.source === "/app/:path*" || rule.source === "/api/gecko/:path*"), true);
   assert.equal(config.git?.deploymentEnabled?.["work/pooltrace-hardening"], false);
 });

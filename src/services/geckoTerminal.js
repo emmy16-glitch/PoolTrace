@@ -1,4 +1,7 @@
-const API_BASE = "https://api.geckoterminal.com/api/v2";
+import { isValidSolanaAddress } from "./solanaAddress.js";
+
+const API_BASE = "/api/gecko";
+export { isValidSolanaAddress };
 const NETWORK = "solana";
 const API_VERSION = "20230203";
 const CACHE_TTL_MS = 55_000;
@@ -6,6 +9,10 @@ const STALE_CACHE_TTL_MS = 5 * 60_000;
 const MAX_CACHE_ENTRIES = 120;
 const MAX_RETRIES = 2;
 const responseCache = new Map();
+
+export function resetGeckoTerminalCacheForTests() {
+  responseCache.clear();
+}
 
 function number(value) {
   if (value === null || value === undefined || value === "") return null;
@@ -160,8 +167,8 @@ function waitForRetry(milliseconds, signal) {
   });
 }
 
-function rememberResponse(path, data, savedAt) {
-  responseCache.set(path, { data, savedAt });
+function rememberResponse(path, data, savedAt, providerFetchedAt) {
+  responseCache.set(path, { data, savedAt, providerFetchedAt });
   while (responseCache.size > MAX_CACHE_ENTRIES) {
     let oldestKey = null;
     let oldestTime = Infinity;
@@ -182,7 +189,8 @@ async function requestJson(path, { signal, allowStale = true } = {}) {
   if (cached && cacheAge < CACHE_TTL_MS) {
     return {
       payload: cached.data,
-      fetchedAt: new Date(cached.savedAt).toISOString(),
+      fetchedAt: cached.providerFetchedAt || new Date(cached.savedAt).toISOString(),
+      providerFetchedAt: cached.providerFetchedAt || null,
       cached: true,
       stale: false
     };
@@ -219,10 +227,13 @@ async function requestJson(path, { signal, allowStale = true } = {}) {
 
       const data = await response.json();
       const savedAt = Date.now();
-      rememberResponse(path, data, savedAt);
+      const upstreamTime = Date.parse(response.headers.get("X-Data-Fetched-At") || "");
+      const providerFetchedAt = Number.isFinite(upstreamTime) && upstreamTime <= savedAt + 60_000 ? new Date(upstreamTime).toISOString() : null;
+      rememberResponse(path, data, savedAt, providerFetchedAt);
       return {
         payload: data,
-        fetchedAt: new Date(savedAt).toISOString(),
+        fetchedAt: providerFetchedAt || new Date(savedAt).toISOString(),
+        providerFetchedAt,
         cached: false,
         stale: false
       };
@@ -244,7 +255,8 @@ async function requestJson(path, { signal, allowStale = true } = {}) {
   if (allowStale && cached && canUseStaleCache && Date.now() - cached.savedAt <= STALE_CACHE_TTL_MS) {
     return {
       payload: cached.data,
-      fetchedAt: new Date(cached.savedAt).toISOString(),
+      fetchedAt: cached.providerFetchedAt || new Date(cached.savedAt).toISOString(),
+      providerFetchedAt: cached.providerFetchedAt || null,
       cached: true,
       stale: true,
       refreshError: lastError?.message || "The provider could not refresh this response."
@@ -261,6 +273,49 @@ export async function fetchSolanaPools({ signal, page = 1, query = "" } = {}) {
     : "/networks/" + NETWORK +
       "/pools?include=base_token,quote_token,dex&sort=h24_volume_usd_desc&page=" + page;
 
+  const { payload, fetchedAt, providerFetchedAt, cached, stale, refreshError } = await requestJson(path, { signal });
+  return {
+    pools: mapPools(payload),
+    fetchedAt,
+    providerFetchedAt,
+    cached,
+    stale,
+    refreshError: refreshError || null,
+    source: "GeckoTerminal",
+    network: NETWORK,
+    page
+  };
+}
+
+export async function fetchSolanaDexes({ signal, page = 1 } = {}) {
+  const safePage = Math.max(1, Math.min(10, Math.trunc(Number(page) || 1)));
+  const { payload, fetchedAt, cached, stale, refreshError } = await requestJson(
+    "/networks/" + NETWORK + "/dexes?page=" + safePage,
+    { signal }
+  );
+  return {
+    dexes: (payload.data || []).map((resource) => ({
+      id: resource.id,
+      name: resource.attributes?.name || resource.id
+    })).filter((dex) => dex.id),
+    fetchedAt,
+    cached,
+    stale,
+    refreshError: refreshError || null,
+    source: "GeckoTerminal"
+  };
+}
+
+export async function fetchSolanaPoolsByDex(dexId, { signal, page = 1, sort = "h24_volume_usd_desc" } = {}) {
+  if (typeof dexId !== "string" || !/^[a-z0-9_]{2,64}$/u.test(dexId)) {
+    throw new Error("A valid GeckoTerminal Solana DEX identifier is required.");
+  }
+  const safePage = Math.max(1, Math.min(10, Math.trunc(Number(page) || 1)));
+  const safeSort = ["h24_volume_usd_desc", "h24_tx_count_desc"].includes(sort)
+    ? sort
+    : "h24_volume_usd_desc";
+  const path = "/networks/" + NETWORK + "/dexes/" + encodeURIComponent(dexId) +
+    "/pools?include=base_token,quote_token,dex&sort=" + safeSort + "&page=" + safePage;
   const { payload, fetchedAt, cached, stale, refreshError } = await requestJson(path, { signal });
   return {
     pools: mapPools(payload),
@@ -270,7 +325,8 @@ export async function fetchSolanaPools({ signal, page = 1, query = "" } = {}) {
     refreshError: refreshError || null,
     source: "GeckoTerminal",
     network: NETWORK,
-    page
+    dexId,
+    page: safePage
   };
 }
 
@@ -361,7 +417,15 @@ export async function fetchPoolTrades(address, { signal } = {}) {
       txHash: attributes.tx_hash || "",
       timestamp,
       time: timestamp
-        ? new Date(timestamp).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" })
+        ? new Date(timestamp).toLocaleString([], {
+            year: "numeric",
+            month: "short",
+            day: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+            timeZoneName: "short"
+          })
         : "—",
       anomalous: attributes.is_anomalous === true
     };
@@ -408,7 +472,8 @@ function mapLiquidityEvent(resource) {
           day: "numeric",
           hour: "2-digit",
           minute: "2-digit",
-          second: "2-digit"
+          second: "2-digit",
+          timeZoneName: "short"
         })
       : "—",
     baseTokenAddress: attributes.base_token_address || "",

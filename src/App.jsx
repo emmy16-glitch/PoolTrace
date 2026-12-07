@@ -1,7 +1,11 @@
-import React, { useState } from "react";
+import React, { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { BrowserRouter, Route, Routes, useNavigate } from "react-router-dom";
-import Dashboard from "./Dashboard.jsx";
+import ErrorBoundary from "./ErrorBoundary.jsx";
+
+const Dashboard = lazy(() => import("./Dashboard.jsx"));
 import { WaveLogo, MiniSolanaMark } from "./BrandMark.jsx";
+import { fetchSolanaPools, formatUsd } from "./services/geckoTerminal.js";
+import { getRankablePools } from "./services/poolQuality.js";
 
 function ArrowRight() {
   return (
@@ -67,71 +71,56 @@ function FeatureIcon({ type }) {
   );
 }
 
-function SolanaArtwork() {
-  return (
-    <div className="orbital-art" aria-hidden="true">
-      <svg viewBox="0 0 760 560" role="presentation">
-        <defs>
-          <radialGradient id="orbFill" cx="50%" cy="46%" r="58%">
-            <stop offset="0" stopColor="#143F9D" stopOpacity=".58" />
-            <stop offset=".56" stopColor="#07132E" stopOpacity=".62" />
-            <stop offset="1" stopColor="#050611" stopOpacity="0" />
-          </radialGradient>
-          <linearGradient id="orbitGradient" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#04D9E9" stopOpacity=".05" />
-            <stop offset=".36" stopColor="#277CFF" stopOpacity=".88" />
-            <stop offset=".72" stopColor="#A13BFF" stopOpacity=".98" />
-            <stop offset="1" stopColor="#08D8D1" stopOpacity=".12" />
-          </linearGradient>
-          <linearGradient id="barGradient" x1="0" y1="0" x2="1" y2=".25">
-            <stop offset="0" stopColor="#713BFF" />
-            <stop offset=".52" stopColor="#278CFF" />
-            <stop offset="1" stopColor="#08E4C8" />
-          </linearGradient>
-          <linearGradient id="barGradientTwo" x1="0" y1="0" x2="1" y2=".1">
-            <stop offset="0" stopColor="#A33AFF" />
-            <stop offset=".55" stopColor="#387DFF" />
-            <stop offset="1" stopColor="#0AE0D4" />
-          </linearGradient>
-          <filter id="orbGlow" x="-70%" y="-70%" width="240%" height="240%">
-            <feGaussianBlur stdDeviation="27" />
-          </filter>
-          <filter id="orbitGlow" x="-40%" y="-40%" width="180%" height="180%">
-            <feGaussianBlur stdDeviation="7" />
-          </filter>
-        </defs>
-
-        <ellipse cx="382" cy="280" rx="226" ry="178" fill="#145DFF" opacity=".23" filter="url(#orbGlow)" />
-        <circle cx="382" cy="276" r="174" fill="url(#orbFill)" stroke="#1C54B6" strokeOpacity=".28" strokeWidth="2" />
-        <circle cx="382" cy="276" r="166" fill="none" stroke="#0D8DFF" strokeOpacity=".13" strokeWidth="2" />
-        <ellipse cx="385" cy="280" rx="305" ry="116" transform="rotate(-21 385 280)" fill="none" stroke="url(#orbitGradient)" strokeWidth="4" opacity=".22" filter="url(#orbitGlow)" />
-        <ellipse cx="385" cy="280" rx="305" ry="116" transform="rotate(-21 385 280)" fill="none" stroke="url(#orbitGradient)" strokeWidth="2.8" />
-        <path d="M116 388C196 340 275 312 363 284C470 250 561 208 651 144" fill="none" stroke="#7A42FF" strokeOpacity=".18" strokeWidth="2" />
-        <path d="M181 421C290 394 409 347 521 287C591 249 640 213 681 173" fill="none" stroke="#04D8E7" strokeOpacity=".22" strokeWidth="2" />
-
-        <g>
-          <path d="M275 175Q280 168 291 168H506Q519 168 511 178L474 216Q470 221 460 221H245Q233 221 241 211L275 175Z" fill="url(#barGradient)" />
-          <path d="M244 254Q237 245 249 245H465Q476 245 482 253L514 288Q522 298 509 298H292Q282 298 276 290L244 254Z" fill="url(#barGradientTwo)" />
-          <path d="M275 333Q280 325 291 325H506Q519 325 511 335L474 373Q470 378 460 378H245Q233 378 241 368L275 333Z" fill="url(#barGradient)" />
-        </g>
-        <ellipse cx="386" cy="276" rx="220" ry="173" fill="none" stroke="#2A78FF" strokeOpacity=".18" strokeWidth="1.5" />
-        <circle cx="176" cy="378" r="4" fill="#8D3FFF" />
-        <circle cx="620" cy="188" r="4" fill="#11DDE3" />
-      </svg>
-    </div>
-  );
-}
-
 const features = [
-  { id: "radar", title: "Liquidity Radar", description: "Trace add/remove events and cross-pool sender patterns" },
-  { id: "explorer", title: "Live Pool Explorer", description: "Discover and compare Solana liquidity pools" },
-  { id: "events", title: "Event Evidence", description: "Inspect provider-reported LP activity and Solscan transactions" },
-  { id: "watchtower", title: "Evidence-Based Signals", description: "See transparent triggers, thresholds and data coverage" }
+  { id: "radar", title: "Liquidity Radar", description: "Trace add/remove events and cross-pool sender patterns.", route:"/app/radar" },
+  { id: "explorer", title: "Pool Explorer", description: "Discover and compare live Solana liquidity pools.", route:"/app/explorer" },
+  { id: "events", title: "Event Evidence", description: "Inspect provider-reported LP activity and Solscan transactions.", route:"/app/liquidity-events" },
+  { id: "watchtower", title: "Market Signals", description: "See transparent triggers, thresholds and data coverage.", route:"/app/signals" }
 ];
 
 function LandingPage() {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [liveSnapshot, setLiveSnapshot] = useState({
+    status: "loading",
+    pools: [],
+    fetchedAt: null
+  });
+  const liveMetrics = useMemo(() => {
+    const rankablePools = getRankablePools(liveSnapshot.pools);
+    const liquidityValues = rankablePools
+      .map((pool) => pool.liquidityUsd)
+      .filter((value) => Number.isFinite(value) && value > 0);
+    const topPool = [...rankablePools]
+      .filter((pool) => Number.isFinite(pool.liquidityUsd) && pool.liquidityUsd > 0)
+      .sort((left, right) => right.liquidityUsd - left.liquidityUsd)[0] || null;
+    return {
+      rankableCount: rankablePools.length,
+      reportedLiquidity: liquidityValues.length
+        ? liquidityValues.reduce((sum, value) => sum + value, 0)
+        : null,
+      topPool
+    };
+  }, [liveSnapshot.pools]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchSolanaPools({ signal: controller.signal })
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        setLiveSnapshot({
+          status: result.stale ? "stale" : result.pools.length ? "ready" : "empty",
+          pools: result.pools,
+          fetchedAt: result.fetchedAt
+        });
+      })
+      .catch((error) => {
+        if (error?.name !== "AbortError" && !controller.signal.aborted) {
+          setLiveSnapshot({ status: "error", pools: [], fetchedAt: null });
+        }
+      });
+    return () => controller.abort();
+  }, []);
 
   const closeMenu = () => setMenuOpen(false);
 
@@ -147,7 +136,7 @@ function LandingPage() {
         <nav className="desktop-nav" aria-label="Main navigation">
           <a href="#features">Platform</a>
           <a href="#methodology">Methodology</a>
-          <a className="nav-workspace-link" href="/app">Open workspace <ArrowRight /></a>
+          <a className="nav-workspace-link" href="/app/explorer">Open workspace <ArrowRight /></a>
         </nav>
 
         <button
@@ -165,7 +154,7 @@ function LandingPage() {
           <nav className="mobile-nav" id="mobile-navigation" aria-label="Mobile navigation">
             <a href="#features" onClick={closeMenu}>Platform</a>
             <a href="#methodology" onClick={closeMenu}>Methodology</a>
-            <a href="/app" onClick={closeMenu}>Open workspace <ArrowRight /></a>
+            <a href="/app/explorer" onClick={closeMenu}>Open workspace <ArrowRight /></a>
           </nav>
         )}
       </header>
@@ -175,20 +164,20 @@ function LandingPage() {
           <div className="hero-copy">
             <p className="hero-kicker"><span /> SOLANA ON-CHAIN INTELLIGENCE</p>
             <h1 id="hero-title">
-              <span>Pool</span><span className="gradient-word">Trace</span>
+              <span>See where</span><span className="gradient-word">liquidity moves.</span>
             </h1>
-            <p className="hero-subtitle">Understand liquidity. Verify the evidence.</p>
+            <p className="hero-subtitle">Track where liquidity moves on Solana.</p>
             <p className="hero-description">
-              Discover Solana pools, monitor provider-reported liquidity changes, and investigate market activity with transaction-level evidence you can independently verify.
+              Find liquidity pools, see money entering or leaving them, and check the transactions yourself. No wallet or trading required.
             </p>
             <p className="hero-data-credit">
-              <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data by CoinGecko API</a>
+              <a href="https://docs.coingecko.com/reference/introduction" target="_blank" rel="noreferrer">Built with CoinGecko API</a>
               <span>Built for Solana liquidity providers and market researchers</span>
             </p>
 
             <div className="hero-actions">
-              <button className="action-button primary-button" type="button" onClick={() => navigate("/app")}>
-                <span>Launch workspace</span>
+              <button className="action-button primary-button" type="button" onClick={() => navigate("/app/explorer")}>
+                <span>Explore pools</span>
                 <ArrowRight />
               </button>
               <a className="action-button secondary-button" href="#features">
@@ -207,11 +196,48 @@ function LandingPage() {
           </div>
 
           <div className="hero-visual">
-            <SolanaArtwork />
+            <aside className="hero-live-evidence" aria-label="Live GeckoTerminal data snapshot" aria-live="polite">
+              <div className="hero-live-evidence-heading">
+                <span className={"hero-live-dot" + (liveSnapshot.status === "ready" ? " is-live" : "")} />
+                <strong>MARKET / SOLANA</strong>
+                <small>{liveSnapshot.status === "ready" ? "LIVE" : liveSnapshot.status === "stale" ? "CACHED" : liveSnapshot.status === "loading" ? "CONNECTING" : "UNAVAILABLE"}</small>
+              </div>
+              {liveSnapshot.status === "ready" || liveSnapshot.status === "stale" ? (
+                <>
+                  <div className="hero-live-evidence-metrics">
+                    <div><span>Loaded pools</span><strong>{liveSnapshot.pools.length.toLocaleString("en-US")}</strong></div>
+                    <div><span>Rankable reported TVL</span><strong>{formatUsd(liveMetrics.reportedLiquidity)}</strong></div>
+                  </div>
+                  {liveMetrics.topPool && (
+                    <div className="hero-live-featured-pool">
+                      <span>Largest rankable pool by reported TVL</span>
+                      <strong>{liveMetrics.topPool.pair}</strong>
+                      <small>{liveMetrics.topPool.dex} · {formatUsd(liveMetrics.topPool.liquidityUsd)}</small>
+                    </div>
+                  )}
+                  <div className="market-preview-list">
+                    <div className="market-preview-heading"><span>Top loaded pools</span><span>Reported TVL</span></div>
+                    {getRankablePools(liveSnapshot.pools).filter(p=>Number.isFinite(p.liquidityUsd)&&p.liquidityUsd>0).sort((a,b)=>b.liquidityUsd-a.liquidityUsd).slice(0,4).map(p=>(
+                      <a className="market-preview-row" key={p.address} href={"/app/pools/"+encodeURIComponent(p.address)}>
+                        <span className="market-pair-mark" aria-hidden="true"><MiniSolanaMark/></span>
+                        <span className="market-pair-name"><strong>{p.pair}</strong><small>{p.dex}</small></span>
+                        <span className="market-tvl"><strong>{formatUsd(p.liquidityUsd)}</strong><span className="market-bar" aria-hidden="true"><i style={{width:Math.min(100,p.liquidityUsd/liveMetrics.topPool.liquidityUsd*100)+"%"}}/></span></span>
+                      </a>
+                    ))}
+                  </div>
+                  <small className="hero-live-evidence-source">
+                    {liveMetrics.rankableCount} rankable · loaded provider set only
+                    {liveSnapshot.fetchedAt ? " · " + new Date(liveSnapshot.fetchedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZoneName: "short" }) : ""}
+                  </small>
+                </>
+              ) : (
+                <p>{liveSnapshot.status === "loading" ? "Requesting current Solana pool data…" : "Live provider evidence is temporarily unavailable. No sample metrics are shown."}</p>
+              )}
+            </aside>
             <div className="hero-visual-caption">
               <span className="visual-status-dot" />
-              <span>Solana liquidity intelligence</span>
-              <small>Discover · Monitor · Verify</small>
+              <span>Data you can independently inspect</span>
+              <small>GeckoTerminal · CoinGecko · Solana RPC</small>
             </div>
           </div>
         </section>
@@ -232,9 +258,19 @@ function LandingPage() {
                 <span className="feature-copy">
                   <span className="feature-title">{feature.title}</span>
                   <span className="feature-description">{feature.description}</span>
+                  <a className="feature-link" href={feature.route}>Explore tool <ArrowRight/></a>
                 </span>
               </article>
             ))}
+          </div>
+        </section>
+
+        <section className="research-section" id="research" aria-labelledby="research-heading">
+          <div className="section-intro"><p className="section-kicker">BEYOND THE DASHBOARD</p><h2 id="research-heading">From observation to preparation.</h2><p>Explore liquidity scenarios and keep a reproducible record of your research.</p></div>
+          <div className="research-grid">
+            <article className="research-card research-wide"><span className="research-tag">01 / SIMULATE</span><h3>What if liquidity disappears?</h3><p>Model execution impact after hypothetical withdrawals. Understand the assumptions before drawing conclusions.</p><div className="research-diagram" aria-label="Illustrative scenario: baseline depth compared with reduced depth"><div><span>Baseline depth</span><i/></div><div><span>Reduced depth · illustrative</span><i/></div></div><a href="/app/radar#stress-tools">Open stress lab <ArrowRight/></a></article>
+            <article className="research-card"><span className="research-tag">02 / OBSERVE</span><h3>Keep liquidity history.</h3><p>Record fresh observations locally and review configurable deterioration thresholds.</p><a href="/app/radar#research-tools">View history tools <ArrowRight/></a></article>
+            <article className="research-card"><span className="research-tag">03 / VERIFY</span><h3>Evidence that travels.</h3><p>Export scan scope and transaction references with a SHA-256 content digest.</p><a href="/app/radar#stress-tools">Explore receipts <ArrowRight/></a></article>
           </div>
         </section>
 
@@ -263,16 +299,18 @@ function LandingPage() {
           </div>
         </section>
 
+        <section className="final-cta" aria-labelledby="cta-title">
+          <div><p className="section-kicker">NO WALLET REQUIRED</p><h2 id="cta-title">Start with the evidence.</h2><p>Explore a live Solana market or run your first liquidity scan.</p></div>
+          <a className="action-button primary-button" href="/app/radar">Open Liquidity Radar <ArrowRight/></a>
+        </section>
         <footer className="landing-footer">
           <div className="footer-brand">
             <WaveLogo />
             <strong>PoolTrace</strong>
           </div>
           <p>Read-only Solana liquidity intelligence. No wallet connection, custody or trade execution.</p>
-          <div className="footer-links">
-            <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data by CoinGecko API ↗</a>
-            <a href="/app">Open workspace ↗</a>
-          </div>
+          <div className="footer-links"><strong>Workspace</strong><a href="/app/explorer">Pool Explorer</a><a href="/app/radar">Liquidity Radar</a><a href="/app/signals">Market Signals</a></div>
+          <div className="footer-links"><strong>Resources</strong><a href="#methodology">Methodology</a><a href="https://docs.coingecko.com/reference/introduction" target="_blank" rel="noreferrer">Built with CoinGecko API ↗</a><a href="https://github.com/emmy16-glitch/PoolTrace" target="_blank" rel="noreferrer">Source code ↗</a></div>
         </footer>
       </main>
     </div>
@@ -284,7 +322,16 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<LandingPage />} />
-        <Route path="/app" element={<Dashboard />} />
+        <Route
+          path="/app/*"
+          element={
+            <ErrorBoundary>
+              <Suspense fallback={<main className="app-loading-shell"><span className="app-loading-mark">PoolTrace</span><p>Loading Solana workspace…</p></main>}>
+                <Dashboard />
+              </Suspense>
+            </ErrorBoundary>
+          }
+        />
         <Route path="*" element={<LandingPage />} />
       </Routes>
     </BrowserRouter>

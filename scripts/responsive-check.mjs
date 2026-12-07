@@ -15,10 +15,10 @@ const viewports = [
 
 const tokens = [
   { id: "solana_sol", type: "token", attributes: { address: "So11111111111111111111111111111111111111112", name: "Wrapped SOL", symbol: "SOL" } },
-  { id: "solana_usdc", type: "token", attributes: { address: "EPjFWdd5AufqSSqeM2q8d5bN9Qk2h4F8v9wM2x1uS", name: "USD Coin", symbol: "USDC" } },
-  { id: "solana_wif", type: "token", attributes: { address: "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzL3hM6z5g", name: "dogwifhat", symbol: "WIF" } },
-  { id: "solana_bonk", type: "token", attributes: { address: "DezXAZ8z7PnrnRJjz3wXBoRgixCaJY8uB6sK8h", name: "Bonk", symbol: "BONK" } },
-  { id: "solana_jup", type: "token", attributes: { address: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN", name: "Jupiter", symbol: "JUP" } },
+  { id: "solana_usdc", type: "token", attributes: { address: "11111111111111111111111111111122", name: "USD Coin", symbol: "USDC" } },
+  { id: "solana_wif", type: "token", attributes: { address: "11111111111111111111111111111123", name: "dogwifhat", symbol: "WIF" } },
+  { id: "solana_bonk", type: "token", attributes: { address: "11111111111111111111111111111124", name: "Bonk", symbol: "BONK" } },
+  { id: "solana_jup", type: "token", attributes: { address: "11111111111111111111111111111125", name: "Jupiter", symbol: "JUP" } },
   { id: "raydium", type: "dex", attributes: { name: "Raydium" } },
   { id: "orca", type: "dex", attributes: { name: "Orca" } },
   { id: "meteora_damm_v2", type: "dex", attributes: { name: "Meteora DAMM v2" } },
@@ -26,10 +26,10 @@ const tokens = [
 ];
 
 const poolRows = [
-  { address: "PoolSOLUSDC111111111111111111111111111111", base: "solana_sol", quote: "solana_usdc", dex: "raydium", name: "SOL / USDC", tvl: "42000000", volume: "58000000", price: "182.45", change: "2.4", buys: 4200, sells: 3800, net: "1250000", created: "2024-02-10T12:00:00Z" },
-  { address: "PoolWIFSOL11111111111111111111111111111111", base: "solana_wif", quote: "solana_sol", dex: "orca", name: "WIF / SOL", tvl: "8500000", volume: "21000000", price: "2.85", change: "12.6", buys: 6200, sells: 5100, net: "720000", created: "2024-08-15T12:00:00Z" },
-  { address: "PoolBONKSOL1111111111111111111111111111111", base: "solana_bonk", quote: "solana_sol", dex: "meteora_damm_v2", name: "BONK / SOL", tvl: "6100000", volume: "4500000", price: "0.000025", change: "-3.2", buys: 900, sells: 1050, net: "-180000", created: "2025-01-20T12:00:00Z" },
-  { address: "PoolJUPSOL11111111111111111111111111111111", base: "solana_jup", quote: "solana_sol", dex: "pump_swap", name: "JUP / SOL", tvl: "12500000", volume: "8200000", price: "0.91", change: "1.1", buys: 1300, sells: 1200, net: "65000", created: "2024-04-11T12:00:00Z" }
+  { address: "11111111111111111111111111111112", base: "solana_sol", quote: "solana_usdc", dex: "raydium", name: "SOL / USDC", tvl: "42000000", volume: "58000000", price: "182.45", change: "2.4", buys: 4200, sells: 3800, net: "1250000", created: "2024-02-10T12:00:00Z" },
+  { address: "11111111111111111111111111111113", base: "solana_wif", quote: "solana_sol", dex: "orca", name: "WIF / SOL", tvl: "8500000", volume: "21000000", price: "2.85", change: "12.6", buys: 6200, sells: 5100, net: "720000", created: "2024-08-15T12:00:00Z" },
+  { address: "11111111111111111111111111111114", base: "solana_bonk", quote: "solana_sol", dex: "meteora_damm_v2", name: "BONK / SOL", tvl: "6100000", volume: "4500000", price: "0.000025", change: "-3.2", buys: 900, sells: 1050, net: "-180000", created: "2025-01-20T12:00:00Z" },
+  { address: "11111111111111111111111111111115", base: "solana_jup", quote: "solana_sol", dex: "pump_swap", name: "JUP / SOL", tvl: "12500000", volume: "8200000", price: "0.91", change: "1.1", buys: 1300, sells: 1200, net: "65000", created: "2024-04-11T12:00:00Z" }
 ];
 
 function poolResource(row) {
@@ -88,7 +88,7 @@ const liquidityEvents = [
       tx_from_address: "7YttLkHn7w4A4v9jLwhsNgXQTS5xTjB5fTUgZwDVpD3a",
       block_timestamp: "2026-12-05T10:32:18Z",
       kind: "add",
-      base_token_address: "DezXAZ8z7PnrnRJjz3wXBoRgixCaJY8uB6sK8h",
+      base_token_address: "11111111111111111111111111111124",
       base_token_amount: "125000000",
       quote_token_address: "So11111111111111111111111111111111111111112",
       quote_token_amount: "125.5",
@@ -106,7 +106,7 @@ const liquidityEvents = [
       tx_from_address: "9ZttLkHn7w4A4v9jLwhsNgXQTS5xTjB5fTUgZwDVpD3b",
       block_timestamp: "2026-12-05T10:27:18Z",
       kind: "remove",
-      base_token_address: "DezXAZ8z7PnrnRJjz3wXBoRgixCaJY8uB6sK8h",
+      base_token_address: "11111111111111111111111111111124",
       base_token_amount: "25000000",
       quote_token_address: "So11111111111111111111111111111111111111112",
       quote_token_amount: "25",
@@ -124,7 +124,7 @@ const liquidityEvents = [
       tx_from_address: "8YttLkHn7w4A4v9jLwhsNgXQTS5xTjB5fTUgZwDVpD3c",
       block_timestamp: "2026-12-05T10:22:18Z",
       kind: "add",
-      base_token_address: "DezXAZ8z7PnrnRJjz3wXBoRgixCaJY8uB6sK8h",
+      base_token_address: "11111111111111111111111111111124",
       base_token_amount: "50000000",
       quote_token_address: "So11111111111111111111111111111111111111112",
       quote_token_amount: "50",
@@ -189,9 +189,12 @@ async function mockGeckoTerminal(page) {
     });
   });
 
-  await page.route("https://api.geckoterminal.com/api/v2/**", async (route) => {
+  await page.route(/\/api\/gecko\//, async (route) => {
     const url = new URL(route.request().url());
-    const path = url.pathname;
+    console.log("MOCK GECKO REQUEST", url.pathname);
+    const path = url.pathname.startsWith("/api/gecko/")
+      ? "/api/v2/" + url.pathname.slice("/api/gecko/".length)
+      : url.pathname;
     let payload;
 
     if (path.endsWith("/trades")) {
@@ -203,7 +206,13 @@ async function mockGeckoTerminal(page) {
       payload = poolPayload(poolRows.filter((pool) => addresses.includes(pool.address)));
     } else if (path === "/api/v2/search/pools") {
       const query = (url.searchParams.get("query") || "").toLowerCase();
-      payload = poolPayload(poolRows.filter((pool) => pool.name.toLowerCase().includes(query) || pool.address.toLowerCase().includes(query)));
+      if(query==="layoutqa"){
+        payload=poolPayload([
+          {...poolRows[0],base:"solana_layoutqa",address:"11111111111111111111111111111116",name:"EXCEPTIONALLY-LONG-POOL-NAME / USDC",tvl:"184400",volume:"200000"},
+          {...poolRows[1],address:"11111111111111111111111111111117",name:"WIF / SOL",tvl:"0.000002",volume:"200000",change:"571.70"}
+        ]);
+        payload.included=[...payload.included,{id:"solana_layoutqa",type:"token",attributes:{address:"11111111111111111111111111111126",name:"Long label layout fixture",symbol:"EXCEPTIONALLY-LONG-POOL-NAME"}}];
+      }else payload=poolPayload(poolRows.filter((pool) => pool.name.toLowerCase().includes(query) || pool.address.toLowerCase().includes(query)));
     } else if (path.endsWith("/pools") && path.includes("/networks/solana/")) {
       payload = poolPayload(poolRows);
     } else if (path.includes("/pools/")) {
@@ -217,6 +226,7 @@ async function mockGeckoTerminal(page) {
     await route.fulfill({
       status: 200,
       contentType: "application/json",
+      headers: {"X-Data-Fetched-At":new Date(Date.now()-1000).toISOString()},
       body: JSON.stringify(payload)
     });
   });
@@ -250,6 +260,50 @@ async function assertNoOverflow(page, viewport, surface) {
   if (measurements.document > viewport.width + 1 || measurements.body > viewport.width + 1) {
     throw new Error(viewport.name + " " + surface + ": horizontal overflow " + JSON.stringify(measurements));
   }
+  const collisions=await page.evaluate(()=>{
+    const failures=[];
+    for(const group of document.querySelectorAll(".metric-grid,.workspace-controls,.explorer-quick-sort,.section-switch,.stress-fields,.stress-results,.mobile-primary-nav,.market-preview-list")){
+      if(!group.getClientRects().length||getComputedStyle(group).visibility==="hidden")continue;
+      const kids=[...group.children].filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=="hidden").map(el=>el.getBoundingClientRect());
+      for(let i=0;i<kids.length;i++)for(let j=i+1;j<kids.length;j++){
+        const a=kids[i],b=kids[j];
+        if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>2&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>2)failures.push(group.className+" children "+i+" and "+j);
+      }
+    }
+    return failures;
+  });
+  if(collisions.length)throw Error(viewport.name+" "+surface+": overlapping components "+collisions.join("; "));
+}
+
+// Unlike document overflow, this catches elements intersecting inside a valid-width row.
+async function assertPoolRowGeometry(page, viewport, surface) {
+  if (!viewport.mobile) return;
+  const issues=await page.evaluate(()=>{
+    const issues=[];
+    const visible=el=>el&&el.getClientRects().length>0&&getComputedStyle(el).visibility!=="hidden";
+    const rect=el=>el.getBoundingClientRect();
+    const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+    const inside=(a,b)=>a.left>=b.left-1&&a.right<=b.right+1&&a.top>=b.top-1&&a.bottom<=b.bottom+1;
+    for(const row of document.querySelectorAll(".pool-table-row")){
+      if(!visible(row))continue;
+      const outer=rect(row);
+      const selectors=[".pair-avatar",".pool-identity>span:last-child",'[data-label="Liquidity"]','[data-label="24H change"]',".row-watch",".row-compare"];
+      const parts=selectors.map(name=>({name,el:row.querySelector(name)})).filter(p=>visible(p.el)).map(p=>({...p,r:rect(p.el)}));
+      for(const part of parts){
+        if(!inside(part.r,outer))issues.push(part.name+" outside row");
+        if(part.name===".row-watch"||part.name===".row-compare"){
+          if(getComputedStyle(part.el).position==="absolute")issues.push(part.name+" absolutely positioned");
+          if(part.r.width<43||part.r.height<43)issues.push(part.name+" touch target too small");
+        }
+      }
+      const tokens=[...row.querySelectorAll(".pair-avatar .token")];
+      const avatar=parts.find(p=>p.name===".pair-avatar");
+      if(avatar)for(const token of tokens)if(!inside(rect(token),avatar.r))issues.push("token outside avatar");
+      for(let i=0;i<parts.length;i++)for(let j=i+1;j<parts.length;j++)if(overlap(parts[i].r,parts[j].r))issues.push(parts[i].name+" overlaps "+parts[j].name);
+    }
+    return issues.slice(0,20);
+  });
+  if(issues.length)throw Error(viewport.name+" "+surface+": "+issues.join("; "));
 }
 
 async function openSidebarPage(page, viewport, label) {
@@ -274,6 +328,9 @@ try {
     const page = await context.newPage();
     const pageErrors = [];
     page.on("pageerror", (error) => pageErrors.push(error.message));
+    page.on("console", (message) => { if (message.type() === "error") console.log("BROWSER CONSOLE ERROR", message.text()); });
+    page.on("requestfailed", (request) => { if (request.url().includes("/api/gecko/")) console.log("GECKO REQUEST FAILED", request.url(), request.failure()?.errorText); });
+    page.on("response", (response) => { if (response.url().includes("/api/gecko/")) console.log("GECKO RESPONSE", response.status(), response.url()); });
     await mockGeckoTerminal(page);
 
     await page.goto(baseUrl, { waitUntil: "networkidle" });
@@ -287,7 +344,7 @@ try {
       methodologyLink: [...document.querySelectorAll(".desktop-nav a, .mobile-nav a")].some((link) => link.getAttribute("href") === "#methodology"),
       methodologySection: Boolean(document.querySelector("#methodology")),
       coinGeckoCredit: [...document.querySelectorAll(".hero-data-credit a")].some((link) =>
-        link.textContent?.trim() === "Data by CoinGecko API" && link.href === "https://www.coingecko.com/en/api"
+        link.textContent?.trim() === "Built with CoinGecko API" && link.href === "https://docs.coingecko.com/reference/introduction"
       ),
       featureTextFits: [...document.querySelectorAll(".feature-copy")].every((copy) =>
         copy.scrollWidth <= copy.clientWidth + 1
@@ -301,23 +358,43 @@ try {
       await page.locator('.mobile-nav a[href="#methodology"]').waitFor({ state: "visible" });
       await page.locator(".mobile-menu-button").click();
     }
+    await page.getByRole("heading",{name:"From observation to preparation."}).waitFor({state:"visible"});
+    await page.getByRole("heading",{name:"Start with the evidence."}).waitFor({state:"visible"});
+    if(await page.locator(".market-preview-row").count()<1) throw new Error(viewport.name+": live market preview not rendered");
+    if(await page.locator(".feature-link").count()!==4)throw new Error("Feature navigation missing");
     await assertNoOverflow(page, viewport, "landing");
     if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
       await page.screenshot({ path: "artifacts/pooltrace-landing-" + viewport.name + ".png", fullPage: true });
     }
 
-    await page.locator(".primary-button").click();
-    await page.waitForURL("**/app");
+    await page.locator(".hero .primary-button").click();
+    await page.waitForURL("**/app/explorer");
     await page.locator(".dashboard-shell").waitFor({ state: "visible" });
-    await page.locator(".source-status.status-ready").waitFor({ state: "visible" });
+    if(viewport.mobile){await page.getByRole("navigation",{name:"Quick navigation"}).waitFor({state:"visible"});await page.getByRole("button",{name:"Home",exact:true}).click();await page.waitForURL("**/app");await page.getByRole("button",{name:"Explore",exact:true}).click();await page.waitForURL("**/app/explorer");}
+    if (viewport.mobile) {
+      await page.locator(".mobile-sidebar-toggle").click();
+      await page.locator(".sidebar-scrim").waitFor({ state: "visible" });
+    }
+    await page.getByRole("button", { name: "Overview", exact: true }).click();
+    await page.waitForURL("**/app");
+    const sourceStatus = page.locator(".source-status");
+    await sourceStatus.waitFor({ state: "visible" });
+    await page.screenshot({ path: "artifacts/debug-workspace-" + viewport.name + ".png", fullPage: true });
+    const sourceStatusClass = await sourceStatus.getAttribute("class");
+    if (!sourceStatusClass?.includes("status-ready")) {
+      throw new Error(viewport.name + ": workspace source status did not become ready: " + sourceStatusClass + " · " + await sourceStatus.innerText());
+    }
     const workspaceCredit = page.locator(".workspace-data-credit");
-    if (await workspaceCredit.textContent() !== "Data by CoinGecko API ↗" || !(await workspaceCredit.getAttribute("href"))?.includes("coingecko.com/en/api")) {
+    if (await workspaceCredit.textContent() !== "Built with CoinGecko API ↗" || !(await workspaceCredit.getAttribute("href"))?.includes("docs.coingecko.com/reference/introduction")) {
       throw new Error(viewport.name + ": persistent CoinGecko data attribution is missing.");
     }
     if (await page.locator(".sidebar-nav-group").count() !== 4 || await page.locator(".sidebar-link").count() !== 9) {
       throw new Error(viewport.name + ": grouped workspace navigation is incomplete.");
     }
 
+    await page.getByRole("heading",{name:"What would you like to investigate?"}).waitFor({state:"visible"});
+    await page.locator(".market-summary-disclosure>summary").click();
+    await page.locator(".live-chart-area .recharts-bar-rectangle").first().waitFor({state:"visible"});
     const overview = await page.evaluate(() => {
       const chartLabels = [...document.querySelectorAll(".live-chart-area .recharts-yAxis .recharts-cartesian-axis-tick-value")]
         .map((node) => {
@@ -344,6 +421,7 @@ try {
       throw new Error(viewport.name + ": live overview check failed " + JSON.stringify(overview));
     }
     await assertNoOverflow(page, viewport, "overview");
+    await assertPoolRowGeometry(page,viewport,"overview");
     if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
       await page.screenshot({ path: "artifacts/pooltrace-overview-" + viewport.name + ".png", fullPage: true });
     }
@@ -378,6 +456,11 @@ try {
           throw new Error(viewport.name + ": pool comparison cards overflow or failed to collapse into a mobile grid " + JSON.stringify(layout));
         }
       }
+      await page.getByRole("button",{name:"Filters",exact:true}).click();
+      await page.locator("#explorer-filters").waitFor({state:"visible"});
+      await page.getByRole("button",{name:"Filters",exact:true}).click();
+      await page.locator("#explorer-filters").waitFor({state:"hidden"});
+      await page.locator(".progressive-panel summary").filter({hasText:"Liquidity concentration"}).click();
       await page.getByRole("heading", { name: "Liquidity concentration" }).waitFor({ state: "visible" });
       if (viewport.name === "desktop-1536") {
         await page.getByRole("button", { name: "Add WIF/SOL to comparison" }).click();
@@ -392,8 +475,9 @@ try {
         }
       }
       await assertNoOverflow(page, viewport, "pool explorer");
+      await assertPoolRowGeometry(page,viewport,"search result");
       await page.locator(".pool-identity").filter({ hasText: "WIF/SOL" }).click();
-      await page.getByRole("heading", { name: "WIF/SOL" }).waitFor({ state: "visible" });
+      await page.locator(".workspace-heading h1").filter({ hasText: "WIF/SOL" }).waitFor({ state: "visible" });
       await page.locator(".live-detail-chart .recharts-area").waitFor({ state: "visible" });
       if (viewport.name === "mobile-390") {
         await page.waitForTimeout(650);
@@ -421,6 +505,7 @@ try {
       }
 
       await openSidebarPage(page, viewport, "Trade Activity");
+      await page.screenshot({ path: "artifacts/debug-trade-activity-" + viewport.name + ".png", fullPage: true });
       await page.locator(".trade-table-row").first().waitFor({ state: "visible" });
       if (await page.locator(".trade-summary-grid > div").count() !== 5) {
         throw new Error(viewport.name + ": advanced trade activity summary did not render.");
@@ -462,6 +547,8 @@ try {
       if (await page.locator(".radar-event-row").count() !== 2) {
         throw new Error(viewport.name + ": cross-pool event evidence list did not render both pool events.");
       }
+      await page.getByRole("button",{name:"Save research",exact:true}).click();
+      await page.getByRole("button",{name:"Saved to research",exact:true}).waitFor({state:"visible"});
       const exportButton = page.getByRole("button", { name: "Export evidence CSV" });
       if (await exportButton.count() !== 1 || await exportButton.isDisabled()) {
         throw new Error(viewport.name + ": auditable liquidity evidence export is not available.");
@@ -475,6 +562,25 @@ try {
           throw new Error("Liquidity evidence export did not produce a CSV file.");
         }
       }
+      await page.getByRole("navigation",{name:"Radar sections"}).waitFor({state:"visible"});
+      await page.getByRole("button",{name:"Stress test",exact:true}).click();
+      await page.getByRole("heading", { name: "Liquidity stress lab" }).waitFor({ state: "visible" });
+      await page.getByLabel("Hypothetical order (USD)").fill("2000");
+      await page.getByLabel("Liquidity withdrawn (%)").fill("75");
+      await page.getByText("Stressed modeled impact").waitFor({ state: "visible" });
+      const receiptButton = page.getByRole("button", { name: "Export evidence receipt" });
+      if (await receiptButton.isDisabled()) throw new Error("Successful scan receipt unavailable");
+      if (viewport.name === "desktop-1536") {
+        const [receipt] = await Promise.all([page.waitForEvent("download"), receiptButton.click()]);
+        if (!receipt.suggestedFilename().endsWith(".json")) throw new Error("Receipt export failed");
+      }
+      await page.getByRole("button",{name:"History",exact:true}).click();
+      await page.getByRole("heading",{name:"Liquidity history & alerts"}).waitFor({state:"visible"});
+      await page.getByLabel("TVL decline threshold").selectOption("10");
+      await page.getByRole("button",{name:"LP planner",exact:true}).click();
+      await page.getByRole("heading",{name:"LP position planner"}).waitFor({state:"visible"});
+      await page.getByLabel("Relative asset price change (%)").fill("100");
+      await page.getByText("Impermanent loss before fees").waitFor({state:"visible"});
       await assertNoOverflow(page, viewport, "liquidity radar");
       if (viewport.name === "mobile-390") {
         await page.screenshot({ path: "artifacts/pooltrace-liquidity-radar-mobile-390.png", fullPage: true });
@@ -491,6 +597,10 @@ try {
         await page.locator(".row-watch").first().click();
       }
       await openSidebarPage(page, viewport, "Watchlist");
+      await page.getByRole("heading",{name:"Saved research"}).waitFor({state:"visible"});
+      await page.getByRole("button",{name:/Liquidity scan/}).waitFor({state:"visible"});
+      await page.getByRole("button",{name:/Liquidity scan/}).click();
+      await page.getByRole("button",{name:"Export JSON"}).waitFor({state:"visible"});
       if (viewport.name === "desktop-1536") {
         await page.locator(".pool-table-row").first().waitFor({ state: "visible" });
       } else {
@@ -518,6 +628,21 @@ try {
       }
     }
 
+    if(viewport.mobile){
+      await openSidebarPage(page,viewport,"Pool Explorer");
+      await page.locator(".pool-table-row").first().waitFor({state:"visible"});
+      await assertPoolRowGeometry(page,viewport,"explorer all widths");
+      await page.getByRole("textbox",{name:"Search pools"}).fill("layoutqa");
+      await page.locator(".explorer-toolbar button[type=submit]").click();
+      const anomaly=page.locator(".explorer-anomaly-panel");
+      await anomaly.waitFor({state:"visible"});
+      await page.getByRole("button",{name:"Open EXCEPTIONALLY-LONG-POOL-NAME/USDC pool details",exact:true}).waitFor({state:"visible"});
+      await anomaly.locator("summary").click();
+      await anomaly.locator(".pool-table-row").first().waitFor({state:"visible"});
+      await assertPoolRowGeometry(page,viewport,"flagged and long-label fixtures");
+      await assertNoOverflow(page,viewport,"flagged pool layout");
+      if(viewport.name==="mobile-390")await page.screenshot({path:"artifacts/pooltrace-mobile-collision-check.png",fullPage:true});
+    }
     if (pageErrors.length) throw new Error(viewport.name + ": browser runtime errors " + pageErrors.join(" | "));
     console.log("PASS " + viewport.name + ": live dashboard renders without horizontal overflow.");
     await context.close();
