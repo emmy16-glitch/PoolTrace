@@ -105,3 +105,9 @@ test("assigns bounded impact scores and avoids labelling every ordinary signal h
   assert.ok(signals.every((signal) => ["low", "medium", "high"].includes(signal.severity)));
   assert.ok(signals.some((signal) => signal.severity !== "high"));
 });
+
+test("does not show net trading flow as a coverage metric when the provider does not report it", () => {
+  const quality = buildDataQuality([pool()], new Date().toISOString());
+  assert.equal(quality.coverage.some((metric) => metric.key === "netBuyVolumeUsd"), false);
+  assert.ok(quality.coverage.every((metric) => metric.count > 0));
+});
