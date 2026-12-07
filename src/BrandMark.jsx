@@ -5,9 +5,9 @@ export function WaveLogo({ className = "wave-logo" }) {
     <svg className={className} viewBox="0 0 64 54" role="img" aria-label="PoolTrace">
       <defs>
         <linearGradient id="waveGradient" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#B5F7D2" />
-          <stop offset="0.48" stopColor="#7CE4B1" />
-          <stop offset="1" stopColor="#50CBA0" />
+          <stop offset="0" stopColor="#12E8D0" />
+          <stop offset="0.48" stopColor="#328DFF" />
+          <stop offset="1" stopColor="#B43CFF" />
         </linearGradient>
       </defs>
       <path d="M7 13.5C17 13.5 19.5 5.5 29.5 5.5C39 5.5 41.5 13.5 52 13.5" />

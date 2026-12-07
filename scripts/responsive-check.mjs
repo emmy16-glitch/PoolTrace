@@ -317,9 +317,10 @@ try {
       await page.screenshot({ path: "artifacts/pooltrace-landing-" + viewport.name + ".png", fullPage: true });
     }
 
-    await page.locator(".primary-button").click();
-    await page.waitForURL("**/app/radar");
+    await page.locator(".hero .primary-button").click();
+    await page.waitForURL("**/app/explorer");
     await page.locator(".dashboard-shell").waitFor({ state: "visible" });
+    if(viewport.mobile){await page.getByRole("navigation",{name:"Quick navigation"}).waitFor({state:"visible"});await page.getByRole("button",{name:"Home",exact:true}).click();await page.waitForURL("**/app");await page.getByRole("button",{name:"Explore",exact:true}).click();await page.waitForURL("**/app/explorer");}
     if (viewport.mobile) {
       await page.locator(".mobile-sidebar-toggle").click();
       await page.locator(".sidebar-scrim").waitFor({ state: "visible" });
@@ -401,6 +402,11 @@ try {
           throw new Error(viewport.name + ": pool comparison cards overflow or failed to collapse into a mobile grid " + JSON.stringify(layout));
         }
       }
+      await page.getByRole("button",{name:"Filters",exact:true}).click();
+      await page.locator("#explorer-filters").waitFor({state:"visible"});
+      await page.getByRole("button",{name:"Filters",exact:true}).click();
+      await page.locator("#explorer-filters").waitFor({state:"hidden"});
+      await page.locator(".progressive-panel summary").filter({hasText:"Liquidity concentration"}).click();
       await page.getByRole("heading", { name: "Liquidity concentration" }).waitFor({ state: "visible" });
       if (viewport.name === "desktop-1536") {
         await page.getByRole("button", { name: "Add WIF/SOL to comparison" }).click();
@@ -500,6 +506,7 @@ try {
         }
       }
       await page.getByRole("navigation",{name:"Radar sections"}).waitFor({state:"visible"});
+      await page.getByRole("button",{name:"Stress test",exact:true}).click();
       await page.getByRole("heading", { name: "Liquidity stress lab" }).waitFor({ state: "visible" });
       await page.getByLabel("Hypothetical order (USD)").fill("2000");
       await page.getByLabel("Liquidity withdrawn (%)").fill("75");
@@ -510,9 +517,11 @@ try {
         const [receipt] = await Promise.all([page.waitForEvent("download"), receiptButton.click()]);
         if (!receipt.suggestedFilename().endsWith(".json")) throw new Error("Receipt export failed");
       }
+      await page.getByRole("button",{name:"History",exact:true}).click();
       await page.getByRole("heading",{name:"Liquidity history & alerts"}).waitFor({state:"visible"});
-      await page.getByRole("heading",{name:"LP position planner"}).waitFor({state:"visible"});
       await page.getByLabel("TVL decline threshold").selectOption("10");
+      await page.getByRole("button",{name:"LP planner",exact:true}).click();
+      await page.getByRole("heading",{name:"LP position planner"}).waitFor({state:"visible"});
       await page.getByLabel("Relative asset price change (%)").fill("100");
       await page.getByText("Impermanent loss before fees").waitFor({state:"visible"});
       await assertNoOverflow(page, viewport, "liquidity radar");

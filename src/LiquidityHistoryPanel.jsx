@@ -4,7 +4,7 @@ import { buildHistoryAlerts,estimateLpScenario } from "./services/liquidityHisto
 import "./liquidity-stress.css";
 import "./liquidity-history.css";
 
-export default function LiquidityHistoryPanel({history=[],storageAvailable=true,onClearHistory}){
+export default function LiquidityHistoryPanel({history=[],storageAvailable=true,onClearHistory,section}){
   const [pool,setPool]=useState("");
   const [threshold,setThreshold]=useState("20");
   const [hours,setHours]=useState("24");
@@ -22,7 +22,7 @@ export default function LiquidityHistoryPanel({history=[],storageAvailable=true,
   const percent=first?.tvl>0&&points.length>1?100*(latest.tvl-first.tvl)/first.tvl:null;
   const max=Math.max(...points.map(r=>r.tvl),1);
   return <>
-    <article className="dashboard-panel stress-panel">
+    <article className="dashboard-panel stress-panel" hidden={section==="planner"}>
       <div className="panel-heading"><div><h2>Liquidity history &amp; alerts</h2><p>Observe actual provider snapshots and threshold crossings over time.</p></div></div>
       <p className="stress-note">Browser-local history from fresh, timestamped top-pool responses while the workspace is open. Up to 40 pools per response, five-minute minimum sampling interval, up to 2,400 records or 30 days. No backfill or background monitoring; missing pools are not counted as zero. TVL changes may reflect price movements, not withdrawals.</p>
       {!storageAvailable&&<p role="status">Browser storage unavailable. History is retained only for this session.</p>}
@@ -37,7 +37,7 @@ export default function LiquidityHistoryPanel({history=[],storageAvailable=true,
       {!alerts.length&&<p className="stress-note">No recorded crossings for this threshold and window. This is not a safety verdict.</p>}
       {history.length>0&&<button type="button" className="outline-button" onClick={()=>{if(confirmClear){onClearHistory();setConfirmClear(false);}else setConfirmClear(true);}}>{confirmClear?"Confirm clear local history":"Clear local history"}</button>}
     </article>
-    <article className="dashboard-panel stress-panel">
+    <article className="dashboard-panel stress-panel" hidden={section==="history"}>
       <div className="panel-heading"><div><h2>LP position planner</h2><p>Compare a hypothetical balanced LP position with simply holding both assets.</p></div></div>
       <p className="stress-note">Assumes a full-range, 50/50 constant-product position, constant quote asset USD price, no rebalances, and manually entered fees. Not a Meteora concentrated/dynamic position quote or yield forecast.</p>
       <div className="stress-fields"><label>Initial deposit (USD)<input type="number" min="0.01" max="1000000000" value={deposit} onChange={e=>setDeposit(e.target.value)}/></label><label>Relative asset price change (%)<input type="number" min="-99.99" max="100000" value={change} onChange={e=>setChange(e.target.value)}/></label><label>Hypothetical fees earned (USD)<input type="number" min="0" max="1000000000" value={fees} onChange={e=>setFees(e.target.value)}/></label></div>

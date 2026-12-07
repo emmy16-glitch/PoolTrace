@@ -136,7 +136,7 @@ function LandingPage() {
         <nav className="desktop-nav" aria-label="Main navigation">
           <a href="#features">Platform</a>
           <a href="#methodology">Methodology</a>
-          <a className="nav-workspace-link" href="/app/radar">Open workspace <ArrowRight /></a>
+          <a className="nav-workspace-link" href="/app/explorer">Open workspace <ArrowRight /></a>
         </nav>
 
         <button
@@ -154,7 +154,7 @@ function LandingPage() {
           <nav className="mobile-nav" id="mobile-navigation" aria-label="Mobile navigation">
             <a href="#features" onClick={closeMenu}>Platform</a>
             <a href="#methodology" onClick={closeMenu}>Methodology</a>
-            <a href="/app/radar" onClick={closeMenu}>Open workspace <ArrowRight /></a>
+            <a href="/app/explorer" onClick={closeMenu}>Open workspace <ArrowRight /></a>
           </nav>
         )}
       </header>
@@ -166,9 +166,9 @@ function LandingPage() {
             <h1 id="hero-title">
               <span>See where</span><span className="gradient-word">liquidity moves.</span>
             </h1>
-            <p className="hero-subtitle">The evidence-first liquidity terminal for Solana.</p>
+            <p className="hero-subtitle">Track where liquidity moves on Solana.</p>
             <p className="hero-description">
-              Discover pools, trace liquidity movements, stress-test hypothetical positions and verify the underlying transactions. One workspace, no wallet connection required.
+              Find liquidity pools, see money entering or leaving them, and check the transactions yourself. No wallet or trading required.
             </p>
             <p className="hero-data-credit">
               <a href="https://docs.coingecko.com/reference/introduction" target="_blank" rel="noreferrer">Built with CoinGecko API</a>
@@ -176,8 +176,8 @@ function LandingPage() {
             </p>
 
             <div className="hero-actions">
-              <button className="action-button primary-button" type="button" onClick={() => navigate("/app/radar")}>
-                <span>Launch workspace</span>
+              <button className="action-button primary-button" type="button" onClick={() => navigate("/app/explorer")}>
+                <span>Explore pools</span>
                 <ArrowRight />
               </button>
               <a className="action-button secondary-button" href="#features">

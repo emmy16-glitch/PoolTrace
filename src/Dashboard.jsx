@@ -457,7 +457,7 @@ function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool }) {
           </div>
         </div>
       )}
-      {pools.length > 0 && <DataQualityPanel pools={pools} fetchedAt={fetchedAt} />}
+      {pools.length > 0 && <details className="progressive-panel"><summary>Data quality &amp; coverage <CaretDown size={16}/></summary><DataQualityPanel pools={pools} fetchedAt={fetchedAt} /></details>}
 
       {!pools.length ? (
         <article className="dashboard-panel">
@@ -662,6 +662,7 @@ function PoolExplorerPage({ pools, status, fetchedAt, onRefresh, watchlist, onTo
   const [paginationError, setPaginationError] = useState("");
   const [paginationStale, setPaginationStale] = useState(false);
   const [compareAddresses, setCompareAddresses] = useState([]);
+  const [filtersOpen,setFiltersOpen] = useState(false);
   const searchControllerRef = useRef(null);
   const loadMoreControllerRef = useRef(null);
 
@@ -860,10 +861,14 @@ function PoolExplorerPage({ pools, status, fetchedAt, onRefresh, watchlist, onTo
           <button className="outline-button" type="submit" disabled={searchStatus === "loading"}>
             {searchStatus === "loading" ? "Searching…" : "Search"}
           </button>
+          <button className="outline-button explorer-filter-toggle" type="button" aria-expanded={filtersOpen} aria-controls="explorer-filters" onClick={()=>setFiltersOpen(v=>!v)}><Funnel size={16}/> Filters{dex!=="All"||minimumLiquidity!=="0"||minimumVolume!=="0" ? " · Active" : ""}</button>
+          <div className="explorer-quick-sort" role="group" aria-label="Pool ranking">{[["volume","Volume"],["liquidity","Liquidity"],["change","Movers"],["age","New"]].map(([value,label])=><button key={value} type="button" aria-pressed={sortBy===value} className={sortBy===value?"active":""} onClick={()=>setSortBy(value)}>{label}</button>)}</div>
+          <div className="explorer-filter-group" id="explorer-filters" hidden={!filtersOpen}>
           <label className="filter-select"><span>DEX</span><select value={dex} onChange={(event) => setDex(event.target.value)}><option value="All">All DEXes</option>{dexOptions.map((name) => <option key={name}>{name}</option>)}</select><CaretDown size={13} aria-hidden="true" /></label>
           <label className="filter-select"><span>Min. liquidity</span><select value={minimumLiquidity} onChange={(event) => setMinimumLiquidity(event.target.value)}><option value="0">Any</option><option value="100000">$100K+</option><option value="1000000">$1M+</option><option value="10000000">$10M+</option><option value="100000000">$100M+</option></select><CaretDown size={13} aria-hidden="true" /></label>
           <label className="filter-select"><span>Min. volume</span><select value={minimumVolume} onChange={(event) => setMinimumVolume(event.target.value)}><option value="0">Any</option><option value="100000">$100K+</option><option value="1000000">$1M+</option><option value="10000000">$10M+</option></select><CaretDown size={13} aria-hidden="true" /></label>
           <label className="filter-select"><span>Sort by</span><select aria-label="Sort pools by" value={sortBy} onChange={(event) => setSortBy(event.target.value)}><option value="volume">24H volume</option><option value="liquidity">Liquidity</option><option value="change">Price change</option><option value="age">Newest pools</option></select><CaretDown size={13} aria-hidden="true" /></label>
+          </div>
         </form>
         <div className="explorer-summary">
           <div className="explorer-summary-copy">
@@ -899,7 +904,7 @@ function PoolExplorerPage({ pools, status, fetchedAt, onRefresh, watchlist, onTo
                 <PoolTable pools={filteredAnomalousPools} onOpenPool={onOpenPool} />
               </details>
             )}
-            <PoolConcentrationPanel pools={filteredResult.all} />
+            <details className="progressive-panel"><summary>Liquidity concentration &amp; coverage <CaretDown size={16}/></summary><PoolConcentrationPanel pools={filteredResult.all} /></details>
             {paginationError && <p className="inline-error" role="status">{paginationError}</p>}
             {hasMore && discoveryPage < 10 && (
               <div className="pool-load-more">
@@ -1320,7 +1325,7 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
         </div>
       )}
       <nav className="detail-tabs" aria-label="Pool detail sections">
-        {["Overview", "Trades", "Liquidity Events"].map((tab) => (
+        {["Overview", "Trades", "Liquidity Events", "Verify"].map((tab) => (
           <button key={tab} className={activeTab === tab ? "active" : ""} type="button" aria-pressed={activeTab === tab} onClick={() => setActiveTab(tab)}>{tab}</button>
         ))}
       </nav>
@@ -1361,7 +1366,7 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
                 <div><span>Pool address</span><strong className="address-value">{detail.address}</strong></div>
               </div>
             </article>
-            <SolanaAccountVerification poolAddress={detail.address} />
+
           </div>
         </div>
       ) : activeTab === "Trades" ? (
@@ -1369,9 +1374,9 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
           <PanelHeading title="Recent trades" subtitle={detail.pair + " · provider-reported trades from the past 24 hours"} />
           <Suspense fallback={<EmptyState title="Loading trade records" description="Preparing the selected pool trade feed." />}><TradeTable pool={detail} /></Suspense>
         </article>
-      ) : (
+      ) : activeTab === "Liquidity Events" ? (
         <LiquidityEventsPanel pool={detail} />
-      )}
+      ) : <SolanaAccountVerification poolAddress={detail.address} />}
       {activeTab === "Overview" && <div className="source-note"><Database size={13} /> Historical price and volume are provider OHLCV data. Historical TVL is not supplied by this chart endpoint.</div>}
     </div>
   );
@@ -1650,6 +1655,10 @@ export default function Dashboard() {
   };
 
   const refreshPools = () => setRefreshKey((key) => key + 1);
+  const primaryNav = [{id:"overview",label:"Home",icon:House},{id:"explorer",label:"Explore",icon:MagnifyingGlass},{id:"liquidity-radar",label:"Activity",icon:Waves},{id:"watchlist",label:"Saved",icon:BookmarkSimple}];
+  const primaryActive = ["radar","trades"].includes(activeNav)?"explorer":["liquidity","watchtower"].includes(activeNav)?"liquidity-radar":activeNav;
+  useEffect(()=>{if(!location.hash)window.scrollTo({top:0,behavior:"instant"});},[location.pathname]);
+  useEffect(()=>{if(!mobileNavOpen)return;const handler=e=>{if(e.key==="Escape")setMobileNavOpen(false)};window.addEventListener("keydown",handler);return()=>window.removeEventListener("keydown",handler)},[mobileNavOpen]);
 
   return (
     <div className="dashboard-shell">
@@ -1724,6 +1733,9 @@ export default function Dashboard() {
         {activePage === "watchlist" && <WatchlistPage watchlist={watchlist} onToggleWatch={toggleWatch} onOpenPool={openPool} refreshToken={fetchedAt} />}
         {activePage === "settings" && <Suspense fallback={<article className="dashboard-panel"><EmptyState title="Loading settings" description="Preparing workspace settings." /></article>}><SettingsPage autoRefresh={autoRefresh} onToggleAutoRefresh={() => setAutoRefresh((value) => !value)} watchlistCount={watchlist.length} onClearWatchlist={() => setWatchlist([])} fetchedAt={fetchedAt} /></Suspense>}
       </main>
+      <nav className="mobile-primary-nav" aria-label="Quick navigation">
+        {primaryNav.map(({id,label,icon:Icon})=><button type="button" key={id} className={primaryActive===id?"active":""} aria-current={primaryActive===id?"page":undefined} onClick={()=>navigateTo(id)}><Icon size={22} weight={primaryActive===id?"fill":"regular"} aria-hidden="true"/><span>{label}</span></button>)}
+      </nav>
     </div>
   );
 }
