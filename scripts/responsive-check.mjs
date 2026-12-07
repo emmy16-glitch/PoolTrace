@@ -206,10 +206,13 @@ async function mockGeckoTerminal(page) {
       payload = poolPayload(poolRows.filter((pool) => addresses.includes(pool.address)));
     } else if (path === "/api/v2/search/pools") {
       const query = (url.searchParams.get("query") || "").toLowerCase();
-      payload = query==="layoutqa" ? poolPayload([
-        {...poolRows[0],address:"11111111111111111111111111111116",name:"EXCEPTIONALLY-LONG-POOL-NAME / USDC",tvl:"184400",volume:"200000"},
-        {...poolRows[1],address:"11111111111111111111111111111117",name:"WIF / SOL",tvl:"0.000002",volume:"200000",change:"571.70"}
-      ]) : poolPayload(poolRows.filter((pool) => pool.name.toLowerCase().includes(query) || pool.address.toLowerCase().includes(query)));
+      if(query==="layoutqa"){
+        payload=poolPayload([
+          {...poolRows[0],base:"solana_layoutqa",address:"11111111111111111111111111111116",name:"EXCEPTIONALLY-LONG-POOL-NAME / USDC",tvl:"184400",volume:"200000"},
+          {...poolRows[1],address:"11111111111111111111111111111117",name:"WIF / SOL",tvl:"0.000002",volume:"200000",change:"571.70"}
+        ]);
+        payload.included=[...payload.included,{id:"solana_layoutqa",type:"token",attributes:{address:"11111111111111111111111111111126",name:"Long label layout fixture",symbol:"EXCEPTIONALLY-LONG-POOL-NAME"}}];
+      }else payload=poolPayload(poolRows.filter((pool) => pool.name.toLowerCase().includes(query) || pool.address.toLowerCase().includes(query)));
     } else if (path.endsWith("/pools") && path.includes("/networks/solana/")) {
       payload = poolPayload(poolRows);
     } else if (path.includes("/pools/")) {
@@ -257,6 +260,19 @@ async function assertNoOverflow(page, viewport, surface) {
   if (measurements.document > viewport.width + 1 || measurements.body > viewport.width + 1) {
     throw new Error(viewport.name + " " + surface + ": horizontal overflow " + JSON.stringify(measurements));
   }
+  const collisions=await page.evaluate(()=>{
+    const failures=[];
+    for(const group of document.querySelectorAll(".metric-grid,.workspace-controls,.explorer-quick-sort,.section-switch,.stress-fields,.stress-results,.mobile-primary-nav,.market-preview-list")){
+      if(!group.getClientRects().length||getComputedStyle(group).visibility==="hidden")continue;
+      const kids=[...group.children].filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=="hidden").map(el=>el.getBoundingClientRect());
+      for(let i=0;i<kids.length;i++)for(let j=i+1;j<kids.length;j++){
+        const a=kids[i],b=kids[j];
+        if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>2&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>2)failures.push(group.className+" children "+i+" and "+j);
+      }
+    }
+    return failures;
+  });
+  if(collisions.length)throw Error(viewport.name+" "+surface+": overlapping components "+collisions.join("; "));
 }
 
 // Unlike document overflow, this catches elements intersecting inside a valid-width row.
@@ -611,6 +627,7 @@ try {
       await page.locator(".explorer-toolbar button[type=submit]").click();
       const anomaly=page.locator(".explorer-anomaly-panel");
       await anomaly.waitFor({state:"visible"});
+      await page.getByText("EXCEPTIONALLY-LONG-POOL-NAME/USDC",{exact:true}).waitFor({state:"visible"});
       await anomaly.locator("summary").click();
       await anomaly.locator(".pool-table-row").first().waitFor({state:"visible"});
       await assertPoolRowGeometry(page,viewport,"flagged and long-label fixtures");
