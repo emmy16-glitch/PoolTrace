@@ -22,6 +22,7 @@ import {
 } from "./services/liquidityIntelligence.js";
 import { isLiquidityEventsSupported } from "./services/geckoTerminal.js";
 import { verifySolanaEvidence } from "./services/solanaVerification.js";
+import { clearRadarScan, loadRadarScan, saveRadarScan } from "./services/radarScanStorage.js";
 
 function shortAddress(address) {
   if (!address) return "—";
@@ -90,12 +91,22 @@ function SolanaTransactionVerification({ signature }) {
   );
 }
 
+function readRestoredScan() {
+  try {
+    if (typeof window === "undefined") return null;
+    return loadRadarScan(window.sessionStorage);
+  } catch {
+    return null;
+  }
+}
+
 function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history, storageAvailable, onClearHistory, onSaveResearch, onViewSaved }) {
-  const [scanData, setScanData] = useState(null);
+  const [restoredScan, setRestoredScan] = useState(() => readRestoredScan());
+  const [scanData, setScanData] = useState(() => restoredScan?.scanData || null);
   const [saveState,setSaveState]=useState("idle");
   const [saveError,setSaveError]=useState("");
   const saveResult=async()=>{setSaveState("saving");setSaveError("");try{await onSaveResearch(scanData);setSaveState("saved")}catch(e){setSaveState("error");setSaveError(e.message||"Could not save research.")}};
-  const [status, setStatus] = useState("idle");
+  const [status, setStatus] = useState(() => restoredScan ? "ready" : "idle");
   const [error, setError] = useState(null);
   const [eventFilter, setEventFilter] = useState("all");
   const [section,setSection]=useState(()=>({"#stress-tools":"stress","#research-tools":"history"}[window.location.hash]||"scan"));
@@ -123,11 +134,19 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history,
 
   useEffect(() => () => controllerRef.current?.abort(), []);
   useEffect(()=>{const sync=()=>setSection({"#stress-tools":"stress","#research-tools":"history","#lp-tools":"planner"}[window.location.hash]||"scan");window.addEventListener("hashchange",sync);return()=>window.removeEventListener("hashchange",sync)},[]);
+  // A refresh of /app/radar restores the last scan from this session
+  // instead of resetting to "Run your first cross-pool scan".
+  useEffect(() => {
+    if (status !== "ready" || !scanData) return;
+    try { saveRadarScan(window.sessionStorage, scanData); } catch { /* scan stays in memory only */ }
+  }, [status, scanData]);
 
   const runScan = async () => {
     controllerRef.current?.abort();
     const controller = new AbortController();
     controllerRef.current = controller;
+    setRestoredScan(null);
+    try { clearRadarScan(window.sessionStorage); } catch { /* a stale scan simply expires */ }
     setStatus("loading");
     setSaveState("idle");
     setSaveError("");
@@ -281,6 +300,7 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history,
             </span>
             <span>{scanData.supportedPoolCount} supported pools found · up to {scanData.limit} scanned</span>
             <span>{new Date(scanData.completedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+            {restoredScan && <span>Restored from this browser session — run a scan again for fresh provider data</span>}
           </div>
 
           <div className="research-save-bar"><div><strong>Keep this investigation</strong><small>Save a historical evidence report in this browser.</small></div><button type="button" className="primary-button" disabled={saveState==="saving"||saveState==="saved"} onClick={saveResult}>{saveState==="saved"?"Saved to research":saveState==="saving"?"Saving…":"Save research"}</button>{saveState==="saved"&&<button type="button" className="outline-button" onClick={onViewSaved}>View saved research <ArrowRight size={14}/></button>}{saveError&&<p role="alert">{saveError}</p>}</div>
@@ -466,6 +486,16 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history,
                 {scanData.discovery.failedPages.length > 0 && <span className="radar-excluded-note">{scanData.discovery.failedPages.length} discovery page(s) failed</span>}
               </div>
             )}
+            {scanData.discovery?.failedPages?.length > 0 && (
+              <ul className="radar-failed-pages" role="status">
+                {scanData.discovery.failedPages.map((failedPage) => (
+                  <li key={failedPage.dexId + "-" + failedPage.page}>
+                    {failedPage.dexId} · page {failedPage.page} failed: {failedPage.message}
+                    {" "}Later pages were still checked where possible, so this does not end the scan.
+                  </li>
+                ))}
+              </ul>
+            )}
             <div className="radar-pool-status-list">
               {scanData.scans.map((scan) => (
                 <div className="radar-pool-status-row" key={scan.pool.address}>
@@ -489,7 +519,7 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history,
 
       <div className="source-note">
         <Database size={13} aria-hidden="true" />
-        Data by CoinGecko API · Solana liquidity-event records · Transactions and sender addresses independently open in Solscan
+        Built with CoinGecko API · Solana liquidity-event records · Transactions and sender addresses independently open in Solscan
       </div>
       </div>
       <div className="radar-tab-body" hidden={section!=="stress"}><LiquidityStressPanel pools={pools} dataStatus={dataStatus} fetchedAt={fetchedAt} scanData={status === "ready" ? scanData : null} /></div>
