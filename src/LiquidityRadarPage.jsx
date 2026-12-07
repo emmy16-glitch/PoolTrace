@@ -118,6 +118,7 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history,
   );
 
   useEffect(() => () => controllerRef.current?.abort(), []);
+  useEffect(()=>{const id=window.location.hash.slice(1);if(["scan-results","stress-tools","research-tools"].includes(id))document.getElementById(id)?.scrollIntoView({block:"start"});},[]);
 
   const runScan = async () => {
     controllerRef.current?.abort();
@@ -229,8 +230,8 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history,
         </div>
       </article>
 
-      <LiquidityStressPanel pools={pools} dataStatus={dataStatus} fetchedAt={fetchedAt} scanData={status === "ready" ? scanData : null} />
-      <LiquidityHistoryPanel history={history} storageAvailable={storageAvailable} onClearHistory={onClearHistory} />
+      <nav className="radar-jump-links" aria-label="Radar sections"><a href="#scan-results">01 · Scan results</a><a href="#stress-tools">02 · Stress lab &amp; receipts</a><a href="#research-tools">03 · History &amp; LP planning</a></nav>
+      <div id="scan-results" className="radar-section-anchor" />
 
       {!pools.length ? (
         <article className="dashboard-panel">
@@ -482,6 +483,10 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history,
         <Database size={13} aria-hidden="true" />
         Data by CoinGecko API · Solana liquidity-event records · Transactions and sender addresses independently open in Solscan
       </div>
+      <div id="stress-tools" className="radar-section-anchor" />
+      <LiquidityStressPanel pools={pools} dataStatus={dataStatus} fetchedAt={fetchedAt} scanData={status === "ready" ? scanData : null} />
+      <div id="research-tools" className="radar-section-anchor" />
+      <LiquidityHistoryPanel history={history} storageAvailable={storageAvailable} onClearHistory={onClearHistory} />
     </div>
   );
 }

@@ -308,6 +308,10 @@ try {
       await page.locator('.mobile-nav a[href="#methodology"]').waitFor({ state: "visible" });
       await page.locator(".mobile-menu-button").click();
     }
+    await page.getByRole("heading",{name:"From observation to preparation."}).waitFor({state:"visible"});
+    await page.getByRole("heading",{name:"Start with the evidence."}).waitFor({state:"visible"});
+    if(await page.locator(".market-preview-row").count()<1) throw new Error(viewport.name+": live market preview not rendered");
+    if(await page.locator(".feature-link").count()!==4)throw new Error("Feature navigation missing");
     await assertNoOverflow(page, viewport, "landing");
     if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
       await page.screenshot({ path: "artifacts/pooltrace-landing-" + viewport.name + ".png", fullPage: true });
@@ -495,6 +499,7 @@ try {
           throw new Error("Liquidity evidence export did not produce a CSV file.");
         }
       }
+      await page.getByRole("navigation",{name:"Radar sections"}).waitFor({state:"visible"});
       await page.getByRole("heading", { name: "Liquidity stress lab" }).waitFor({ state: "visible" });
       await page.getByLabel("Hypothetical order (USD)").fill("2000");
       await page.getByLabel("Liquidity withdrawn (%)").fill("75");

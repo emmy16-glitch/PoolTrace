@@ -1681,7 +1681,7 @@ export default function Dashboard() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="sidebar-network"><span className="network-status-dot" /><span><strong>{dataStatus === "ready" ? "LIVE DATA" : dataStatus === "stale" ? "CACHED DATA" : dataStatus === "error" ? "DATA OFFLINE" : "CONNECTING"}</strong><small>GeckoTerminal · Solana</small></span></div>
+          <div className={"sidebar-network network-"+dataStatus}><span className="network-status-dot" /><span><strong>{dataStatus === "ready" ? "LIVE DATA" : dataStatus === "stale" ? "CACHED DATA" : dataStatus === "error" ? "DATA OFFLINE" : "CONNECTING"}</strong><small>GeckoTerminal · Solana</small></span></div>
           <button className="sidebar-back-link" type="button" onClick={() => navigate("/")}>Back to landing page <ArrowRight size={14} /></button>
         </div>
       </aside>
@@ -1697,7 +1697,7 @@ export default function Dashboard() {
         <header className="workspace-header">
           <div className="workspace-heading-wrap">
             <button className="mobile-sidebar-toggle" type="button" aria-label="Open workspace navigation" aria-controls="workspace-navigation" aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen(true)}><List size={21} aria-hidden="true" /></button>
-            <div className="workspace-heading"><span className="workspace-overline">POOLTRACE / SOLANA WORKSPACE</span><h1>{title}</h1><p>{subtitle}</p></div>
+            <div className="workspace-heading"><span className="workspace-overline">WORKSPACE <span aria-hidden="true">/</span> {activePage === "pool-detail" ? "POOL EXPLORER" : NAV_GROUPS.find(group=>group.items.some(item=>item.id===activeNav))?.label.toUpperCase()}</span><h1>{title}</h1><p>{subtitle}</p></div>
           </div>
           <div className="workspace-controls">
             <a className="workspace-data-credit" href="https://docs.coingecko.com/reference/introduction" target="_blank" rel="noreferrer">Built with CoinGecko API ↗</a>
