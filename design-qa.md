@@ -101,7 +101,7 @@ The Playwright suite covers seven viewports:
 - Tablet: 768×1024
 - Mobile: 430×932, 390×844, 360×800 and 320×740
 
-The browser suite uses isolated provider fixtures to check layout and interactions. It covers the landing page, workspace routes, direct route loading, trailing slashes, mobile navigation, guided presets, pool detail, event filtering and pagination, Radar tabs, saved reports, settings, CSV/JSON exports, keyboard skip links, long labels and row geometry. Fixtures are test-only; they are not evidence of live provider availability.
+The browser suite uses isolated provider fixtures to check layout and interactions. It covers the landing page, workspace routes, direct route loading, trailing slashes, mobile navigation, guided presets, pool detail, event filtering and pagination, Radar tabs, saved reports, settings, CSV/JSON exports, keyboard skip links, long labels and row geometry. Fixtures are test-only; they are not evidence of live provider availability. The production provider smoke also checks the deployed Overview and Radar routes with and without trailing slashes.
 
 ## Current verification — 8 December 2026
 
