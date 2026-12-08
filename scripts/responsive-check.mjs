@@ -65,18 +65,24 @@ const tradesPayload = {
     { id: "trade-3", type: "trade", attributes: { kind: "buy", volume_in_usd: "152000", block_timestamp: "2026-12-05T10:15:00Z", tx_from_address: "Wallet333333333333333333333333333333333", tx_hash: "Transaction333333333333333333333333333333333" } }
   ]
 };
-const ohlcvPayload = {
-  data: {
-    id: "solana_ohlcv",
-    type: "ohlcv_request_response",
-    attributes: {
-      ohlcv_list: Array.from({ length: 24 }, (_, index) => {
-        const close = 180 + index * 0.35;
-        return [1764920000 + index * 3600, close - 0.25, close + 0.7, close - 0.6, close, 120000 + index * 2100];
-      })
+function ohlcvPayloadForPool(pool) {
+  const basePrice = Number(pool?.price) > 0 ? Number(pool.price) : 1;
+  const changePct = Number(pool?.change) || 0;
+  const startPrice = changePct > -99 ? basePrice / (1 + changePct / 100) : basePrice;
+  return {
+    data: {
+      id: "solana_ohlcv",
+      type: "ohlcv_request_response",
+      attributes: {
+        ohlcv_list: Array.from({ length: 24 }, (_, index) => {
+          const progress = index / 23;
+          const close = startPrice + (basePrice - startPrice) * progress;
+          return [1764920000 + index * 3600, close * 0.999, close * 1.004, close * 0.996, close, 120000 + index * 2100];
+        })
+      }
     }
-  }
-};
+  };
+}
 
 
 const liquidityEvents = [
@@ -201,7 +207,10 @@ async function mockGeckoTerminal(page) {
     if (path.endsWith("/trades")) {
       payload = tradesPayload;
     } else if (path.includes("/ohlcv/")) {
-      payload = ohlcvPayload;
+      const address = path.split("/pools/")[1]?.split("/")[0];
+      const pool = poolRows.find((item) => item.address === address) ||
+        (address === "11111111111111111111111111111117" ? { price: "2.85", change: "571.70" } : null);
+      payload = ohlcvPayloadForPool(pool);
     } else if (path.includes("/pools/multi/")) {
       const addresses = path.split("/pools/multi/")[1].split("?")[0].split(",");
       payload = poolPayload(poolRows.filter((pool) => addresses.includes(pool.address)));
@@ -250,6 +259,24 @@ async function waitForServer() {
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
   throw new Error("PoolTrace preview server did not start in time.");
+}
+
+async function captureScreenshot(page, options) {
+  const skipLink = page.locator(".workspace-skip-link");
+  const hasSkipLink = (await skipLink.count()) > 0;
+  if (hasSkipLink) {
+    await skipLink.evaluate((element) => {
+      element.blur();
+      element.style.visibility = "hidden";
+    });
+  }
+  try {
+    await page.screenshot(options);
+  } finally {
+    if (hasSkipLink) {
+      await skipLink.evaluate((element) => element.style.removeProperty("visibility"));
+    }
+  }
 }
 
 async function assertNoOverflow(page, viewport, surface) {
@@ -374,12 +401,11 @@ try {
     }
     await page.getByRole("heading",{name:"From observation to preparation."}).waitFor({state:"visible"});
     await page.getByRole("heading",{name:"Start with the evidence."}).waitFor({state:"visible"});
-    if(await page.locator(".market-preview-row").count()<1) throw new Error(viewport.name+": live market preview not rendered");
+    if(await page.locator(".market-preview-row").count()<1) throw new Error(viewport.name+": market preview not rendered");
     if(await page.locator(".feature-link").count()!==4)throw new Error("Feature navigation missing");
     await assertNoOverflow(page, viewport, "landing");
     if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
-      await page.evaluate(() => document.activeElement?.blur?.());
-      await page.screenshot({ path: "artifacts/pooltrace-landing-" + viewport.name + ".png", fullPage: true });
+      await captureScreenshot(page, { path: "artifacts/pooltrace-landing-" + viewport.name + ".png", fullPage: true });
     }
 
     if (viewport.name === "desktop-1536") {
@@ -412,8 +438,7 @@ try {
     await page.waitForURL("**/app");
     const sourceStatus = page.locator(".source-status");
     await sourceStatus.waitFor({ state: "visible" });
-    await page.evaluate(() => document.activeElement?.blur?.());
-      await page.screenshot({ path: "artifacts/debug-workspace-" + viewport.name + ".png", fullPage: true });
+    await captureScreenshot(page, { path: "artifacts/debug-workspace-" + viewport.name + ".png", fullPage: true });
     const sourceStatusClass = await sourceStatus.getAttribute("class");
     if (!sourceStatusClass?.includes("status-ready")) {
       throw new Error(viewport.name + ": workspace source status did not become ready: " + sourceStatusClass + " · " + await sourceStatus.innerText());
@@ -453,13 +478,12 @@ try {
       };
     });
     if (overview.title !== "Overview" || overview.metricCards !== 4 || overview.navItems !== 9 || overview.chartBars < 1 || overview.chartLabels < 1 || overview.chartLabelsOverlap || !overview.firstBar || overview.firstBar.width < 2 || overview.firstBar.height < 2 || overview.fakeText) {
-      throw new Error(viewport.name + ": live overview check failed " + JSON.stringify(overview));
+      throw new Error(viewport.name + ": overview UI check failed " + JSON.stringify(overview));
     }
     await assertNoOverflow(page, viewport, "overview");
     await assertPoolRowGeometry(page,viewport,"overview");
     if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
-      await page.evaluate(() => document.activeElement?.blur?.());
-      await page.screenshot({ path: "artifacts/pooltrace-overview-" + viewport.name + ".png", fullPage: true });
+      await captureScreenshot(page, { path: "artifacts/pooltrace-overview-" + viewport.name + ".png", fullPage: true });
     }
 
     if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
@@ -469,11 +493,10 @@ try {
       await page.locator(".explorer-toolbar button[type=submit]").click();
       await page.locator(".pool-table-row").waitFor({ state: "visible" });
       if (await page.locator(".pool-table-row").count() !== 1) {
-        throw new Error(viewport.name + ": live pool search did not return the WIF result.");
+        throw new Error(viewport.name + ": pool search did not return the WIF result.");
       }
       if (viewport.name === "mobile-390") {
-        await page.evaluate(() => document.activeElement?.blur?.());
-      await page.screenshot({ path: "artifacts/pooltrace-explorer-mobile-390.png", fullPage: true });
+        await captureScreenshot(page, { path: "artifacts/pooltrace-explorer-mobile-390.png", fullPage: true });
       }
       if (
         await page.getByRole("button", { name: "Open WIF/SOL pool details" }).count() !== 1 ||
@@ -525,8 +548,7 @@ try {
       await assertNoOverflow(page,viewport,"pool exit estimator");
       if (viewport.name === "mobile-390") {
         await page.waitForTimeout(650);
-        await page.evaluate(() => document.activeElement?.blur?.());
-      await page.screenshot({ path: "artifacts/pooltrace-detail-mobile-390.png", fullPage: true });
+        await captureScreenshot(page, { path: "artifacts/pooltrace-detail-mobile-390.png", fullPage: true });
       }
       await page.locator(".detail-tabs button").filter({ hasText: "Trades" }).click();
       await page.locator(".trade-table-row").first().waitFor({ state: "visible" });
@@ -546,13 +568,11 @@ try {
       }
       if (viewport.name === "mobile-390") {
         await page.waitForTimeout(650);
-        await page.evaluate(() => document.activeElement?.blur?.());
-      await page.screenshot({ path: "artifacts/pooltrace-dex-mobile-390.png", fullPage: true });
+        await captureScreenshot(page, { path: "artifacts/pooltrace-dex-mobile-390.png", fullPage: true });
       }
 
       await openSidebarPage(page, viewport, "Trade Activity");
-      await page.evaluate(() => document.activeElement?.blur?.());
-      await page.screenshot({ path: "artifacts/debug-trade-activity-" + viewport.name + ".png", fullPage: true });
+      await captureScreenshot(page, { path: "artifacts/debug-trade-activity-" + viewport.name + ".png", fullPage: true });
       await page.locator(".trade-table-row").first().waitFor({ state: "visible" });
       if (await page.locator(".trade-summary-grid > div").count() !== 5) {
         throw new Error(viewport.name + ": advanced trade activity summary did not render.");
@@ -565,8 +585,7 @@ try {
       await page.locator(".trade-table-toolbar select").first().selectOption("all");
       await page.waitForFunction(() => document.querySelectorAll(".trade-table-row").length === 3);
       if (viewport.name === "mobile-390") {
-        await page.evaluate(() => document.activeElement?.blur?.());
-      await page.screenshot({ path: "artifacts/pooltrace-trades-mobile-390.png", fullPage: true });
+        await captureScreenshot(page, { path: "artifacts/pooltrace-trades-mobile-390.png", fullPage: true });
       }
 
       await openSidebarPage(page, viewport, "Liquidity Events");
@@ -581,8 +600,7 @@ try {
       }
       await assertNoOverflow(page, viewport, "liquidity events");
       if (viewport.name === "mobile-390") {
-        await page.evaluate(() => document.activeElement?.blur?.());
-      await page.screenshot({ path: "artifacts/pooltrace-liquidity-mobile-390.png", fullPage: true });
+        await captureScreenshot(page, { path: "artifacts/pooltrace-liquidity-mobile-390.png", fullPage: true });
       }
 
       await openSidebarPage(page, viewport, "Liquidity Radar");
@@ -632,15 +650,13 @@ try {
       await page.getByText("Impermanent loss before fees").waitFor({state:"visible"});
       await assertNoOverflow(page, viewport, "liquidity radar");
       if (viewport.name === "mobile-390") {
-        await page.evaluate(() => document.activeElement?.blur?.());
-      await page.screenshot({ path: "artifacts/pooltrace-liquidity-radar-mobile-390.png", fullPage: true });
+        await captureScreenshot(page, { path: "artifacts/pooltrace-liquidity-radar-mobile-390.png", fullPage: true });
       }
 
       await openSidebarPage(page, viewport, "Market Signals");
       await page.locator(".signal-row").first().waitFor({ state: "visible" });
       if (viewport.name === "mobile-390") {
-        await page.evaluate(() => document.activeElement?.blur?.());
-      await page.screenshot({ path: "artifacts/pooltrace-signals-mobile-390.png", fullPage: true });
+        await captureScreenshot(page, { path: "artifacts/pooltrace-signals-mobile-390.png", fullPage: true });
       }
 
       await openSidebarPage(page, viewport, "Pool Explorer");
@@ -658,8 +674,7 @@ try {
         await page.getByText("Your watchlist is empty").waitFor({ state: "visible" });
       }
       if (viewport.name === "mobile-390") {
-        await page.evaluate(() => document.activeElement?.blur?.());
-      await page.screenshot({ path: "artifacts/pooltrace-watchlist-mobile-390.png", fullPage: true });
+        await captureScreenshot(page, { path: "artifacts/pooltrace-watchlist-mobile-390.png", fullPage: true });
       }
 
       await openSidebarPage(page, viewport, "Settings");
@@ -676,8 +691,7 @@ try {
       }
       await assertNoOverflow(page, viewport, "workspace sections");
       if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
-        await page.evaluate(() => document.activeElement?.blur?.());
-      await page.screenshot({ path: "artifacts/pooltrace-settings-" + viewport.name + ".png", fullPage: true });
+        await captureScreenshot(page, { path: "artifacts/pooltrace-settings-" + viewport.name + ".png", fullPage: true });
       }
     }
 
@@ -701,8 +715,7 @@ try {
       await page.locator(".exit-estimator-warning.is-severe").waitFor({state:"visible"});
       await assertNoOverflow(page,viewport,"tiny-TVL exit estimate");
       await assertNoOverflow(page,viewport,"flagged pool layout");
-      if(viewport.name==="mobile-390")await page.evaluate(() => document.activeElement?.blur?.());
-      await page.screenshot({path:"artifacts/pooltrace-mobile-collision-check.png",fullPage:true});
+      if(viewport.name==="mobile-390")await captureScreenshot(page, {path:"artifacts/pooltrace-mobile-collision-check.png",fullPage:true});
     }
     if (pageErrors.length) throw new Error(viewport.name + ": browser runtime errors " + pageErrors.join(" | "));
     console.log("PASS " + viewport.name + ": dashboard UI renders without horizontal overflow.");
