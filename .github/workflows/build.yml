@@ -25,6 +25,8 @@ jobs:
           cache: npm
       - name: Install reproducible dependencies
         run: npm ci
+      - name: Test patched React Router 7 dependency
+        run: npm install react-router-dom@7.18.7 --save
       - name: Audit dependency security
         run: npm audit --audit-level=high
       - name: Build landing page
@@ -42,3 +44,11 @@ jobs:
           name: pooltrace-responsive-previews
           path: artifacts/*.png
           if-no-files-found: ignore
+      - name: Upload patched dependency manifests
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: pooltrace-patched-dependency-manifests
+          path: |
+            package.json
+            package-lock.json
