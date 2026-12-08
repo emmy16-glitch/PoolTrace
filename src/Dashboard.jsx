@@ -46,7 +46,7 @@ import {
 } from "./services/marketSignals.js";
 import { assessPoolDataQuality, assessTvlStability, buildPoolQualityReport, getRankablePools } from "./services/poolQuality.js";
 import { verifySolanaEvidence } from "./services/solanaVerification.js";
-import { loadHistory, persistHistory, recordPoolSnapshot } from "./services/liquidityHistory.js";
+import { findRecentTvlBaseline, loadHistory, persistHistory, recordPoolSnapshot } from "./services/liquidityHistory.js";
 import {readResearch,saveResearch,removeResearch} from "./services/savedResearch.js";
 import SavedResearch from "./SavedResearch.jsx";
 import PoolExitEstimator from "./PoolExitEstimator.jsx";
@@ -1322,7 +1322,7 @@ function SolanaAccountVerification({ poolAddress }) {
   );
 }
 
-function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch, onPoolTvlRechecked }) {
+function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch, onPoolTvlRechecked, history = [] }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState(() => poolDetailTabFromSearch(location.search));
@@ -1337,6 +1337,14 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch, onPoolTvlReche
   const [chartRefreshKey, setChartRefreshKey] = useState(0);
   const [copyStatus, setCopyStatus] = useState("idle");
   const isSaved = watchlist.includes(pool.address);
+  const historyBaseline = findRecentTvlBaseline(history, pool.address, pool.liquidityUsd);
+  const previousDirectBaseline = pool.tvlStability?.confirmedTvlUsd ?? pool.tvlStability?.firstRecheckTvlUsd;
+  const tvlBaseline = Number.isFinite(historyBaseline.tvlUsd)
+    ? historyBaseline
+    : Number.isFinite(previousDirectBaseline)
+      ? { tvlUsd: previousDirectBaseline, source: "previous direct recheck" }
+      : historyBaseline;
+  const priorTvlWasFlagged = ["unstable_rechecked", "unstable", "changed_unconfirmed"].includes(pool.tvlStability?.status);
 
   useEffect(() => {
     setDetail(pool);
@@ -1385,10 +1393,12 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch, onPoolTvlReche
       if (controller.signal.aborted) return;
 
       const firstAssessment = assessTvlStability({
-        baselineTvlUsd: pool.liquidityUsd,
-        firstRecheckTvlUsd: firstPool.liquidityUsd
+        baselineTvlUsd: tvlBaseline.tvlUsd,
+        firstRecheckTvlUsd: firstPool.liquidityUsd,
+        baselineSource: tvlBaseline.source,
+        allowLowBaseline: priorTvlWasFlagged
       });
-      if (firstAssessment.status !== "changed_unconfirmed") {
+      if (firstAssessment.status !== "changed_unconfirmed" && !priorTvlWasFlagged) {
         updatePool(firstPool);
         setTvlCheckStatus(firstAssessment.status);
         return;
@@ -1410,13 +1420,19 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch, onPoolTvlReche
 
       if (controller.signal.aborted) return;
       const stability = assessTvlStability({
-        baselineTvlUsd: pool.liquidityUsd,
+        baselineTvlUsd: tvlBaseline.tvlUsd,
         firstRecheckTvlUsd: firstPool.liquidityUsd,
         confirmedTvlUsd: recheckError ? null : confirmedPool.liquidityUsd,
         recheckError,
+        baselineSource: tvlBaseline.source,
+        allowLowBaseline: priorTvlWasFlagged,
         checkedAt: new Date().toISOString()
       });
-      updatePool({ ...confirmedPool, tvlStability: stability });
+      if (stability.status === "stable") {
+        updatePool(confirmedPool);
+      } else {
+        updatePool({ ...confirmedPool, tvlStability: stability });
+      }
       setTvlCheckStatus(stability.status);
     })();
 
@@ -1484,7 +1500,7 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch, onPoolTvlReche
       {detail.tvlStability && ["unstable_rechecked", "unstable", "changed_unconfirmed"].includes(detail.tvlStability.status) && (
         <div className="tvl-stability-warning" role="alert">
           <strong>TVL unstable — direct recheck recorded</strong>
-          <span>Loaded list snapshot: {formatTvlUsd(detail.tvlStability.baselineTvlUsd)} · first direct read: {formatTvlUsd(detail.tvlStability.firstRecheckTvlUsd)}{detail.tvlStability.confirmedTvlUsd !== undefined ? " · second direct read: " + formatTvlUsd(detail.tvlStability.confirmedTvlUsd) : ""}</span>
+          <span>{detail.tvlStability.baselineSource === "recent stable history" ? "Recent stable history baseline" : detail.tvlStability.baselineSource === "recent history baseline" ? "Recent history baseline" : detail.tvlStability.baselineSource === "previous direct recheck" ? "Previous direct recheck" : "Loaded list snapshot"}: {formatTvlUsd(detail.tvlStability.baselineTvlUsd)} · first direct read: {formatTvlUsd(detail.tvlStability.firstRecheckTvlUsd)}{detail.tvlStability.confirmedTvlUsd !== undefined ? " · second direct read: " + formatTvlUsd(detail.tvlStability.confirmedTvlUsd) : ""}</span>
           <small>{Math.abs(detail.tvlStability.changePct).toFixed(1)}% change from the loaded snapshot. {detail.tvlStability.status === "unstable_rechecked" ? "The second direct read confirmed the latest value within the 20% tolerance." : detail.tvlStability.status === "unstable" ? "The second direct read disagreed by more than 20%." : "The second direct read could not confirm the changed value."} This record is excluded from rankings until a later stable observation.</small>
           <button className="outline-button" type="button" onClick={() => { tvlRecheckRef.current = ""; setTvlRecheckKey((value) => value + 1); }}>Recheck TVL now</button>
         </div>
@@ -1985,7 +2001,7 @@ export default function Dashboard() {
         {activePage === "overview" && <OverviewPage pools={pools} status={dataStatus} fetchedAt={fetchedAt} onRefresh={refreshPools} onOpenPool={openPool} onNavigate={navigateTo} onSelectPreset={(preset)=>{const route=preset==="drain"||preset==="whale"?"/app/radar":"/app";navigate(route+"?preset="+encodeURIComponent(preset));setMobileNavOpen(false);}} savedCount={watchlist.length} reportCount={reports.length} />}
         {activePage === "explorer" && <PoolExplorerPage pools={pools} status={dataStatus} fetchedAt={fetchedAt} onRefresh={refreshPools} watchlist={watchlist} onToggleWatch={toggleWatch} onOpenPool={openPool} />}
         {activePage === "pool-detail" && (currentSelectedPool
-          ? <PoolDetailPage pool={currentSelectedPool} onBack={() => navigateTo("explorer")} watchlist={watchlist} onToggleWatch={toggleWatch} onPoolTvlRechecked={handlePoolTvlRechecked} />
+          ? <PoolDetailPage pool={currentSelectedPool} onBack={() => navigateTo("explorer")} watchlist={watchlist} onToggleWatch={toggleWatch} onPoolTvlRechecked={handlePoolTvlRechecked} history={history} />
           : detailError
             ? <article className="dashboard-panel"><EmptyState title="Pool details unavailable" description={detailErrorMessage + " Your saved evidence remains available."} action="Try again" onAction={() => { setDetailError(false); setDetailRetryKey((value) => value + 1); }} icon={WarningCircle} /><div className="detail-error-actions"><button className="outline-button" type="button" onClick={() => navigateTo("explorer")}>Back to Explore</button></div></article>
             : <article className="dashboard-panel"><EmptyState title="Loading pool details" description="Fetching the requested Solana pool from the provider." /></article>
