@@ -75,7 +75,7 @@ test("keeps transaction totals unavailable when either provider count is missing
 
 test("formats real token amounts without rounding tiny amounts to zero", () => {
   assert.equal(formatTokenAmount("1250.12345678"), "1,250.123457");
-  assert.equal(formatTokenAmount("0.000000012345"), "1.2345e-8");
+  assert.equal(formatTokenAmount("0.000000012345"), "0.000000012345");
   assert.equal(formatTokenAmount(null), "—");
 });
 

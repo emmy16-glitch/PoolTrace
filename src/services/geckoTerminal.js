@@ -468,7 +468,7 @@ export function formatTokenAmount(value) {
     return amount.toFixed(digits).replace(/[.]?0+$/, "");
   }
   return amount.toLocaleString("en-US", {
-    maximumFractionDigits: absolute >= 1000 ? 2 : absolute >= 1 ? 4 : 8
+    maximumFractionDigits: absolute >= 1000 ? 6 : absolute >= 1 ? 4 : 8
   });
 }
 
