@@ -139,9 +139,9 @@ test("exposes the Solana DEX list and paginated pools for one DEX", async () => 
   assert.equal(requested[0].pathname, "/api/v2/networks/solana/dexes");
 
   const dexPools = createResponse();
-  await geckoProxyHandler(request(["networks", "solana", "dexes", "meteora_damm_v2", "pools"], { page: "4" }), dexPools);
+  await geckoProxyHandler(request(["networks", "solana", "dexes", "meteora-damm-v2", "pools"], { page: "4" }), dexPools);
   assert.equal(dexPools.statusCode, 200);
-  assert.equal(requested[1].pathname, "/api/v2/networks/solana/dexes/meteora_damm_v2/pools");
+  assert.equal(requested[1].pathname, "/api/v2/networks/solana/dexes/meteora-damm-v2/pools");
   assert.equal(requested[1].searchParams.get("page"), "4");
   assert.equal(requested[1].searchParams.get("sort"), "h24_volume_usd_desc");
 });
