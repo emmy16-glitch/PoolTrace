@@ -48,10 +48,20 @@ async function main() {
   if (!landing.text.includes("PoolTrace")) throw new Error("Landing page did not contain the PoolTrace app title.");
   summary.checks.push({ name: "landing page", status: "passed", httpStatus: landing.response.status });
 
+  const appSlash = await request("/app/");
+  requireOk(appSlash, "Overview trailing-slash deep link");
+  if (!appSlash.text.includes("id=\"root\"")) throw new Error("Overview trailing-slash deep link did not return the SPA shell.");
+  summary.checks.push({ name: "Overview trailing-slash deep link", status: "passed", httpStatus: appSlash.response.status });
+
   const radarPage = await request("/app/radar");
   requireOk(radarPage, "Radar deep link");
   if (!radarPage.text.includes("id=\"root\"")) throw new Error("Radar deep link did not return the SPA shell.");
   summary.checks.push({ name: "Radar deep link", status: "passed", httpStatus: radarPage.response.status });
+
+  const radarSlash = await request("/app/radar/");
+  requireOk(radarSlash, "Radar trailing-slash deep link");
+  if (!radarSlash.text.includes("id=\"root\"")) throw new Error("Radar trailing-slash deep link did not return the SPA shell.");
+  summary.checks.push({ name: "Radar trailing-slash deep link", status: "passed", httpStatus: radarSlash.response.status });
 
   const candidates = [];
   for (const dex of DEXES) {

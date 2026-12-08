@@ -32,7 +32,7 @@ Browser (React + Vite + React Router)
 External evidence links ───────────────────── Solscan
 ~~~
 
-The frontend is a Vite/React single-page application. Vercel rewrites /app and nested /app/* paths to index.html so BrowserRouter deep links and refreshes work. The /api/gecko/:path* rewrite forwards only approved market-data paths to the GeckoTerminal proxy; it does not expose a general-purpose URL fetcher.
+The frontend is a Vite/React single-page application. Vercel rewrites /app, /app/, nested /app/* paths and their trailing-slash variants to index.html so BrowserRouter deep links and refreshes work. The /api/gecko/:path* rewrite forwards only approved market-data paths to the GeckoTerminal proxy; it does not expose a general-purpose URL fetcher.
 
 ## 3. Route and navigation map
 
@@ -234,7 +234,7 @@ npm run smoke:provider
 
 The API test suite uses isolated fixtures. The Playwright responsive suite covers desktop 1536×1024 and 1280×800, tablet 768×1024, and mobile 430×932, 390×844, 360×800 and 320×740. It exercises workspace navigation, direct route loading, trailing-slash paths, mobile drawer close behaviour, page overflow, core page states and browser runtime errors.
 
-The provider smoke test targets the public production alias by default. It makes real provider requests and should not be run repeatedly in a short period.
+The provider smoke test targets the public production alias by default. It checks the landing page, Overview and Radar deep links with and without trailing slashes, then makes a small number of real provider requests. Do not run it repeatedly in a short period.
 
 ## 13. Preview and production verification
 
