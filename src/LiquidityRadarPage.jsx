@@ -31,7 +31,7 @@ function shortAddress(address) {
 }
 
 function eventComparisonLabel(row) {
-  if (row.eventToCurrentTvlPct === null) {
+  if (!Number.isFinite(row.eventToCurrentTvlPct)) {
     return row.comparisonSuppressedReason || "Current TVL comparison unavailable";
   }
   const ratio = row.eventToCurrentTvlPct.toFixed(2) + "% of current reported TVL";
