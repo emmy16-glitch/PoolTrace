@@ -188,10 +188,10 @@ function rememberResponse(path, data, savedAt, providerFetchedAt) {
   }
 }
 
-async function requestJson(path, { signal, allowStale = true } = {}) {
+async function requestJson(path, { signal, allowStale = true, forceRefresh = false } = {}) {
   const cached = responseCache.get(path);
   const cacheAge = cached ? Date.now() - cached.savedAt : Infinity;
-  if (cached && cacheAge < CACHE_TTL_MS) {
+  if (!forceRefresh && cached && cacheAge < CACHE_TTL_MS) {
     return {
       payload: cached.data,
       fetchedAt: cached.providerFetchedAt || new Date(cached.savedAt).toISOString(),
@@ -204,10 +204,14 @@ async function requestJson(path, { signal, allowStale = true } = {}) {
   let lastError = null;
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
     try {
-      const response = await fetch(API_BASE + path, {
+      const requestUrl = API_BASE + path +
+        (forceRefresh ? (path.includes("?") ? "&" : "?") + "fresh=1" : "");
+      const response = await fetch(requestUrl, {
         signal: createRequestSignal(signal),
+        ...(forceRefresh ? { cache: "no-store" } : {}),
         headers: {
-          Accept: "application/json;version=" + API_VERSION
+          Accept: "application/json;version=" + API_VERSION,
+          ...(forceRefresh ? { "Cache-Control": "no-cache" } : {})
         }
       });
 
@@ -243,12 +247,19 @@ async function requestJson(path, { signal, allowStale = true } = {}) {
       const savedAt = Date.now();
       const upstreamTime = Date.parse(response.headers.get("X-Data-Fetched-At") || "");
       const providerFetchedAt = Number.isFinite(upstreamTime) && upstreamTime <= savedAt + 60_000 ? new Date(upstreamTime).toISOString() : null;
+      const proxyCache = response.headers.get("X-Data-Cache") || "";
+      const edgeCache = response.headers.get("x-vercel-cache") || "";
+      const responseAgeMs = Number.isFinite(upstreamTime) ? Math.max(0, savedAt - upstreamTime) : 0;
+      const responseWasCached = proxyCache === "HIT" ||
+        edgeCache === "HIT" || edgeCache === "STALE" ||
+        responseAgeMs > 90_000;
       rememberResponse(path, data, savedAt, providerFetchedAt);
       return {
         payload: data,
         fetchedAt: providerFetchedAt || new Date(savedAt).toISOString(),
         providerFetchedAt,
-        cached: false,
+        cached: responseWasCached,
+        cacheState: forceRefresh ? "REFRESH" : proxyCache || edgeCache || (responseWasCached ? "CACHED" : "MISS"),
         stale: false
       };
     } catch (error) {
@@ -364,11 +375,11 @@ export async function fetchSolanaPoolsByAddresses(addresses, { signal } = {}) {
   };
 }
 
-export async function fetchSolanaPoolDetails(address, { signal } = {}) {
+export async function fetchSolanaPoolDetails(address, { signal, forceRefresh = false } = {}) {
   if (!address) throw new Error("A pool address is required.");
   const path = "/networks/" + NETWORK + "/pools/" + encodeURIComponent(address) +
     "?include=base_token,quote_token,dex";
-  const { payload } = await requestJson(path, { signal, allowStale: false });
+  const { payload } = await requestJson(path, { signal, allowStale: false, forceRefresh });
   const pool = mapPools({ data: payload.data ? [payload.data] : [], included: payload.included })[0];
   if (!pool) throw new Error("GeckoTerminal did not return this pool.");
   return pool;
