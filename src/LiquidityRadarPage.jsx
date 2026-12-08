@@ -30,6 +30,25 @@ function shortAddress(address) {
   return address.length > 12 ? address.slice(0, 5) + "…" + address.slice(-5) : address;
 }
 
+function eventComparisonLabel(row) {
+  if (row.eventToCurrentTvlPct === null) {
+    return row.comparisonSuppressedReason || "Current TVL comparison unavailable";
+  }
+  const ratio = row.eventToCurrentTvlPct.toFixed(2) + "% of current reported TVL";
+  return row.eventToCurrentTvlPct > 100
+    ? ratio + " — event value exceeds today's TVL; not a historical reserve share."
+    : ratio;
+}
+
+function formatEventAge(timestamp) {
+  if (!Number.isFinite(timestamp)) return "time unavailable";
+  const elapsed = Math.max(0, Date.now() - timestamp);
+  if (elapsed < 60_000) return "less than 1 min";
+  if (elapsed < 3_600_000) return Math.floor(elapsed / 60_000) + " min";
+  if (elapsed < 86_400_000) return Math.floor(elapsed / 3_600_000) + " hr";
+  return Math.floor(elapsed / 86_400_000) + " days";
+}
+
 function PanelHeading({ title, subtitle, action, onAction }) {
   return (
     <div className="panel-heading">
@@ -115,7 +134,7 @@ function GuidedRadarPreset({ preset, intelligence, onOpenPool, formatEventTime, 
             {removals.map((row, index) => (
               <div className="guided-result-row" key={row.pool.address + "-" + row.id}>
                 <span>0{index + 1}</span>
-                <div><strong>{row.pool.pair} · {row.pool.dex}</strong><small>{formatEventTime(row.event.timestamp)} · {qualifying.has(row.id) ? "Met Radar large-removal threshold" : "Below Radar large-removal threshold"}</small><small>{row.eventToCurrentTvlPct === null ? row.comparisonSuppressedReason || "Current TVL comparison unavailable" : row.eventToCurrentTvlPct.toFixed(2) + "% of current reported TVL"}</small></div>
+                <div><strong>{row.pool.pair} · {row.pool.dex}</strong><small>{formatEventTime(row.event.timestamp)} · {qualifying.has(row.id) ? "Met Radar large-removal threshold" : "Below Radar large-removal threshold"}</small><small>{eventComparisonLabel(row)}</small></div>
                 <b>{formatUsd(row.event.volumeUsd)}</b>
                 <div className="guided-radar-row-actions">{row.event.txHash && <a href={"https://solscan.io/tx/" + encodeURIComponent(row.event.txHash)} target="_blank" rel="noreferrer">Solscan ↗</a>}<button type="button" onClick={() => onOpenPool(row.pool)}>Open pool</button></div>
               </div>
@@ -216,6 +235,11 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history,
     ),
     [intelligence.events, eventFilter]
   );
+  const newestEvent = useMemo(() => intelligence.events.reduce(
+    (latest, row) => !latest || row.event.timestamp > latest.event.timestamp ? row : latest,
+    null
+  ), [intelligence.events]);
+  const newestEventAgeMs = newestEvent ? Math.max(0, Date.now() - newestEvent.event.timestamp) : null;
 
   useEffect(() => () => controllerRef.current?.abort(), []);
   useEffect(()=>{const sync=()=>setSection({"#stress-tools":"stress","#research-tools":"history","#lp-tools":"planner"}[window.location.hash]||"scan");window.addEventListener("hashchange",sync);return()=>window.removeEventListener("hashchange",sync)},[]);
@@ -408,6 +432,8 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history,
             <span>{scanData.supportedPoolCount} supported pools found · up to {scanData.limit} scanned</span>
             <span>{new Date(scanData.completedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
             {restoredScan && <span>Restored from this browser session — run a scan again for fresh provider data</span>}
+            {newestEvent && <span>Newest returned provider event: {formatEventAge(newestEvent.event.timestamp)} ago</span>}
+            {newestEvent && newestEventAgeMs > 6 * 60 * 60 * 1000 && <span className="radar-event-age-warning">No newer event was returned; this feed may be sparse or delayed.</span>}
           </div>
 
           <div className="research-save-bar"><div><strong>Keep this investigation</strong><small>Save a historical evidence report in this browser.</small></div><button type="button" className="primary-button" disabled={saveState==="saving"||saveState==="saved"} onClick={saveResult}>{saveState==="saved"?"Saved to research":saveState==="saving"?"Saving…":"Save research"}</button>{saveState==="saved"&&<button type="button" className="outline-button" onClick={onViewSaved}>View saved research <ArrowRight size={14}/></button>}{saveError&&<p role="alert">{saveError}</p>}</div>
@@ -474,7 +500,7 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history,
                         <strong>{formatUsd(row.event.volumeUsd)}</strong>
                       </div>
                       <strong className="radar-insight-pool">{row.pool.pair} · {row.pool.dex}</strong>
-                      <span>{row.eventToCurrentTvlPct.toFixed(2)}% of current reported TVL · {formatEventTime(row.event.timestamp)}</span>
+                      <span>{eventComparisonLabel(row)} · {formatEventTime(row.event.timestamp)}</span>
                       <small>{row.rule}. This is a monitoring trigger, not proof of malicious activity.</small>
                       <div className="radar-insight-actions">
                         {row.event.txHash && <a href={"https://solscan.io/tx/" + encodeURIComponent(row.event.txHash)} target="_blank" rel="noreferrer">Verify transaction ↗</a>}
@@ -518,6 +544,36 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history,
                   ))}
                 </div>
               )}
+            </article>
+
+            <article className="dashboard-panel radar-insight-panel">
+              <PanelHeading
+                title="Small follow-up adds"
+                subtitle="Tiny adds by the same transaction sender shortly after a large removal."
+              />
+              {!intelligence.smallFollowUpAdds.length ? (
+                <EmptyState title="No small follow-up adds in this sample" description="No add met the small-value, same-sender and short-window rule. No pattern is inferred." icon={Check} />
+              ) : (
+                <div className="radar-insight-list">
+                  {intelligence.smallFollowUpAdds.map((pattern) => (
+                    <article className="radar-insight-card severity-neutral" key={pattern.removal.id + pattern.addition.id}>
+                      <div className="radar-insight-card-top">
+                        <span className="radar-severity severity-neutral">Small follow-up add</span>
+                        <strong>{formatUsd(pattern.addition.event.volumeUsd)}</strong>
+                      </div>
+                      <strong className="radar-insight-pool">{pattern.addition.pool.pair} · {pattern.addition.pool.dex}</strong>
+                      <span>{pattern.elapsedSeconds}s after a {formatUsd(pattern.removal.event.volumeUsd)} removal · {pattern.samePool ? "same pool" : "different pool"}</span>
+                      <small>{pattern.note}</small>
+                      <div className="radar-insight-actions">
+                        <a href={"https://solscan.io/account/" + encodeURIComponent(pattern.sender)} target="_blank" rel="noreferrer">Sender {shortAddress(pattern.sender)} ↗</a>
+                        {pattern.removal.event.txHash && <a href={"https://solscan.io/tx/" + encodeURIComponent(pattern.removal.event.txHash)} target="_blank" rel="noreferrer">Removal tx ↗</a>}
+                        {pattern.addition.event.txHash && <a href={"https://solscan.io/tx/" + encodeURIComponent(pattern.addition.event.txHash)} target="_blank" rel="noreferrer">Add tx ↗</a>}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+              <p className="data-quality-footnote">These records are not assumed to reverse or restore the preceding removal. The sender may be an intermediary, and the two events may be unrelated.</p>
             </article>
           </div>
 
