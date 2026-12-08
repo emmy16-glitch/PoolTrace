@@ -100,6 +100,7 @@ function mapPool(resource, includedById) {
     liquidityUsd: liquidity,
     volumeUsd: volume,
     priceUsd: number(attributes.base_token_price_usd),
+    quoteTokenPriceUsd: number(attributes.quote_token_price_usd),
     priceChange24h: change,
     netBuyVolumeUsd: netBuyVolume,
     buys24h: buys,

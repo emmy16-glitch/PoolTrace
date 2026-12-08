@@ -49,6 +49,7 @@ import { verifySolanaEvidence } from "./services/solanaVerification.js";
 import { loadHistory, persistHistory, recordPoolSnapshot } from "./services/liquidityHistory.js";
 import {readResearch,saveResearch,removeResearch} from "./services/savedResearch.js";
 import SavedResearch from "./SavedResearch.jsx";
+import PoolExitEstimator from "./PoolExitEstimator.jsx";
 // Secondary pages are lazy-loaded (PR #7's split, lost in the PR #8 merge):
 // the workspace shell and Overview load without pulling in the DEX,
 // trades, signals, settings and trade-table code up front.
@@ -1377,6 +1378,7 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
                 <div><span>Pool address</span><strong className="address-value">{detail.address}</strong></div>
               </div>
             </article>
+            <PoolExitEstimator pool={detail} />
 
           </div>
         </div>

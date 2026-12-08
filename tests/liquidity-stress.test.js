@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
-import { estimateLiquidityStress, makeScanReceipt, hashReceiptPayload } from "../src/services/liquidityStress.js";
+import { estimateLiquidityStress, estimatePoolExit, makeScanReceipt, hashReceiptPayload } from "../src/services/liquidityStress.js";
 test("balanced constant product proxy and proportional withdrawal", () => {
   const r = estimateLiquidityStress({liquidityUsd: 200000, orderUsd: 1000, withdrawalPct: 50});
   assert.equal(r.remainingLiquidityUsd, 100000);
@@ -36,4 +36,30 @@ test("receipt retains coverage and references, omits untrusted failed events and
   assert.equal(await hashReceiptPayload(payload,webcrypto),hash);
   assert.notEqual(await hashReceiptPayload(payload+" ",webcrypto),hash);
   assert.equal(makeScanReceipt({scans:[]}),null);
+});
+
+test("models a base-token exit with a balanced constant-product reserve proxy", () => {
+  const result = estimatePoolExit({
+    liquidityUsd: 200_000,
+    orderUsd: 10_000,
+    baseTokenPriceUsd: 100,
+    quoteTokenPriceUsd: 1,
+    quoteSymbol: "USDC"
+  });
+  assert.ok(result);
+  assert.equal(result.assumedQuoteReserveUsd, 100_000);
+  assert.equal(result.inputBaseTokenAmount, 100);
+  assert.ok(Math.abs(result.priceImpactPct - (100/11)) < 1e-10);
+  assert.ok(Math.abs(result.outputQuoteValueUsd - (100_000*10_000/110_000)) < 1e-8);
+  assert.ok(Math.abs(result.receivedQuoteTokenAmount - result.outputQuoteValueUsd) < 1e-8);
+  assert.ok(Math.abs(result.effectivePriceUsd - (100*(10/11))) < 1e-8);
+});
+
+test("large exits from tiny TVL produce extreme modeled impact, while missing provider data stays unavailable", () => {
+  const tiny = estimatePoolExit({liquidityUsd:100,orderUsd:50_000,baseTokenPriceUsd:1,quoteTokenPriceUsd:1,quoteSymbol:"USDC"});
+  assert.ok(tiny);
+  assert.ok(tiny.priceImpactPct > 99);
+  assert.equal(estimatePoolExit({liquidityUsd:null,orderUsd:1000,baseTokenPriceUsd:1}),null);
+  assert.equal(estimatePoolExit({liquidityUsd:1000,orderUsd:1000,baseTokenPriceUsd:null}),null);
+  assert.equal(estimatePoolExit({liquidityUsd:1000,orderUsd:0,baseTokenPriceUsd:1}),null);
 });

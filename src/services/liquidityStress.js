@@ -1,6 +1,46 @@
 // Transparent hypothetical depth model; never an executable DEX quote.
 export const STRESS_MODEL = "balanced-constant-product-proxy-v1";
 const finite = n => typeof n === "number" && Number.isFinite(n);
+export function estimatePoolExit({
+  liquidityUsd,
+  orderUsd,
+  baseTokenPriceUsd,
+  quoteTokenPriceUsd,
+  quoteSymbol = "quote"
+} = {}) {
+  if (!finite(liquidityUsd) || liquidityUsd <= 0 ||
+      !finite(orderUsd) || orderUsd <= 0 || orderUsd > 1e9 ||
+      !finite(baseTokenPriceUsd) || baseTokenPriceUsd <= 0) return null;
+
+  // GeckoTerminal reports aggregate pool TVL, not both token reserve balances.
+  // This is therefore a transparent balanced 50/50 constant-product proxy,
+  // not an observed reserve snapshot or an executable quote.
+  const assumedQuoteReserveUsd = liquidityUsd / 2;
+  if (!finite(assumedQuoteReserveUsd) || assumedQuoteReserveUsd <= 0) return null;
+  const priceImpactPct = 100 * orderUsd / (assumedQuoteReserveUsd + orderUsd);
+  const outputQuoteValueUsd = assumedQuoteReserveUsd * orderUsd / (assumedQuoteReserveUsd + orderUsd);
+  const inputBaseTokenAmount = orderUsd / baseTokenPriceUsd;
+  const effectivePriceUsd = inputBaseTokenAmount > 0 ? outputQuoteValueUsd / inputBaseTokenAmount : null;
+  const quotePriceAvailable = finite(quoteTokenPriceUsd) && quoteTokenPriceUsd > 0;
+  const receivedQuoteTokenAmount = quotePriceAvailable ? outputQuoteValueUsd / quoteTokenPriceUsd : null;
+
+  if (![priceImpactPct, outputQuoteValueUsd, inputBaseTokenAmount, effectivePriceUsd].every(finite)) return null;
+  return {
+    model: "balanced-constant-product-proxy-v1",
+    liquidityUsd,
+    orderUsd,
+    assumedQuoteReserveUsd,
+    inputBaseTokenAmount,
+    outputQuoteValueUsd,
+    receivedQuoteTokenAmount,
+    quoteTokenPriceUsd: quotePriceAvailable ? quoteTokenPriceUsd : null,
+    quoteSymbol: String(quoteSymbol || "quote"),
+    priceImpactPct,
+    spotPriceUsd: baseTokenPriceUsd,
+    effectivePriceUsd
+  };
+}
+
 export function estimateLiquidityStress({ liquidityUsd, orderUsd, withdrawalPct = 0 } = {}) {
   if (!finite(liquidityUsd) || liquidityUsd <= 0 ||
       !finite(orderUsd) || orderUsd <= 0 || orderUsd > 1e9 ||
