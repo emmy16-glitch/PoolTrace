@@ -110,7 +110,7 @@ The hardening feature set was merged into main on 5 December 2026 and deployed t
 - [x] Event rows link to Solscan transaction and sender references.
 - [x] Missing TVL, missing event values, failed requests, and partial scan results remain explicit.
 - [x] Test fixtures for the Liquidity Radar exist only in the Playwright test runner and are not bundled into production.
-- [ ] Run `npm run smoke:provider` against the production alias and retain the successful workflow result.
+- [x] Run `npm run smoke:provider` against the production alias and retain the successful workflow result (8 December 2026; [GitHub Actions run](https://github.com/emmy16-glitch/PoolTrace/actions/runs/48024245752)).
 - [ ] Capture two to four production screenshots from real provider data.
 - [ ] Record a real-data end-to-end demo of no more than three minutes.
 - [ ] Complete final submission materials on Superteam Earn.
@@ -133,3 +133,13 @@ The hardening feature set was merged into main on 5 December 2026 and deployed t
 - [x] Responsive checks verify landing methodology navigation, feature-copy fit, grouped navigation and mobile pool-card layout.
 - [ ] Review the production deployment on a physical phone and tablet after release.
 
+
+
+## Production smoke verification — 8 December 2026
+
+- [x] Landing page and `/app/radar` returned HTTP 200.
+- [x] GeckoTerminal PumpSwap feed returned 20 pools.
+- [x] GeckoTerminal Meteora DAMM v2 feed returned 20 pools using the current `meteora-damm-v2` identifier.
+- [x] CoinGecko Pro Onchain API returned three liquidity-event records for the sampled PumpSwap pool.
+- [x] Solana mainnet JSON-RPC confirmed the sampled pool account exists and returned its owner and slot.
+- [ ] Capture two to four production screenshots and record the final three-minute demo.
