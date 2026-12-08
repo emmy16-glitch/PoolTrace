@@ -303,7 +303,7 @@ test("discovers supported pools from paginated PumpSwap and Meteora DEX feeds", 
     assert.equal(result.rankablePoolCount, 2);
     assert.equal(result.anomalousPoolCount, 0);
     assert.equal(result.pagesScanned, 4);
-    assert.deepEqual(new Set(requested.map((url) => url.pathname.split("/")[6])), new Set(["pumpswap", "meteora_damm_v2"]));
+    assert.deepEqual(new Set(requested.map((url) => url.pathname.split("/")[6])), new Set(["pumpswap", "meteora-damm-v2"]));
     assert.ok(requested.some((url) => url.searchParams.get("page") === "2"));
   } finally {
     global.fetch = originalFetch;

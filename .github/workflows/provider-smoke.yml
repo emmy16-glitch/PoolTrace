@@ -1,0 +1,38 @@
+name: PoolTrace production provider smoke
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_run:
+    workflows: ["PoolTrace frontend build"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "PoolTrace deployment URL to check"
+        required: false
+        default: "https://pooltrace.vercel.app"
+        type: string
+  schedule:
+    - cron: "17 8 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  production-smoke:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Verify deployed data paths
+        run: npm run smoke:provider
+        env:
+          POOLTRACE_BASE_URL: ${{ github.event_name == 'pull_request' && 'https://pooltrace-git-feat-submission-readiness-emmy16-glitchs-projects.vercel.app' || (inputs.base_url || 'https://pooltrace.vercel.app') }}

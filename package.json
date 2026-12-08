@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test:responsive": "node scripts/responsive-check.mjs",
     "test:api": "node --test tests/*.test.js",
-    "test": "npm run test:api && npm run test:responsive"
+    "test": "npm run test:api && npm run test:responsive",
+    "smoke:provider": "node scripts/provider-smoke.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

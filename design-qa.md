@@ -110,8 +110,10 @@ The hardening feature set was merged into main on 5 December 2026 and deployed t
 - [x] Event rows link to Solscan transaction and sender references.
 - [x] Missing TVL, missing event values, failed requests, and partial scan results remain explicit.
 - [x] Test fixtures for the Liquidity Radar exist only in the Playwright test runner and are not bundled into production.
-- [ ] Verify live CoinGecko Analyst+ event access in the deployed preview.
-- [ ] Record a real-data end-to-end demo and complete final submission materials.
+- [ ] Run `npm run smoke:provider` against the production alias and retain the successful workflow result.
+- [ ] Capture two to four production screenshots from real provider data.
+- [ ] Record a real-data end-to-end demo of no more than three minutes.
+- [ ] Complete final submission materials on Superteam Earn.
 
 - [x] Liquidity Radar exports a UTF-8 CSV evidence report with source attribution, pool/event metadata, sender, transaction hash, and Solscan URLs.
 - [x] CSV output escapes commas and quotes and preserves a header-only report for an empty event sample.
