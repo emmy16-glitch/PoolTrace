@@ -438,7 +438,8 @@ try {
     await page.getByRole("button", { name: "Overview", exact: true }).click();
     await page.waitForURL("**/app");
     await page.evaluate(() => {
-      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      document.body.setAttribute("tabindex", "-1");
+      document.body.focus({ preventScroll: true });
       window.scrollTo(0, 0);
     });
     await page.keyboard.press("Tab");
