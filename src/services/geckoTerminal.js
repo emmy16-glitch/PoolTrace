@@ -96,7 +96,7 @@ function mapPool(resource, includedById) {
     baseTokenAddress: baseToken.address || baseId?.split("_").slice(1).join("_") || "",
     quoteTokenAddress: quoteToken.address || quoteId?.split("_").slice(1).join("_") || "",
     dexId: dexId || "",
-    dex: dex.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()),
+    dex: dex.replace(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()),
     liquidityUsd: liquidity,
     volumeUsd: volume,
     priceUsd: number(attributes.base_token_price_usd),
