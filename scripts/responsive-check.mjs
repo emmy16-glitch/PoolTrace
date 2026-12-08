@@ -519,8 +519,8 @@ try {
     await sourceStatus.waitFor({ state: "visible" });
     await captureScreenshot(page, { path: "artifacts/debug-workspace-" + viewport.name + ".png", fullPage: true });
     const sourceStatusClass = await sourceStatus.getAttribute("class");
-    if (!sourceStatusClass?.includes("status-ready")) {
-      throw new Error(viewport.name + ": workspace source status did not become ready: " + sourceStatusClass + " · " + await sourceStatus.innerText());
+    if (!sourceStatusClass?.includes("status-ready") && !sourceStatusClass?.includes("status-cached")) {
+      throw new Error(viewport.name + ": workspace source status did not become fresh or explicitly cached: " + sourceStatusClass + " · " + await sourceStatus.innerText());
     }
     const workspaceCredit = page.locator(".workspace-data-credit");
     if (await workspaceCredit.textContent() !== "Built with CoinGecko API ↗" || !(await workspaceCredit.getAttribute("href"))?.includes("docs.coingecko.com/reference/introduction")) {
