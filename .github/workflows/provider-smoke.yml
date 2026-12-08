@@ -1,8 +1,6 @@
 name: PoolTrace production provider smoke
 
 on:
-  pull_request:
-    branches: [main]
   workflow_run:
     workflows: ["PoolTrace frontend build"]
     types: [completed]
@@ -35,4 +33,4 @@ jobs:
       - name: Verify deployed data paths
         run: npm run smoke:provider
         env:
-          POOLTRACE_BASE_URL: ${{ github.event_name == 'pull_request' && 'https://pooltrace-git-feat-submission-readiness-emmy16-glitchs-projects.vercel.app' || (inputs.base_url || 'https://pooltrace.vercel.app') }}
+          POOLTRACE_BASE_URL: ${{ inputs.base_url || 'https://pooltrace.vercel.app' }}
