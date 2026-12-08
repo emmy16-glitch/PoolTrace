@@ -72,3 +72,17 @@
   .guided-presets-landing .guided-preset-copy small,.guided-presets-workspace .guided-preset-copy small{font-size:9px}
   .guided-presets-landing .guided-preset-copy em,.guided-presets-workspace .guided-preset-copy em{font-size:8px}
 }
+
+/* Keyboard access and narrow-screen layout hardening. */
+.guided-preset-button:focus-visible,
+.guided-radar-row-actions a:focus-visible,
+.guided-radar-row-actions button:focus-visible,
+.exit-estimator-shortcuts button:focus-visible,
+.guided-result-row button:focus-visible{
+  outline:2px solid #79dcd6;
+  outline-offset:3px;
+}
+@media(max-width:360px){
+  .guided-presets-landing .guided-presets-grid,
+  .guided-presets-workspace .guided-presets-grid{grid-template-columns:minmax(0,1fr)}
+}

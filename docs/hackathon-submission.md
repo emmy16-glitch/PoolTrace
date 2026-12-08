@@ -8,7 +8,20 @@
 
 ## One-sentence pitch
 
-PoolTrace helps Solana researchers discover liquidity pools, investigate provider-reported liquidity additions and removals across supported DEXes, and independently inspect the underlying transaction evidence.
+PoolTrace flags anomalous Solana liquidity records before they distort pool rankings, then helps researchers investigate supported liquidity additions and removals and inspect the underlying transaction evidence.
+
+
+## The $456M illusion — verified historical case study
+
+At **7 December 2026, 19:30 WAT**, one GeckoTerminal API v2 response contained 20 Solana pools with **$483.59M raw provider-reported TVL**. A flagged USDT/USDT record represented **94.4%** of that loaded sample. PoolTrace excluded **12 anomalous records**, leaving **$27.30M across 8 rankable pools** — a **$456.29M** raw-to-rankable difference. These figures describe that historical provider response, not total Solana TVL. The anomaly checks included confusable token symbols, the same token on both sides, and an extreme reported price change. A data-quality anomaly is not proof of fraud or manipulation.
+
+## Four guided presets
+
+The landing page and workspace Overview offer four one-click investigations: **The $456M illusion** (current raw versus rankable TVL plus the dated case study), **PumpSwap drain** (largest provider-reported PumpSwap removals with current-TVL comparisons and Solscan links), **Whale moves pool to pool** (same-sender remove-then-add sequence, or an explicit no-sequence result), and **Top real pools** (current loaded sample ranked by 24-hour volume after anomaly quarantine). Each preset navigates to the relevant workspace view. Live data is provider-backed; missing data remains unavailable.
+
+## Read-only exit-cost estimator
+
+Pool detail includes $1k, $10k and $50k hypothetical exit shortcuts and displays modeled quote-side output, price impact and effective price versus spot. GeckoTerminal supplies aggregate TVL rather than both current token reserves, so the calculation is a balanced 50/50 constant-product proxy, not a live route quote. Concentrated, dynamic or imbalanced pools may differ materially. No trade is executed.
 
 ## What the hackathon feature does
 
@@ -43,6 +56,8 @@ CoinGecko is used for the core LP activity signal, not only a decorative price w
 ## What is new and demonstrable
 
 - Cross-pool LP event discovery across two supported DEX families.
+- Four guided, one-click investigations that lead a first-time reviewer to the product’s strongest evidence.
+- A transparent read-only pool exit estimator that clearly labels its balanced-reserve assumption.
 - Explicit scan coverage, empty results, failed requests and pagination visibility.
 - Large-removal observations with transparent thresholds.
 - Possible same-sender cross-pool sequences, with ownership caveats.
@@ -57,6 +72,7 @@ CoinGecko is used for the core LP activity signal, not only a decorative price w
 - Event value divided by current reported TVL is not TVL at the historical event block.
 - A transaction sender may be a router or intermediary. Matching sender addresses do not prove common beneficial LP ownership or direct movement of the same funds.
 - A threshold observation is not proof of malicious activity, an exploit detection, an audit or a trading recommendation.
+- The exit estimator uses aggregate TVL as a balanced 50/50 reserve proxy, not observed reserve balances or an executable DEX quote.
 - The current SHA-256 receipt detects payload changes when its digest is independently trusted; it is not a digital signature, trusted timestamp or proof that provider data is accurate.
 
 ## Live verification before recording
