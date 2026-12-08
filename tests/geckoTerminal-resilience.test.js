@@ -145,3 +145,30 @@ test("rejects invalid DEX identifiers before making a request", async () => {
 });
 
 test("preserves original proxy timestamp through client cache",async()=>{const stamp=new Date(Date.now()-30000).toISOString();global.fetch=async()=>jsonResponse(200,{data:[],included:[]},{"X-Data-Fetched-At":stamp});const first=await fetchSolanaPools({page:899});const second=await fetchSolanaPools({page:899});assert.equal(first.providerFetchedAt,stamp);assert.equal(second.fetchedAt,stamp);assert.equal(second.providerFetchedAt,stamp);});
+
+test("maps the provider-reported quote-token USD price for read-only exit estimates", async () => {
+  global.fetch = async () => jsonResponse(200, {
+    data: [{
+      id: "solana_quoteprice",
+      attributes: {
+        address: "So11111111111111111111111111111111111111112",
+        reserve_in_usd: "200000",
+        base_token_price_usd: "100",
+        quote_token_price_usd: "1"
+      },
+      relationships: {
+        base_token: { data: { id: "solana_base" } },
+        quote_token: { data: { id: "solana_quote" } },
+        dex: { data: { id: "pumpswap" } }
+      }
+    }],
+    included: [
+      { id: "solana_base", attributes: { symbol: "BASE", address: "So11111111111111111111111111111111111111112" } },
+      { id: "solana_quote", attributes: { symbol: "USDC", address: "So11111111111111111111111111111111111111112" } },
+      { id: "pumpswap", attributes: { name: "PumpSwap" } }
+    ]
+  });
+  const result = await fetchSolanaPools({ page: 996 });
+  assert.equal(result.pools[0].quoteTokenPriceUsd, 1);
+  assert.equal(result.pools[0].quoteSymbol, "USDC");
+});
