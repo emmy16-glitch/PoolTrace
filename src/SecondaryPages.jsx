@@ -382,6 +382,7 @@ function MarketSignalsPage({ pools, onOpenPool }) {
           <li>Absolute net trading flow of at least ${MARKET_SIGNAL_THRESHOLDS.absoluteNetFlowUsd.toLocaleString("en-US")} and at least {(MARKET_SIGNAL_THRESHOLDS.netFlowShare * 100).toFixed(0)}% of reported 24H volume. Net trading flow is not LP liquidity flow.</li>
           <li>Buy or sell transaction-count share of at least {(MARKET_SIGNAL_THRESHOLDS.transactionShare * 100).toFixed(0)}%, with {MARKET_SIGNAL_THRESHOLDS.minimumTransactions} or more reported transactions. Count share does not measure trade size.</li>
           <li>Turnover signals require at least $10,000 of reported TVL and are suppressed above 1,000×. High-severity data anomalies are excluded.</li>
+          <li>Price and turnover severity use the explicit thresholds above. Net-flow and transaction-count severity use the impact-priority band: high ≥80, medium ≥55, low below 55.</li>
           <li>Each observation receives a bounded 0–100 impact-priority score for ordering. It is not a probability, security score or risk rating.</li>
           <li>Signals are skipped when the required provider metrics are missing or invalid.</li>
         </ul>

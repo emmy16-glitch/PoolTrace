@@ -111,3 +111,35 @@ test("does not show net trading flow as a coverage metric when the provider does
   assert.equal(quality.coverage.some((metric) => metric.key === "netBuyVolumeUsd"), false);
   assert.ok(quality.coverage.every((metric) => metric.count > 0));
 });
+
+
+test("applies the documented high-severity thresholds to price and turnover signals", () => {
+  const moderatePrice = buildMarketSignals([pool({
+    priceChange24h: 15,
+    liquidityUsd: 100_000,
+    volumeUsd: 100_000,
+    netBuyVolumeUsd: 0,
+    buys24h: 50,
+    sells24h: 50
+  })]).find((signal) => signal.category === "price");
+  const highPrice = buildMarketSignals([pool({
+    priceChange24h: 20,
+    liquidityUsd: 100_000,
+    volumeUsd: 100_000,
+    netBuyVolumeUsd: 0,
+    buys24h: 50,
+    sells24h: 50
+  })]).find((signal) => signal.category === "price");
+  const highTurnover = buildMarketSignals([pool({
+    priceChange24h: 0,
+    liquidityUsd: 100_000,
+    volumeUsd: 250_000,
+    netBuyVolumeUsd: 0,
+    buys24h: 50,
+    sells24h: 50
+  })]).find((signal) => signal.category === "turnover");
+
+  assert.equal(moderatePrice.severity, "medium");
+  assert.equal(highPrice.severity, "high");
+  assert.equal(highTurnover.severity, "high");
+});
