@@ -143,11 +143,11 @@ test("forces a direct pool detail recheck past both browser and edge caches", as
   global.fetch = async (url, options) => {
     requestedUrl = new URL(url, "https://pooltrace.test");
     fetchOptions = options;
-    return jsonResponse(200, { data: [{
+    return jsonResponse(200, { data: {
       id: "solana_So11111111111111111111111111111111111111112",
       attributes: { address: "So11111111111111111111111111111111111111112", reserve_in_usd: "125000" },
       relationships: {}
-    }], included: [] }, { "X-Data-Cache": "REFRESH", "X-Data-Fetched-At": new Date().toISOString() });
+    }, included: [] }, { "X-Data-Cache": "REFRESH", "X-Data-Fetched-At": new Date().toISOString() });
   };
   const result = await fetchSolanaPoolDetails("So11111111111111111111111111111111111111112", { forceRefresh: true });
   assert.equal(requestedUrl.searchParams.get("fresh"), "1");
