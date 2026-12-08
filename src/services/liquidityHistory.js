@@ -1,4 +1,4 @@
-import { getRankablePools } from "./poolQuality.js";
+import { getRankablePools, TVL_STABILITY_THRESHOLDS } from "./poolQuality.js";
 import { isValidSolanaAddress } from "./solanaAddress.js";
 export const HISTORY_KEY="pooltrace.history.v1";
 const DAY=86400000, LIMIT=2400, MAX_POOLS=40, MIN_INTERVAL=300000;
@@ -13,6 +13,36 @@ export function sanitizeHistory(records, now=Date.now()){
   }
   return [...unique.values()].sort((a,b)=>a.at-b.at).slice(-LIMIT);
 }
+export function findRecentTvlBaseline(records, address, currentTvlUsd, { now = Date.now(), windowHours = 24 } = {}) {
+  const cutoff = now - windowHours * 60 * 60 * 1000;
+  const rows = sanitizeHistory(records, now)
+    .filter((row) => row.address === address && row.at >= cutoff)
+    .sort((a, b) => a.at - b.at);
+
+  if (rows.length >= 2) {
+    const previous = rows[rows.length - 2];
+    const latest = rows[rows.length - 1];
+    const denominator = Math.max(Math.abs(previous.tvl), Math.abs(latest.tvl), 0.000001);
+    const changePct = Math.abs(latest.tvl - previous.tvl) / denominator * 100;
+    if (changePct <= TVL_STABILITY_THRESHOLDS.recheckTolerancePct) {
+      return { tvlUsd: latest.tvl, source: "recent stable history", at: latest.at };
+    }
+  }
+
+  const previousMaterial = [...rows].reverse().find((row) =>
+    row.tvl >= TVL_STABILITY_THRESHOLDS.minimumBaselineUsd
+  );
+  if (previousMaterial) {
+    return { tvlUsd: previousMaterial.tvl, source: "recent history baseline", at: previousMaterial.at };
+  }
+
+  return {
+    tvlUsd: valid(currentTvlUsd) && currentTvlUsd >= 0 ? currentTvlUsd : null,
+    source: "loaded list snapshot",
+    at: null
+  };
+}
+
 export function recordPoolSnapshot(records,pools,providerFetchedAt,{now=Date.now()}={}){
   const history=sanitizeHistory(records,now);
   const at=Date.parse(providerFetchedAt||"");

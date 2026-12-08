@@ -111,7 +111,7 @@ function LandingPage() {
       .then((result) => {
         if (controller.signal.aborted) return;
         setLiveSnapshot({
-          status: result.stale ? "stale" : result.pools.length ? "ready" : "empty",
+          status: result.stale ? "stale" : result.cached ? "cached" : result.pools.length ? "ready" : "empty",
           pools: result.pools,
           fetchedAt: result.fetchedAt
         });
@@ -212,9 +212,9 @@ function LandingPage() {
               <div className="hero-live-evidence-heading">
                 <span className={"hero-live-dot" + (liveSnapshot.status === "ready" ? " is-live" : "")} />
                 <strong>MARKET / SOLANA</strong>
-                <small>{liveSnapshot.status === "ready" ? "LIVE" : liveSnapshot.status === "stale" ? "CACHED" : liveSnapshot.status === "loading" ? "CONNECTING" : "UNAVAILABLE"}</small>
+                <small>{liveSnapshot.status === "ready" ? "FRESH" : liveSnapshot.status === "cached" || liveSnapshot.status === "stale" ? "CACHED" : liveSnapshot.status === "loading" ? "CONNECTING" : "UNAVAILABLE"}</small>
               </div>
-              {liveSnapshot.status === "ready" || liveSnapshot.status === "stale" ? (
+              {liveSnapshot.status === "ready" || liveSnapshot.status === "cached" || liveSnapshot.status === "stale" ? (
                 <>
                   <div className="hero-live-evidence-metrics">
                     <div><span>Loaded pools</span><strong>{liveSnapshot.pools.length.toLocaleString("en-US")}</strong></div>
@@ -322,7 +322,7 @@ function LandingPage() {
           </div>
           <p>Read-only Solana liquidity intelligence. No wallet connection, custody or trade execution.</p>
           <div className="footer-links"><strong>Workspace</strong><a href="/app/explorer">Pool Explorer</a><a href="/app/radar">Liquidity Radar</a><a href="/app/signals">Market Signals</a></div>
-          <div className="footer-links"><strong>Resources</strong><a href="#methodology">Methodology</a><a href="https://docs.coingecko.com/reference/introduction" target="_blank" rel="noreferrer">Built with CoinGecko API ↗</a><a href="https://github.com/emmy16-glitch/PoolTrace" target="_blank" rel="noreferrer">Source code ↗</a></div>
+          <div className="footer-links"><strong>Resources</strong><a href="/app/methodology">Methodology &amp; thresholds</a><a href="https://docs.coingecko.com/reference/introduction" target="_blank" rel="noreferrer">Built with CoinGecko API ↗</a><a href="https://github.com/emmy16-glitch/PoolTrace" target="_blank" rel="noreferrer">Source code ↗</a></div>
         </footer>
       </main>
     </div>

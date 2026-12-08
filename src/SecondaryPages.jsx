@@ -15,7 +15,8 @@ import {
   MARKET_SIGNAL_THRESHOLDS,
   summarizeTradeActivity
 } from "./services/marketSignals.js";
-import { buildPoolQualityReport, getRankablePools } from "./services/poolQuality.js";
+import { buildPoolQualityReport, getRankablePools, POOL_QUALITY_THRESHOLDS, TVL_STABILITY_THRESHOLDS } from "./services/poolQuality.js";
+import { LIQUIDITY_RADAR_LIMITS } from "./services/liquidityIntelligence.js";
 
 const DashboardCharts = lazy(() => import("./DashboardCharts.jsx"));
 const CHART_COLORS = ["#a855f7", "#27c9b4", "#3b82f6", "#e6a23c", "#e66b9a", "#7782a8"];
@@ -392,6 +393,110 @@ function MarketSignalsPage({ pools, onOpenPool }) {
 }
 
 
+
+
+function MethodologyPage() {
+  const quality = POOL_QUALITY_THRESHOLDS;
+  const tvl = TVL_STABILITY_THRESHOLDS;
+  const radar = LIQUIDITY_RADAR_LIMITS;
+  const signals = MARKET_SIGNAL_THRESHOLDS;
+
+  return (
+    <div className="page-content methodology-page">
+      <article className="dashboard-panel">
+        <PanelHeading title="Methodology & thresholds" subtitle="How PoolTrace classifies provider records, selects observations and explains uncertainty." />
+        <p className="methodology-intro">PoolTrace is a read-only research workspace. The rules below are explicit monitoring and data-quality filters, not a security audit, fraud verdict, investment recommendation or guarantee that a pool is safe.</p>
+        <div className="methodology-provider-grid">
+          <div><span>Pool, trade and OHLCV data</span><strong>GeckoTerminal API v2</strong></div>
+          <div><span>Liquidity add/remove events</span><strong>CoinGecko Onchain API</strong></div>
+          <div><span>Independent chain evidence</span><strong>Solana mainnet JSON-RPC</strong></div>
+          <div><span>External transaction references</span><strong>Solscan</strong></div>
+        </div>
+      </article>
+
+      <article className="dashboard-panel">
+        <PanelHeading title="TVL credibility and direct rechecks" subtitle="A large change is surfaced before it can silently influence a ranking." />
+        <ul className="methodology-list">
+          <li>TVL rechecks use the latest available local history baseline when present; otherwise they use the loaded pool-list snapshot. A baseline of at least {formatUsd(tvl.minimumBaselineUsd)} is required for a first-time material-change comparison.</li>
+          <li>A change of {tvl.materialChangePct}% or more triggers a second direct pool-detail request with application, browser and edge caching bypassed.</li>
+          <li>The second read is considered consistent when it differs from the first direct read by no more than {tvl.recheckTolerancePct}%.</li>
+          <li>A material change remains a high-severity data-quality flag even when the second read confirms the latest value. The pool is excluded from rankings and market signals until a later stable observation.</li>
+          <li>Two consecutive local TVL snapshots within {tvl.recheckTolerancePct}% of one another can establish a new stable history baseline. A previously flagged pool is still rechecked twice before its flag is cleared.</li>
+          <li>This is a fresh recheck against the same GeckoTerminal provider, not an independent second-source valuation. Browser history is local, and PoolTrace does not claim to reconstruct historical TVL at the event block.</li>
+        </ul>
+      </article>
+
+      <article className="dashboard-panel">
+        <PanelHeading title="Pool data-quality quarantine" subtitle="High-severity records remain inspectable but do not contribute to headline rankings or market signals." />
+        <div className="methodology-threshold-grid">
+          <div><span>Very low TVL warning</span><strong>Below {formatUsd(quality.lowLiquidityUsd)}</strong></div>
+          <div><span>Material 24H volume</span><strong>At least {formatUsd(quality.materialVolumeUsd)}</strong></div>
+          <div><span>Low-TVL mismatch</span><strong>{quality.suspiciousTurnover}× turnover</strong></div>
+          <div><span>Extreme turnover</span><strong>{quality.extremeTurnover.toLocaleString("en-US")}×</strong></div>
+          <div><span>Extreme price move</span><strong>Over {quality.extremePriceChangePct.toLocaleString("en-US")}%</strong></div>
+          <div><span>Concentration warning</span><strong>{quality.concentrationWarningPct}% of loaded-set TVL</strong></div>
+        </div>
+        <ul className="methodology-list">
+          <li>Zero reported TVL, zero base-token price, negative metrics, duplicate token mints, repeated pair symbols, lookalike non-ASCII symbols and materially changed TVL are high-severity exclusions.</li>
+          <li>TVL below {formatUsd(quality.lowLiquidityUsd)} is a warning. When 24H volume is at least {formatUsd(quality.materialVolumeUsd)} and turnover is at least {quality.suspiciousTurnover}×, the pool is excluded as a low-TVL/volume mismatch.</li>
+          <li>Turnover of {quality.extremeTurnover.toLocaleString("en-US")}× or more is high severity; turnover from {quality.suspiciousTurnover}× to below that level is a medium warning.</li>
+          <li>Concentration warnings describe the loaded sample only. They are not evidence that the whole Solana network has the same concentration.</li>
+        </ul>
+      </article>
+
+      <article className="dashboard-panel">
+        <PanelHeading title="Liquidity Radar rules" subtitle="Supported DEXes, bounded discovery and explicit interpretation of unusual event sequences." />
+        <div className="methodology-threshold-grid">
+          <div><span>Supported DEXes</span><strong>PumpSwap · Meteora DAMM v2</strong></div>
+          <div><span>Discovery depth</span><strong>Up to {radar.maxDiscoveryPagesPerDex} pages per DEX</strong></div>
+          <div><span>Pool scan limit</span><strong>{radar.maxPoolsPerScan} pools per scan</strong></div>
+          <div><span>Events per pool</span><strong>Up to {radar.eventsPerPool}</strong></div>
+          <div><span>Large removal</span><strong>{formatUsd(radar.largeRemovalMinimumUsd)} and {radar.largeRemovalMinimumCurrentTvlPct}% of current TVL</strong></div>
+          <div><span>High removal</span><strong>{formatUsd(radar.highRemovalMinimumUsd)} and {radar.highRemovalMinimumCurrentTvlPct}% of current TVL</strong></div>
+          <div><span>Same-sender window</span><strong>{radar.reallocationWindowMs / 3_600_000} hours</strong></div>
+          <div><span>Minimum TVL for event ratios</span><strong>{formatUsd(radar.minimumReliableCurrentTvlUsd)}</strong></div>
+          <div><span>Small follow-up add</span><strong>Up to {formatUsd(radar.smallFollowUpAddMaximumUsd)}</strong></div>
+        </div>
+        <ul className="methodology-list">
+          <li>Large-removal observations require both the minimum USD event value and the minimum percentage of current reported TVL shown above.</li>
+          <li>Event-to-TVL ratios use the event's reported USD value divided by current reported TVL. Ratios above 100% are possible because the denominator is current, not historical TVL; they are not percentages of reserves at the event block. Ratios above {radar.maximumComparableEventToTvlPct.toLocaleString("en-US")}% are suppressed.</li>
+          <li>A possible cross-pool reallocation requires the same transaction-sender address to appear on a removal followed by an addition in a different pool within {radar.reallocationWindowMs / 3_600_000} hours. Sender identity does not prove beneficial ownership or common funds.</li>
+          <li>A small follow-up add is shown when the same sender reports an add of no more than {formatUsd(radar.smallFollowUpAddMaximumUsd)} within {radar.smallFollowUpWindowMs / 1000} seconds of a removal of at least {formatUsd(radar.largeRemovalMinimumUsd)}, and the add is no more than {radar.smallFollowUpMaximumRemovalSharePct}% of that removal. This may reflect rounding, protocol mechanics or a separate LP action; it is not treated as a reversal.</li>
+          <li>Discovery is bounded to {radar.maxDiscoveryPagesPerDex} pages per supported DEX, up to {radar.maxPoolsPerScan} selected pools, {radar.eventsPerPool} events per pool and {radar.concurrency} concurrent event requests. Partial pages and failures are disclosed.</li>
+        </ul>
+      </article>
+
+      <article className="dashboard-panel">
+        <PanelHeading title="Market-signal thresholds" subtitle="Signals are descriptive triggers, not trade calls." />
+        <div className="methodology-threshold-grid">
+          <div><span>Price movement</span><strong>Absolute move ≥ {signals.priceMovePct}%</strong></div>
+          <div><span>Elevated price move</span><strong>Absolute move ≥ {signals.elevatedPriceMovePct}%</strong></div>
+          <div><span>Volume / TVL</span><strong>≥ {signals.volumeToLiquidity}×</strong></div>
+          <div><span>Elevated volume / TVL</span><strong>≥ {signals.elevatedVolumeToLiquidity}×</strong></div>
+          <div><span>Minimum TVL for turnover signal</span><strong>{formatUsd(signals.minimumLiquidityForTurnover)}</strong></div>
+          <div><span>Maximum accepted turnover</span><strong>{signals.maximumSignalTurnover.toLocaleString("en-US")}×</strong></div>
+          <div><span>Net flow</span><strong>{formatUsd(signals.absoluteNetFlowUsd)} and {signals.netFlowShare * 100}% of volume</strong></div>
+          <div><span>Transaction skew</span><strong>{signals.transactionShare * 100}% with ≥ {signals.minimumTransactions} trades</strong></div>
+        </div>
+      </article>
+
+      <article className="dashboard-panel">
+        <PanelHeading title="What the numbers cannot prove" subtitle="Read the scope notes before drawing conclusions." />
+        <ul className="methodology-list">
+          <li>Top-pool lists, DEX breakdowns, totals and concentration metrics describe the records actually returned and loaded, not all Solana pools.</li>
+          <li>CoinGecko liquidity-event records are provider-reported and may be sparse, delayed or incomplete. A missing event does not prove no liquidity action occurred.</li>
+          <li>Event value divided by current TVL is a cross-time comparison. It is not a historical reserve share, and an event ratio over 100% is not impossible.</li>
+          <li>Transaction senders may be routers or intermediaries. Matching senders do not prove common ownership, direct LP identity or movement of the same funds.</li>
+          <li>Solana RPC verification confirms account or transaction data at a returned context slot. It does not independently validate CoinGecko's event classification or establish pool safety.</li>
+          <li>Watchlists, research reports and historical TVL snapshots are stored locally in the current browser. They are not a server-side shared archive.</li>
+          <li>PoolTrace does not connect wallets, request signatures, submit transactions, execute trades or custody assets.</li>
+        </ul>
+      </article>
+    </div>
+  );
+}
+
+
 function SettingsPage({ autoRefresh, onToggleAutoRefresh, watchlistCount, onClearWatchlist, fetchedAt }) {
   return (
     <div className="page-content settings-page">
@@ -437,6 +542,7 @@ export {
   DexOverviewPage,
   MarketSignalsPage,
   SettingsPage,
+  MethodologyPage,
   TradeActivityPage,
   TradeTable
 };

@@ -228,7 +228,7 @@ async function mockGeckoTerminal(page) {
     } else if (path.includes("/pools/")) {
       const address = path.split("/pools/")[1].split("/")[0];
       const row = poolRows.find((pool) => pool.address === address);
-      payload = poolPayload(row ? [row] : []);
+      payload = { data: row ? poolResource(row) : null, included };
     } else {
       payload = { data: [], included: [] };
     }
@@ -303,6 +303,38 @@ async function assertNoOverflow(page, viewport, surface) {
     return failures;
   });
   if(collisions.length)throw Error(viewport.name+" "+surface+": overlapping components "+collisions.join("; "));
+}
+
+async function assertMobileNavYieldsToFocusedControl(page, viewport, selector, surface) {
+  if (!viewport.mobile) return;
+  const control = page.locator(selector).first();
+  await control.scrollIntoViewIfNeeded();
+  await control.focus();
+  await page.waitForFunction(() => {
+    const nav = document.querySelector(".mobile-primary-nav");
+    if (!nav) return true;
+    const style = getComputedStyle(nav);
+    return style.visibility === "hidden" || style.opacity === "0";
+  });
+  const result = await page.evaluate((targetSelector) => {
+    const control = document.querySelector(targetSelector);
+    const nav = document.querySelector(".mobile-primary-nav");
+    if (!control || !nav) return { controlFound: Boolean(control), navFound: Boolean(nav) };
+    const controlRect = control.getBoundingClientRect();
+    const navRect = nav.getBoundingClientRect();
+    const style = getComputedStyle(nav);
+    return {
+      controlFound: true,
+      navHidden: style.visibility === "hidden" || style.opacity === "0",
+      controlVisible: controlRect.top >= -1 && controlRect.bottom <= window.innerHeight + 1,
+      overlap: Math.min(controlRect.right, navRect.right) > Math.max(controlRect.left, navRect.left) &&
+        Math.min(controlRect.bottom, navRect.bottom) > Math.max(controlRect.top, navRect.top)
+    };
+  }, selector);
+  if (!result.controlFound || !result.navFound || !result.navHidden || !result.controlVisible) {
+    throw new Error(viewport.name + " " + surface + ": focused control is obscured by mobile navigation " + JSON.stringify(result));
+  }
+  await control.evaluate((element) => element.blur());
 }
 
 // Unlike document overflow, this catches elements intersecting inside a valid-width row.
@@ -380,6 +412,7 @@ try {
       caseStudy: Boolean(document.querySelector(".hero-case-study")),
       methodologyLink: [...document.querySelectorAll(".desktop-nav a, .mobile-nav a")].some((link) => link.getAttribute("href") === "#methodology"),
       methodologySection: Boolean(document.querySelector("#methodology")),
+      methodologyFooterLink: [...document.querySelectorAll(".landing-footer a")].some((link) => link.getAttribute("href") === "/app/methodology"),
       coinGeckoCredit: [...document.querySelectorAll(".hero-data-credit a")].some((link) =>
         link.textContent?.trim() === "Built with CoinGecko API" && link.href === "https://docs.coingecko.com/reference/introduction"
       ),
@@ -387,7 +420,7 @@ try {
         copy.scrollWidth <= copy.clientWidth + 1
       )
     }));
-    if (!landing.heading || !landing.launch || landing.featureCount !== 4 || landing.presetCount !== 4 || !landing.caseStudy || !landing.methodologyLink || !landing.methodologySection || !landing.coinGeckoCredit || !landing.featureTextFits) {
+    if (!landing.heading || !landing.launch || landing.featureCount !== 4 || landing.presetCount !== 4 || !landing.caseStudy || !landing.methodologyLink || !landing.methodologySection || !landing.methodologyFooterLink || !landing.coinGeckoCredit || !landing.featureTextFits) {
       throw new Error(viewport.name + ": landing page contains missing content or overflowing feature copy " + JSON.stringify(landing));
     }
     if (viewport.width <= 900) {
@@ -486,14 +519,14 @@ try {
     await sourceStatus.waitFor({ state: "visible" });
     await captureScreenshot(page, { path: "artifacts/debug-workspace-" + viewport.name + ".png", fullPage: true });
     const sourceStatusClass = await sourceStatus.getAttribute("class");
-    if (!sourceStatusClass?.includes("status-ready")) {
-      throw new Error(viewport.name + ": workspace source status did not become ready: " + sourceStatusClass + " · " + await sourceStatus.innerText());
+    if (!sourceStatusClass?.includes("status-ready") && !sourceStatusClass?.includes("status-cached")) {
+      throw new Error(viewport.name + ": workspace source status did not become fresh or explicitly cached: " + sourceStatusClass + " · " + await sourceStatus.innerText());
     }
     const workspaceCredit = page.locator(".workspace-data-credit");
     if (await workspaceCredit.textContent() !== "Built with CoinGecko API ↗" || !(await workspaceCredit.getAttribute("href"))?.includes("docs.coingecko.com/reference/introduction")) {
       throw new Error(viewport.name + ": persistent CoinGecko data attribution is missing.");
     }
-    if (await page.locator(".sidebar-nav-group").count() !== 4 || await page.locator(".sidebar-link").count() !== 9) {
+    if (await page.locator(".sidebar-nav-group").count() !== 4 || await page.locator(".sidebar-link").count() !== 10) {
       throw new Error(viewport.name + ": grouped workspace navigation is incomplete.");
     }
 
@@ -597,6 +630,7 @@ try {
         await captureScreenshot(page, { path: "artifacts/pooltrace-detail-mobile-390.png", fullPage: true });
       }
       await page.locator(".detail-tabs button").filter({ hasText: "Trades" }).click();
+      await page.waitForFunction(() => new URL(location.href).searchParams.get("tab") === "trades");
       await page.locator(".trade-table-row").first().waitFor({ state: "visible" });
       if (await page.locator(".trade-table-row").count() !== 3) {
         throw new Error(viewport.name + ": pool trade feed did not render provider records.");
@@ -604,8 +638,15 @@ try {
       if (await page.getByRole("link", { name: /View transaction/ }).count() !== 3) {
         throw new Error(viewport.name + ": trade transaction links lost their accessible link semantics.");
       }
+      await page.reload({ waitUntil: "networkidle" });
+      await page.locator(".detail-tabs button[aria-pressed='true']").filter({ hasText: "Trades" }).waitFor({ state: "visible" });
+      await page.locator(".trade-table-row").first().waitFor({ state: "visible" });
       await page.locator(".detail-tabs button").filter({ hasText: "Liquidity Events" }).click();
+      await page.waitForFunction(() => new URL(location.href).searchParams.get("tab") === "liquidity-events");
       await page.getByText("Liquidity events aren't available for this DEX").waitFor({ state: "visible" });
+      await page.goto(baseUrl + "/app/pools/" + poolRows[2].address + "?tab=liquidity-events", { waitUntil: "networkidle" });
+      await page.locator(".liquidity-events-toolbar select").nth(2).waitFor({ state: "visible" });
+      await assertMobileNavYieldsToFocusedControl(page, viewport, ".liquidity-events-toolbar .filter-select:nth-of-type(3) select", "pool detail time-range selector");
 
       await openSidebarPage(page, viewport, "DEX Overview");
       await page.locator(".dex-summary-row").first().waitFor({ state: "visible" });
@@ -636,6 +677,7 @@ try {
 
       await openSidebarPage(page, viewport, "Liquidity Events");
       await page.locator(".liquidity-event-row").first().waitFor({ state: "visible" });
+      await assertMobileNavYieldsToFocusedControl(page, viewport, ".liquidity-events-toolbar select", "liquidity event filters");
       if (await page.locator(".liquidity-event-row").count() !== 2) {
         throw new Error(viewport.name + ": liquidity event page did not render provider event records.");
       }
@@ -827,6 +869,8 @@ try {
         { path: "/app/dex/", heading: "DEX Overview", nav: "DEX Overview" },
         { path: "/app/trades/", heading: "Trade Activity", nav: "Trade Activity" },
         { path: "/app/liquidity-events/", heading: "Liquidity Events", nav: "Liquidity Events" },
+        { path: "/app/events", heading: "Liquidity Events", nav: "Liquidity Events" },
+        { path: "/app/methodology/", heading: "Methodology", nav: "Methodology" },
         { path: "/app/radar/", heading: "Liquidity Radar", nav: "Liquidity Radar" },
         { path: "/app/signals/", heading: "Market Signals", nav: "Market Signals" },
         { path: "/app/watchlist/", heading: "Watchlist", nav: "Watchlist" },
@@ -843,6 +887,34 @@ try {
           route.nav
         );
       }
+
+      const unstablePoolAddress = poolRows[2].address;
+      let forcedTvlReads = 0;
+      await page.route("**/api/gecko/networks/solana/pools/" + unstablePoolAddress + "*", async (route) => {
+        const url = new URL(route.request().url());
+        if (url.searchParams.get("fresh") !== "1") {
+          await route.fallback();
+          return;
+        }
+        forcedTvlReads += 1;
+        const unstableRow = { ...poolRows[2], tvl: "0.000001" };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          headers: {
+            "X-Data-Cache": "REFRESH",
+            "X-Data-Fetched-At": new Date().toISOString()
+          },
+          body: JSON.stringify({ data: poolResource(unstableRow), included })
+        });
+      });
+      await page.goto(baseUrl + "/app/pools/" + unstablePoolAddress, { waitUntil: "networkidle" });
+      await page.locator(".tvl-stability-warning").waitFor({ state: "visible" });
+      await page.locator(".pool-detail-quality-warning.is-anomalous").waitFor({ state: "visible" });
+      if (forcedTvlReads < 2) {
+        throw new Error("Pool detail did not perform two uncached direct TVL reads after a material swing.");
+      }
+
       await page.goto(baseUrl + "/app/", { waitUntil: "networkidle" });
       const breadcrumb = (await page.locator(".workspace-overline").innerText()).replace(/\s+/g, " ").trim();
       if (breadcrumb !== "WORKSPACE / OVERVIEW") {

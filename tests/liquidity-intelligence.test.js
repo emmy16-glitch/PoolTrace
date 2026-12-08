@@ -470,3 +470,34 @@ test("falls back to transaction-count sorting after a transient volume-page fail
     resetGeckoTerminalCacheForTests();
   }
 });
+
+
+test("explains removals whose event value exceeds current reported TVL", () => {
+  const targetPool = pool("PoolLargeRatio111111111111111111111111", "PumpSwap", 50_000);
+  const timestamp = 1_800_000_000_000;
+  const result = buildLiquidityIntelligence([{
+    pool: targetPool,
+    status: "success",
+    events: [event("over-current-tvl", "remove", timestamp, 96_380)]
+  }], { now: timestamp + 1_000 });
+  assert.equal(result.events[0].eventToCurrentTvlPct, 192.76);
+  assert.match(result.events[0].comparisonNote, /not the percentage of historical reserves/);
+});
+
+test("detects tiny same-sender follow-up adds without calling them reversals", () => {
+  const targetPool = pool("PoolFollowUp11111111111111111111111111111", "PumpSwap", 250_000);
+  const timestamp = 1_800_000_000_000;
+  const sender = "SameSenderFollowUp11111111111111111111111";
+  const result = buildLiquidityIntelligence([{
+    pool: targetPool,
+    status: "success",
+    events: [
+      event("large-removal", "remove", timestamp, 100_000, sender),
+      event("small-add", "add", timestamp + 1_000, 1.2, sender)
+    ]
+  }], { now: timestamp + 2_000 });
+  assert.equal(result.smallFollowUpAdds.length, 1);
+  assert.equal(result.smallFollowUpAdds[0].elapsedSeconds, 1);
+  assert.equal(result.smallFollowUpAdds[0].samePool, true);
+  assert.match(result.smallFollowUpAdds[0].note, /does not prove reversal/);
+});

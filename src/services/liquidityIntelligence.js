@@ -18,6 +18,9 @@ export const LIQUIDITY_RADAR_LIMITS = Object.freeze({
   reallocationWindowMs: 6 * 60 * 60 * 1000,
   minimumReliableCurrentTvlUsd: 10_000,
   maximumComparableEventToTvlPct: 1_000,
+  smallFollowUpAddMaximumUsd: 10,
+  smallFollowUpMaximumRemovalSharePct: 0.1,
+  smallFollowUpWindowMs: 60_000,
   maxEventsPerSender: 100,
   maxReallocationPatterns: 500
 });
@@ -320,7 +323,10 @@ export function buildLiquidityIntelligence(scans = [], { now = Date.now() } = {}
         pool: scan.pool,
         currentTvlUsd,
         eventToCurrentTvlPct,
-        comparisonSuppressedReason
+        comparisonSuppressedReason,
+        comparisonNote: eventToCurrentTvlPct !== null && eventToCurrentTvlPct > 100
+          ? "The event value exceeds today's reported TVL. This cross-time ratio is not the percentage of historical reserves removed."
+          : null
       });
     }
   }
@@ -433,6 +439,42 @@ export function buildLiquidityIntelligence(scans = [], { now = Date.now() } = {}
   possibleReallocations.sort((a, b) => a.elapsedMs - b.elapsedMs);
   crossPoolSenders.sort((a, b) => b.pools.length - a.pools.length || b.eventCount - a.eventCount);
 
+  const smallFollowUpAdds = [];
+  const smallFollowUpKeys = new Set();
+  for (const addition of events) {
+    if (addition.event.kind !== "add" ||
+        !addition.event.sender ||
+        !finite(addition.event.volumeUsd) ||
+        addition.event.volumeUsd > LIQUIDITY_RADAR_LIMITS.smallFollowUpAddMaximumUsd) continue;
+    const precedingRemoval = events
+      .filter((row) =>
+        row.event.kind === "remove" &&
+        row.event.sender === addition.event.sender &&
+        finite(row.event.volumeUsd) &&
+        row.event.volumeUsd >= LIQUIDITY_RADAR_LIMITS.largeRemovalMinimumUsd &&
+        row.event.timestamp <= addition.event.timestamp &&
+        addition.event.timestamp - row.event.timestamp <= LIQUIDITY_RADAR_LIMITS.smallFollowUpWindowMs &&
+        row.event.volumeUsd > 0 &&
+        (addition.event.volumeUsd / row.event.volumeUsd) * 100 <= LIQUIDITY_RADAR_LIMITS.smallFollowUpMaximumRemovalSharePct
+      )
+      .sort((a, b) => b.event.timestamp - a.event.timestamp)[0];
+    if (!precedingRemoval) continue;
+    const key = precedingRemoval.id + "|" + addition.id;
+    if (smallFollowUpKeys.has(key)) continue;
+    smallFollowUpKeys.add(key);
+    smallFollowUpAdds.push({
+      sender: addition.event.sender,
+      removal: precedingRemoval,
+      addition,
+      elapsedMs: addition.event.timestamp - precedingRemoval.event.timestamp,
+      elapsedSeconds: Math.round((addition.event.timestamp - precedingRemoval.event.timestamp) / 1000),
+      samePool: precedingRemoval.pool.address === addition.pool.address,
+      additionShareOfRemovalPct: (addition.event.volumeUsd / precedingRemoval.event.volumeUsd) * 100,
+      note: "A small provider-reported add followed a large removal by the same transaction sender. This may reflect rounding, a separate LP action or protocol mechanics; it does not prove reversal or movement of the same funds."
+    });
+  }
+  smallFollowUpAdds.sort((a, b) => a.elapsedMs - b.elapsedMs);
+
   const successfulScans = scanRecords.filter((scan) => scan?.status === "success");
   const failedScans = scanRecords.filter((scan) => scan?.status === "error");
   const emptyScans = successfulScans.filter((scan) => !scan.events?.length);
@@ -445,6 +487,7 @@ export function buildLiquidityIntelligence(scans = [], { now = Date.now() } = {}
     largeAdditions,
     crossPoolSenders,
     possibleReallocations,
+    smallFollowUpAdds,
     scannedPoolCount: successfulScans.length,
     failedPoolCount: failedScans.length,
     emptyPoolCount: emptyScans.length,
@@ -487,6 +530,7 @@ export function buildLiquidityRadarCsv(scans = [], { completedAt = null } = {}) 
     "event_value_usd",
     "current_reported_tvl_usd",
     "event_to_current_tvl_pct",
+    "event_to_current_tvl_interpretation",
     "transaction_sender",
     "transaction_hash",
     "sender_url",
@@ -526,6 +570,9 @@ export function buildLiquidityRadarCsv(scans = [], { completedAt = null } = {}) 
         finite(event.volumeUsd) ? event.volumeUsd : "",
         currentTvlUsd ?? "",
         finite(eventToCurrentTvlPct) ? eventToCurrentTvlPct.toFixed(4) : "",
+        finite(eventToCurrentTvlPct) && eventToCurrentTvlPct > 100
+          ? "Event value exceeds current reported TVL; not a historical reserve share."
+          : "Event value divided by current reported TVL.",
         event.sender || "",
         event.txHash || "",
         event.sender ? "https://solscan.io/account/" + event.sender : "",

@@ -221,8 +221,9 @@ export default async function geckoProxyHandler(request, response) {
 
   const upstreamUrl = result.url;
   const cacheKey = upstreamUrl.toString();
+  const forceRefresh = String(first(request.query?.fresh) || "") === "1";
   const cached = responseCache.get(cacheKey);
-  if (cached && Date.now() - cached.savedAt < CACHE_TTL_MS) {
+  if (!forceRefresh && cached && Date.now() - cached.savedAt < CACHE_TTL_MS) {
     return respond(response, 200, cached.payload, {
       "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
       "X-Data-Source": "GeckoTerminal API v2",
@@ -232,13 +233,17 @@ export default async function geckoProxyHandler(request, response) {
     });
   }
 
-  let promise = inFlight.get(cacheKey);
+  let promise = forceRefresh ? null : inFlight.get(cacheKey);
   if (!promise) {
     promise = (async () => {
       let upstream;
       try {
         upstream = await fetch(upstreamUrl, {
-          headers: { Accept: "application/json;version=20230203" },
+          headers: {
+            Accept: "application/json;version=20230203",
+            ...(forceRefresh ? { "Cache-Control": "no-cache" } : {})
+          },
+          ...(forceRefresh ? { cache: "no-store" } : {}),
           signal: AbortSignal.timeout(8_000)
         });
       } catch {
@@ -295,10 +300,10 @@ export default async function geckoProxyHandler(request, response) {
   }
 
   return respond(response, 200, upstreamResult.payload, {
-    "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
+    "Cache-Control": forceRefresh ? "no-store" : "public, s-maxage=120, stale-while-revalidate=300",
     "X-Data-Source": "GeckoTerminal API v2",
     "X-Data-Fetched-At": new Date(savedAt).toISOString(),
-    "X-Data-Cache": "MISS",
+    "X-Data-Cache": forceRefresh ? "REFRESH" : "MISS",
     ...rateHeaders
   });
 }

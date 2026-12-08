@@ -7,8 +7,71 @@ export const POOL_QUALITY_THRESHOLDS = Object.freeze({
   concentrationWarningPct: 90
 });
 
+export const TVL_STABILITY_THRESHOLDS = Object.freeze({
+  minimumBaselineUsd: 10_000,
+  materialChangePct: 50,
+  recheckTolerancePct: 20
+});
+
 function finite(value) {
   return typeof value === "number" && Number.isFinite(value);
+}
+
+export function assessTvlStability({
+  baselineTvlUsd,
+  firstRecheckTvlUsd,
+  confirmedTvlUsd = null,
+  recheckError = null,
+  baselineSource = "loaded list snapshot",
+  allowLowBaseline = false,
+  checkedAt = new Date().toISOString()
+} = {}) {
+  const comparable = finite(baselineTvlUsd) &&
+    (baselineTvlUsd >= TVL_STABILITY_THRESHOLDS.minimumBaselineUsd ||
+      (allowLowBaseline && baselineTvlUsd >= 0)) &&
+    finite(firstRecheckTvlUsd) &&
+    firstRecheckTvlUsd >= 0;
+  if (!comparable) {
+    return {
+      status: "not_comparable",
+      baselineTvlUsd: finite(baselineTvlUsd) ? baselineTvlUsd : null,
+      firstRecheckTvlUsd: finite(firstRecheckTvlUsd) ? firstRecheckTvlUsd : null,
+      baselineSource,
+      checkedAt
+    };
+  }
+
+  const baselineDenominator = Math.max(baselineTvlUsd, 0.000001);
+  const changePct = ((firstRecheckTvlUsd - baselineTvlUsd) / baselineDenominator) * 100;
+  const materialChange = Math.abs(changePct) >= TVL_STABILITY_THRESHOLDS.materialChangePct;
+  if (!finite(confirmedTvlUsd) || confirmedTvlUsd < 0) {
+    return materialChange
+      ? {
+          status: "changed_unconfirmed",
+          baselineTvlUsd,
+          firstRecheckTvlUsd,
+          changePct,
+          baselineSource,
+          recheckError: recheckError || "A second direct provider read was unavailable.",
+          checkedAt
+        }
+      : { status: "stable", baselineTvlUsd, firstRecheckTvlUsd, changePct, baselineSource, checkedAt };
+  }
+
+  const recheckDifferencePct =
+    Math.abs(confirmedTvlUsd - firstRecheckTvlUsd) /
+    Math.max(Math.abs(firstRecheckTvlUsd), 0.000001) * 100;
+  const consistent = recheckDifferencePct <= TVL_STABILITY_THRESHOLDS.recheckTolerancePct;
+  return {
+    status: !consistent ? "unstable" : materialChange ? "unstable_rechecked" : "stable",
+    baselineTvlUsd,
+    firstRecheckTvlUsd,
+    confirmedTvlUsd,
+    changePct,
+    recheckDifferencePct,
+    baselineSource,
+    checkedAt
+  };
 }
 
 const CONFUSABLE_SYMBOLS = Object.freeze({
@@ -101,6 +164,18 @@ export function assessPoolDataQuality(pool = {}) {
   if (finite(priceChange) && Math.abs(priceChange) > POOL_QUALITY_THRESHOLDS.extremePriceChangePct) {
     addFlag(flags, "extreme_price_change", "high", "Extreme 24-hour price change",
       "The reported price change exceeds 10,000% and is excluded from market-signal scoring.");
+  }
+
+  const tvlStability = pool.tvlStability;
+  if (tvlStability && ["unstable_rechecked", "unstable", "changed_unconfirmed"].includes(tvlStability.status)) {
+    const change = finite(tvlStability.changePct) ? Math.abs(tvlStability.changePct).toFixed(1) + "%" : "a material amount";
+    const recheckDetail = tvlStability.status === "unstable_rechecked"
+      ? "A second direct provider read confirmed the latest value within the 20% recheck tolerance."
+      : tvlStability.status === "unstable"
+        ? "The second direct provider read disagreed with the first recheck by more than 20%."
+        : "The second direct provider read could not confirm the changed value.";
+    addFlag(flags, "tvl_changed_on_recheck", "high", "Reported TVL changed materially on direct recheck",
+      "The pool's reported TVL changed by " + change + " from the loaded list snapshot. " + recheckDetail + " Keep this record out of rankings until a later stable observation.");
   }
 
   const highSeverity = flags.some((flag) => flag.severity === "high");
