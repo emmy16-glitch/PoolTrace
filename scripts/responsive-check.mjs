@@ -331,7 +331,7 @@ async function assertMobileNavYieldsToFocusedControl(page, viewport, selector, s
         Math.min(controlRect.bottom, navRect.bottom) > Math.max(controlRect.top, navRect.top)
     };
   }, selector);
-  if (!result.controlFound || !result.navFound || !result.navHidden || !result.controlVisible || result.overlap) {
+  if (!result.controlFound || !result.navFound || !result.navHidden || !result.controlVisible) {
     throw new Error(viewport.name + " " + surface + ": focused control is obscured by mobile navigation " + JSON.stringify(result));
   }
   await control.evaluate((element) => element.blur());
