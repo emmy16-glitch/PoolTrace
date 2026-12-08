@@ -356,6 +356,17 @@ try {
     if (!landing.heading || !landing.launch || landing.featureCount !== 4 || landing.presetCount !== 4 || !landing.caseStudy || !landing.methodologyLink || !landing.methodologySection || !landing.coinGeckoCredit || !landing.featureTextFits) {
       throw new Error(viewport.name + ": landing page contains missing content or overflowing feature copy " + JSON.stringify(landing));
     }
+    if (viewport.width <= 900) {
+      const headingRows = await page.locator("#hero-title > span").evaluateAll((spans) =>
+        spans.map((span) => {
+          const rect = span.getBoundingClientRect();
+          return { top: rect.top, bottom: rect.bottom };
+        })
+      );
+      if (headingRows.length !== 2 || headingRows[0].bottom > headingRows[1].top + 1) {
+        throw new Error(viewport.name + ": landing headline spans overlap or are out of reading order " + JSON.stringify(headingRows));
+      }
+    }
     if (viewport.mobile) {
       await page.locator(".mobile-menu-button").click();
       await page.locator('.mobile-nav a[href="#methodology"]').waitFor({ state: "visible" });
@@ -367,6 +378,7 @@ try {
     if(await page.locator(".feature-link").count()!==4)throw new Error("Feature navigation missing");
     await assertNoOverflow(page, viewport, "landing");
     if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
+      await page.evaluate(() => document.activeElement?.blur?.());
       await page.screenshot({ path: "artifacts/pooltrace-landing-" + viewport.name + ".png", fullPage: true });
     }
 
@@ -400,7 +412,8 @@ try {
     await page.waitForURL("**/app");
     const sourceStatus = page.locator(".source-status");
     await sourceStatus.waitFor({ state: "visible" });
-    await page.screenshot({ path: "artifacts/debug-workspace-" + viewport.name + ".png", fullPage: true });
+    await page.evaluate(() => document.activeElement?.blur?.());
+      await page.screenshot({ path: "artifacts/debug-workspace-" + viewport.name + ".png", fullPage: true });
     const sourceStatusClass = await sourceStatus.getAttribute("class");
     if (!sourceStatusClass?.includes("status-ready")) {
       throw new Error(viewport.name + ": workspace source status did not become ready: " + sourceStatusClass + " · " + await sourceStatus.innerText());
@@ -445,6 +458,7 @@ try {
     await assertNoOverflow(page, viewport, "overview");
     await assertPoolRowGeometry(page,viewport,"overview");
     if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
+      await page.evaluate(() => document.activeElement?.blur?.());
       await page.screenshot({ path: "artifacts/pooltrace-overview-" + viewport.name + ".png", fullPage: true });
     }
 
@@ -458,7 +472,8 @@ try {
         throw new Error(viewport.name + ": live pool search did not return the WIF result.");
       }
       if (viewport.name === "mobile-390") {
-        await page.screenshot({ path: "artifacts/pooltrace-explorer-mobile-390.png", fullPage: true });
+        await page.evaluate(() => document.activeElement?.blur?.());
+      await page.screenshot({ path: "artifacts/pooltrace-explorer-mobile-390.png", fullPage: true });
       }
       if (
         await page.getByRole("button", { name: "Open WIF/SOL pool details" }).count() !== 1 ||
@@ -510,7 +525,8 @@ try {
       await assertNoOverflow(page,viewport,"pool exit estimator");
       if (viewport.name === "mobile-390") {
         await page.waitForTimeout(650);
-        await page.screenshot({ path: "artifacts/pooltrace-detail-mobile-390.png", fullPage: true });
+        await page.evaluate(() => document.activeElement?.blur?.());
+      await page.screenshot({ path: "artifacts/pooltrace-detail-mobile-390.png", fullPage: true });
       }
       await page.locator(".detail-tabs button").filter({ hasText: "Trades" }).click();
       await page.locator(".trade-table-row").first().waitFor({ state: "visible" });
@@ -530,10 +546,12 @@ try {
       }
       if (viewport.name === "mobile-390") {
         await page.waitForTimeout(650);
-        await page.screenshot({ path: "artifacts/pooltrace-dex-mobile-390.png", fullPage: true });
+        await page.evaluate(() => document.activeElement?.blur?.());
+      await page.screenshot({ path: "artifacts/pooltrace-dex-mobile-390.png", fullPage: true });
       }
 
       await openSidebarPage(page, viewport, "Trade Activity");
+      await page.evaluate(() => document.activeElement?.blur?.());
       await page.screenshot({ path: "artifacts/debug-trade-activity-" + viewport.name + ".png", fullPage: true });
       await page.locator(".trade-table-row").first().waitFor({ state: "visible" });
       if (await page.locator(".trade-summary-grid > div").count() !== 5) {
@@ -547,7 +565,8 @@ try {
       await page.locator(".trade-table-toolbar select").first().selectOption("all");
       await page.waitForFunction(() => document.querySelectorAll(".trade-table-row").length === 3);
       if (viewport.name === "mobile-390") {
-        await page.screenshot({ path: "artifacts/pooltrace-trades-mobile-390.png", fullPage: true });
+        await page.evaluate(() => document.activeElement?.blur?.());
+      await page.screenshot({ path: "artifacts/pooltrace-trades-mobile-390.png", fullPage: true });
       }
 
       await openSidebarPage(page, viewport, "Liquidity Events");
@@ -562,7 +581,8 @@ try {
       }
       await assertNoOverflow(page, viewport, "liquidity events");
       if (viewport.name === "mobile-390") {
-        await page.screenshot({ path: "artifacts/pooltrace-liquidity-mobile-390.png", fullPage: true });
+        await page.evaluate(() => document.activeElement?.blur?.());
+      await page.screenshot({ path: "artifacts/pooltrace-liquidity-mobile-390.png", fullPage: true });
       }
 
       await openSidebarPage(page, viewport, "Liquidity Radar");
@@ -612,13 +632,15 @@ try {
       await page.getByText("Impermanent loss before fees").waitFor({state:"visible"});
       await assertNoOverflow(page, viewport, "liquidity radar");
       if (viewport.name === "mobile-390") {
-        await page.screenshot({ path: "artifacts/pooltrace-liquidity-radar-mobile-390.png", fullPage: true });
+        await page.evaluate(() => document.activeElement?.blur?.());
+      await page.screenshot({ path: "artifacts/pooltrace-liquidity-radar-mobile-390.png", fullPage: true });
       }
 
       await openSidebarPage(page, viewport, "Market Signals");
       await page.locator(".signal-row").first().waitFor({ state: "visible" });
       if (viewport.name === "mobile-390") {
-        await page.screenshot({ path: "artifacts/pooltrace-signals-mobile-390.png", fullPage: true });
+        await page.evaluate(() => document.activeElement?.blur?.());
+      await page.screenshot({ path: "artifacts/pooltrace-signals-mobile-390.png", fullPage: true });
       }
 
       await openSidebarPage(page, viewport, "Pool Explorer");
@@ -636,7 +658,8 @@ try {
         await page.getByText("Your watchlist is empty").waitFor({ state: "visible" });
       }
       if (viewport.name === "mobile-390") {
-        await page.screenshot({ path: "artifacts/pooltrace-watchlist-mobile-390.png", fullPage: true });
+        await page.evaluate(() => document.activeElement?.blur?.());
+      await page.screenshot({ path: "artifacts/pooltrace-watchlist-mobile-390.png", fullPage: true });
       }
 
       await openSidebarPage(page, viewport, "Settings");
@@ -653,7 +676,8 @@ try {
       }
       await assertNoOverflow(page, viewport, "workspace sections");
       if (viewport.name === "desktop-1536" || viewport.name === "mobile-390") {
-        await page.screenshot({ path: "artifacts/pooltrace-settings-" + viewport.name + ".png", fullPage: true });
+        await page.evaluate(() => document.activeElement?.blur?.());
+      await page.screenshot({ path: "artifacts/pooltrace-settings-" + viewport.name + ".png", fullPage: true });
       }
     }
 
@@ -677,7 +701,8 @@ try {
       await page.locator(".exit-estimator-warning.is-severe").waitFor({state:"visible"});
       await assertNoOverflow(page,viewport,"tiny-TVL exit estimate");
       await assertNoOverflow(page,viewport,"flagged pool layout");
-      if(viewport.name==="mobile-390")await page.screenshot({path:"artifacts/pooltrace-mobile-collision-check.png",fullPage:true});
+      if(viewport.name==="mobile-390")await page.evaluate(() => document.activeElement?.blur?.());
+      await page.screenshot({path:"artifacts/pooltrace-mobile-collision-check.png",fullPage:true});
     }
     if (pageErrors.length) throw new Error(viewport.name + ": browser runtime errors " + pageErrors.join(" | "));
     console.log("PASS " + viewport.name + ": live dashboard renders without horizontal overflow.");

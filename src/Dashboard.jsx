@@ -1597,6 +1597,7 @@ export default function Dashboard() {
   const [history,setHistory] = useState(() => { try { return loadHistory(window.localStorage); } catch { return []; } });
   const [historyStorageAvailable,setHistoryStorageAvailable] = useState(true);
   const refreshInFlightRef = useRef(false);
+  const refreshControllerRef = useRef(null);
   useEffect(() => { try { setHistoryStorageAvailable(persistHistory(window.localStorage,history)); } catch { setHistoryStorageAvailable(false); } },[history]);
 
   useEffect(() => {
@@ -1618,25 +1619,32 @@ export default function Dashboard() {
   useEffect(() => {
     if (refreshInFlightRef.current) return undefined;
     const controller = new AbortController();
+    refreshControllerRef.current = controller;
     refreshInFlightRef.current = true;
     setDataStatus("loading");
     fetchSolanaPools({ signal: controller.signal })
       .then((result) => {
-        if(controller.signal.aborted)return;
+        if (controller.signal.aborted) return;
         setPools(result.pools);
-        if(!result.stale && result.providerFetchedAt) setHistory(previous=>recordPoolSnapshot(previous,result.pools,result.providerFetchedAt));
+        if (!result.stale && result.providerFetchedAt) setHistory(previous => recordPoolSnapshot(previous, result.pools, result.providerFetchedAt));
         setFetchedAt(result.fetchedAt);
         setDataStatus(result.stale ? "stale" : result.pools.length ? "ready" : "empty");
       })
       .catch((error) => {
-        if (error.name !== "AbortError") setDataStatus("error");
+        if (error?.name !== "AbortError" && !controller.signal.aborted) setDataStatus("error");
       })
       .finally(() => {
-        refreshInFlightRef.current = false;
+        if (refreshControllerRef.current === controller) {
+          refreshControllerRef.current = null;
+          refreshInFlightRef.current = false;
+        }
       });
     return () => {
       controller.abort();
-      refreshInFlightRef.current = false;
+      if (refreshControllerRef.current === controller) {
+        refreshControllerRef.current = null;
+        refreshInFlightRef.current = false;
+      }
     };
   }, [refreshKey]);
 

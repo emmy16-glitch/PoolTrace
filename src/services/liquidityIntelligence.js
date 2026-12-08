@@ -32,10 +32,18 @@ function abortError() {
   return error;
 }
 
+function isRateLimitedDiscoveryError(error) {
+  return error?.code === "PROVIDER_RATE_LIMITED" ||
+    error?.status === 429 ||
+    Boolean(error?.retryAfter);
+}
+
 function isTransientDiscoveryError(error) {
-  // A 429 / 5xx / network failure may clear on the next page or after a
-  // short wait; a 4xx validation failure will not, so do not retry those.
-  return !Number.isFinite(error?.status) || error.status === 429 || error.status >= 500;
+  // A provider Retry-After is authoritative: another sort request will hit
+  // the same limit, so stop this DEX and report the pages not attempted.
+  return !isRateLimitedDiscoveryError(error) &&
+    !error?.retrySuppressed &&
+    (!Number.isFinite(error?.status) || error.status >= 500);
 }
 
 function waitForDiscoveryRetry(milliseconds, signal) {
@@ -73,6 +81,7 @@ export async function discoverSupportedLiquidityPools({
       let consecutiveFailures = 0;
       const failedPages = [];
       const fallbackPages = [];
+      let stopReason = null;
 
       for (let page = 1; page <= safePages; page += 1) {
         if (signal?.aborted) throw abortError();
@@ -98,16 +107,26 @@ export async function discoverSupportedLiquidityPools({
           }
         }
         if (!result) {
+          const rateLimited = isRateLimitedDiscoveryError(lastError);
           failedPages.push({
             dexId,
             page,
-            code: lastError?.code || "DEX_DISCOVERY_FAILED",
+            code: lastError?.code || (rateLimited ? "PROVIDER_RATE_LIMITED" : "DEX_DISCOVERY_FAILED"),
             message: lastError?.message || "The supported DEX pool page could not be loaded.",
             primaryMessage: primaryError?.message || null,
+            retryAfter: lastError?.retryAfter || null,
+            rateLimited,
             fallbackSortAttempted: Boolean(primaryError && isTransientDiscoveryError(primaryError))
           });
           consecutiveFailures += 1;
-          if (consecutiveFailures >= 2) break;
+          if (rateLimited) {
+            stopReason = "provider_rate_limited";
+            break;
+          }
+          if (consecutiveFailures >= 2) {
+            stopReason = "repeated_failures";
+            break;
+          }
           continue;
         }
         if (fallbackSort) {
@@ -129,7 +148,16 @@ export async function discoverSupportedLiquidityPools({
         if (!pagePools.length && !fallbackSort) break;
       }
 
-      return { dexId, pagesScanned, stalePages, failedPages, fallbackPages };
+      const attemptedPages = pagesScanned + failedPages.length;
+      return {
+        dexId,
+        pagesScanned,
+        stalePages,
+        failedPages,
+        fallbackPages,
+        stopReason,
+        unattemptedPages: stopReason ? Math.max(0, safePages - attemptedPages) : 0
+      };
     })
   );
 
@@ -145,6 +173,7 @@ export async function discoverSupportedLiquidityPools({
     failedPages: dexResults.flatMap((result) => result.failedPages),
     fallbackPages: dexResults.flatMap((result) => result.fallbackPages),
     pagesChecked: dexResults.reduce((sum, result) => sum + result.pagesScanned + result.failedPages.length, 0),
+    unattemptedPages: dexResults.reduce((sum, result) => sum + result.unattemptedPages, 0),
     dexes: dexResults,
     pagesPerDex: safePages,
     discoveredAt: new Date().toISOString()

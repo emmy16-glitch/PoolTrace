@@ -1,6 +1,5 @@
-import React, { useMemo } from "react";
+import React from "react";
 import { ArrowUpRight, ChartLineUp, MagnifyingGlass, ShieldWarning, Waves } from "@phosphor-icons/react";
-import { buildPoolConcentration } from "./services/marketSignals.js";
 import "./guided-presets.css";
 
 const PRESETS = [
@@ -18,7 +17,6 @@ function snapshotStatus(status, pools) {
   return "WAITING FOR PROVIDER";
 }
 export default function GuidedPresets({ pools = [], status = "loading", variant = "workspace", onSelect }) {
-  const concentration = useMemo(() => buildPoolConcentration(pools), [pools]);
   return <section className={"guided-presets guided-presets-" + variant} aria-label="Guided investigation presets">
     <div className="guided-presets-heading"><div><span className="guided-presets-kicker">{variant === "landing" ? "TRY IT FIRST" : "START WITH A REAL EXAMPLE"}</span><h2>{variant === "landing" ? "Four clicks. See what PoolTrace catches." : "Try a guided investigation"}</h2></div><span className={"guided-presets-status status-" + status}>{snapshotStatus(status, pools)}</span></div>
     <div className="guided-presets-grid">{PRESETS.map(({ id, number, title, description, Icon }) => <button className="guided-preset-button" type="button" key={id} onClick={() => onSelect?.(id)} aria-label={"Open preset: " + title}><span className="guided-preset-index">{number}</span><span className="guided-preset-icon"><Icon size={20} weight="duotone" aria-hidden="true"/></span><span className="guided-preset-copy"><strong>{title}</strong><small>{description}</small></span><ArrowUpRight className="guided-preset-arrow" size={17} aria-hidden="true"/></button>)}</div>

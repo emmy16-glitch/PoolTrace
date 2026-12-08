@@ -67,3 +67,20 @@ test("summarizes flagged and rankable records without mutating source pools", ()
   assert.deepEqual(getRankablePools([clean, bad]).map((item) => item.address), [clean.address]);
   assert.equal(bad.qualityFlags, undefined);
 });
+
+
+test("excludes zero-liquidity pools from rankings, including material-volume mismatches", () => {
+  const quality = assessPoolDataQuality(pool({
+    liquidityUsd: 0,
+    volumeUsd: 250_000
+  }));
+  assert.equal(quality.rankable, false);
+  assert.ok(quality.flags.some((flag) => flag.code === "zero_reported_liquidity"));
+  assert.ok(quality.flags.some((flag) => flag.code === "near_zero_liquidity_volume_mismatch"));
+});
+
+test("excludes a pool whose provider-reported base-token price is exactly zero", () => {
+  const quality = assessPoolDataQuality(pool({ priceUsd: 0 }));
+  assert.equal(quality.rankable, false);
+  assert.ok(quality.flags.some((flag) => flag.code === "zero_base_token_price"));
+});

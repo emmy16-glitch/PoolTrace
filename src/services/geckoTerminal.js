@@ -208,14 +208,23 @@ async function requestJson(path, { signal, allowStale = true } = {}) {
       });
 
       if (!response.ok) {
+        let errorPayload = null;
+        try {
+          errorPayload = await response.json();
+        } catch {
+          // Keep the HTTP status as the reliable fallback when a provider body is unreadable.
+        }
+        const providerError = errorPayload?.error;
         const error = new Error(
-          response.status === 429
+          providerError?.message ||
+          (response.status === 429
             ? "The public market-data rate limit has been reached. Wait before retrying."
-            : "GeckoTerminal returned an error (" + response.status + ")."
+            : "GeckoTerminal returned an error (" + response.status + ").")
         );
+        error.code = providerError?.code || (response.status === 429 ? "PROVIDER_RATE_LIMITED" : "GECKO_TERMINAL_REQUEST_FAILED");
         error.status = response.status;
-        const retryAfter = response.headers.get("Retry-After");
-        if (retryAfter) error.retryAfter = retryAfter;
+        const retryAfter = response.headers.get("Retry-After") || providerError?.retryAfter;
+        if (retryAfter) error.retryAfter = String(retryAfter);
         const retryable = response.status === 429 || response.status >= 500;
         const retryDelay = retryDelayMs(response, attempt);
         if (retryable && attempt < MAX_RETRIES && retryDelay !== null) {

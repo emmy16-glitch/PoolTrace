@@ -172,3 +172,49 @@ test("maps the provider-reported quote-token USD price for read-only exit estima
   assert.equal(result.pools[0].quoteTokenPriceUsd, 1);
   assert.equal(result.pools[0].quoteSymbol, "USDC");
 });
+
+
+test("preserves structured provider rate-limit details for discovery callers", async () => {
+  let calls = 0;
+  global.fetch = async () => {
+    calls += 1;
+    return jsonResponse(503, {
+      error: {
+        code: "PROVIDER_RATE_LIMITED",
+        message: "GeckoTerminal is rate limiting requests. Wait before retrying.",
+        retryAfter: "30"
+      }
+    }, { "Retry-After": "30" });
+  };
+
+  await assert.rejects(
+    () => fetchSolanaPoolsByDex("pumpswap", { page: 9 }),
+    (error) => error.status === 503 &&
+      error.code === "PROVIDER_RATE_LIMITED" &&
+      error.retryAfter === "30" &&
+      /Wait before retrying/.test(error.message)
+  );
+  assert.equal(calls, 1);
+});
+
+test("formats provider pool-name and DEX fallbacks when included resources are absent", async () => {
+  global.fetch = async () => jsonResponse(200, {
+    data: [{
+      id: "solana_fallback",
+      attributes: {
+        address: "So11111111111111111111111111111111111111112",
+        name: "TEST/SOL 2.5%"
+      },
+      relationships: {
+        base_token: { data: { id: "solana_base" } },
+        quote_token: { data: { id: "solana_quote" } },
+        dex: { data: { id: "meteora-damm-v2" } }
+      }
+    }],
+    included: []
+  });
+
+  const result = await fetchSolanaPools({ page: 998 });
+  assert.equal(result.pools[0].pair, "TEST/SOL");
+  assert.equal(result.pools[0].dex, "Meteora Damm V2");
+});

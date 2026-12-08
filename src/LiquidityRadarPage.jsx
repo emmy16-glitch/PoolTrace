@@ -242,7 +242,11 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history,
       const discovery = await discoverSupportedLiquidityPools({ signal: controller.signal });
       if (controller.signal.aborted) return;
       if (!discovery.pools.length && discovery.failedPages.length) {
-        throw new Error(discovery.failedPages[0].message);
+        const failure = discovery.failedPages[0];
+        const discoveryError = new Error(failure.message);
+        discoveryError.code = failure.code;
+        discoveryError.retryAfter = failure.retryAfter;
+        throw discoveryError;
       }
       const result = await scanSupportedPoolLiquidityEvents(discovery.pools, {
         signal: controller.signal
@@ -263,7 +267,8 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history,
       if (scanError?.name !== "AbortError" && !controller.signal.aborted) {
         setError({
           code: scanError?.code || "LIQUIDITY_RADAR_SCAN_FAILED",
-          message: scanError?.message || "The liquidity scan could not be completed."
+          message: scanError?.message || "The liquidity scan could not be completed.",
+          retryAfter: scanError?.retryAfter || null
         });
         setStatus("error");
       }
@@ -313,7 +318,11 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history,
       ? "Analyst plan access is required"
       : error?.code === "PROVIDER_AUTH_FAILED"
         ? "CoinGecko rejected the configured API key"
-        : "Liquidity scan could not be completed";
+        : error?.code === "PROVIDER_RATE_LIMITED"
+          ? "GeckoTerminal rate limit reached"
+          : error?.code === "PROVIDER_UNAVAILABLE"
+            ? "GeckoTerminal is temporarily unavailable"
+            : "Liquidity scan could not be completed";
 
   return (
     <div className="page-content liquidity-radar-page">
@@ -579,6 +588,7 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history,
                 <span>{scanData.discovery.anomalousPoolCount} anomalous records excluded</span>
                 <span>{scanData.discovery.stalePageCount} cached/stale pages</span>
                 {scanData.discovery.failedPages.length > 0 && <span className="radar-excluded-note">{scanData.discovery.failedPages.length} discovery page(s) failed</span>}
+                {scanData.discovery.unattemptedPages > 0 && <span className="radar-excluded-note">{scanData.discovery.unattemptedPages} remaining DEX page(s) were not attempted after provider failures or rate limits</span>}
               </div>
             )}
             {scanData.discovery?.fallbackPages?.length > 0 && (
@@ -595,7 +605,9 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history,
                 {scanData.discovery.failedPages.map((failedPage) => (
                   <li key={failedPage.dexId + "-" + failedPage.page}>
                     {failedPage.dexId} · page {failedPage.page} failed: {failedPage.message}
-                    {" "}The next page was still attempted where possible; two consecutive failures stop that DEX.
+                    {" "}{failedPage.rateLimited
+                      ? "Discovery for this DEX was paused to respect the provider's retry window."
+                      : "The next page was attempted where possible; two consecutive failures stop that DEX."}
                   </li>
                 ))}
               </ul>
