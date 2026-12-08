@@ -138,7 +138,7 @@ npm run test:responsive
 npm run smoke:provider
 ~~~
 
-The build workflow runs the frontend build, API regression tests and Playwright checks at desktop, tablet and mobile sizes. The provider smoke test calls the public production deployment and real provider-backed endpoints; do not run it repeatedly in a short period.
+The build workflow runs the frontend build, API regression tests and Playwright checks at desktop, tablet and mobile sizes. The responsive suite exercises every workspace destination, trailing-slash deep links, active navigation state and mobile drawer close behaviour, in addition to layout and core interactions. The provider smoke test calls the public production deployment and real provider-backed endpoints; do not run it repeatedly in a short period.
 
 ## Latest verification
 
