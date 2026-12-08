@@ -284,9 +284,10 @@ async function assertNoOverflow(page, viewport, surface) {
   const measurements = await page.evaluate(() => ({
     viewport: window.innerWidth,
     document: document.documentElement.scrollWidth,
-    body: document.body.scrollWidth
+    body: document.body.scrollWidth,
+    horizontalScroll: window.scrollX
   }));
-  if (measurements.document > viewport.width + 1 || measurements.body > viewport.width + 1) {
+  if (measurements.document > viewport.width + 1 || measurements.body > viewport.width + 1 || Math.abs(measurements.horizontalScroll) > 1) {
     throw new Error(viewport.name + " " + surface + ": horizontal overflow " + JSON.stringify(measurements));
   }
   const collisions=await page.evaluate(()=>{
@@ -453,6 +454,8 @@ try {
     await page.keyboard.press("Enter");
     const mainHasFocus = await page.locator("#workspace-content").evaluate((element) => document.activeElement === element);
     if (!mainHasFocus) throw new Error(viewport.name + ": the workspace skip link did not move focus to main content");
+    const skipNavigationScroll = await page.evaluate(() => ({ x: window.scrollX, y: window.scrollY }));
+    if (skipNavigationScroll.x !== 0) throw new Error(viewport.name + ": the workspace skip link caused horizontal page scrolling " + JSON.stringify(skipNavigationScroll));
     const sourceStatus = page.locator(".source-status");
     await sourceStatus.waitFor({ state: "visible" });
     await captureScreenshot(page, { path: "artifacts/debug-workspace-" + viewport.name + ".png", fullPage: true });

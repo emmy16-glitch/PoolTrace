@@ -1777,7 +1777,7 @@ export default function Dashboard() {
 
   return (
     <div className="dashboard-shell">
-      <a className="skip-link workspace-skip-link" href="#workspace-content">Skip to workspace content</a>
+      <a className="skip-link workspace-skip-link" href="#workspace-content" onClick={(event) => { event.preventDefault(); window.scrollTo(0, 0); document.getElementById("workspace-content")?.focus({ preventScroll: true }); }}>Skip to workspace content</a>
       {mobileNavOpen && <button className="sidebar-scrim" type="button" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)} />}
       <aside id="workspace-navigation" className={"dashboard-sidebar " + (mobileNavOpen ? "sidebar-open" : "")}>
         <button className="dashboard-brand" type="button" onClick={() => navigate("/")}>
