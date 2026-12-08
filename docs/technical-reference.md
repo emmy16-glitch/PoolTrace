@@ -59,6 +59,7 @@ This is the new, separately identifiable hackathon feature. The existing PoolTra
 
 - The production frontend contains no sample market figures or fabricated pool, trade, event, or alert records.
 - Missing provider fields display as unavailable; they are not silently converted to zero.
+- Explicit zero-TVL records and zero base-token prices are high-severity anomalies and are excluded from headline rankings; this is distinct from a missing field.
 - Totals and DEX shares are explicitly scoped to the pools returned by the current API response. They are not presented as total Solana-wide TVL.
 - Net buy volume is labelled as trading flow, not liquidity-provider flow.
 - Liquidity-event support is currently limited to Solana PumpSwap and Meteora DAMM v2 pools. Other DEXes are shown as unsupported; swap transactions are never relabelled as LP add/remove events.
@@ -154,6 +155,7 @@ The interface is designed to explain the source and limitations of its data. It 
 ## Reliability and market research hardening
 
 - GeckoTerminal requests retry transient network, rate-limit, and server errors with bounded backoff.
+- When GeckoTerminal returns an explicit rate-limit code or `Retry-After`, Radar stops pagination for that DEX instead of sending alternate-sort requests, and reports the failed and unattempted pages.
 - A bounded in-memory cache keeps recently successful responses available for up to five minutes during provider outages; the interface labels stale data rather than presenting it as live.
 - Automatic refresh pauses while the browser tab is hidden and does not start overlapping refreshes.
 - The Overview includes field-by-field data coverage and cache freshness for the loaded pool set.

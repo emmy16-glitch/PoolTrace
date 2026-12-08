@@ -72,6 +72,7 @@ The CoinGecko Analyst API key is read only by server-side Vercel routes through 
 - Pool and event figures are provider-reported and represent bounded samples, not a complete Solana-wide ledger.
 - Serverless in-memory request buckets are best-effort per function instance; Vercel Firewall and provider-side quotas are the edge/provider controls.
 - High-severity anomalous pool records remain inspectable but are excluded from headline rankings and market signals.
+- Explicit zero-TVL records and zero base-token prices are treated as high-severity data-quality failures; missing fields remain unavailable rather than being treated as zero.
 - Missing provider fields remain unavailable; they are not silently converted to zero.
 - Same-sender patterns are observations, not proof of common ownership or direct liquidity movement.
 - The exit estimator is a balanced reserve proxy, not a quote or trade simulation.

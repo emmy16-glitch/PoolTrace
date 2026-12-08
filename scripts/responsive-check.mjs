@@ -705,11 +705,11 @@ try {
       await page.screenshot({path:"artifacts/pooltrace-mobile-collision-check.png",fullPage:true});
     }
     if (pageErrors.length) throw new Error(viewport.name + ": browser runtime errors " + pageErrors.join(" | "));
-    console.log("PASS " + viewport.name + ": live dashboard renders without horizontal overflow.");
+    console.log("PASS " + viewport.name + ": dashboard UI renders without horizontal overflow.");
     await context.close();
   }
 
-  console.log("All PoolTrace responsive and live-data UI checks passed. API fixtures are test-only.");
+  console.log("All PoolTrace responsive UI checks passed. Provider API fixtures are test-only; live provider verification is separate.");
 } finally {
   if (browser) await browser.close();
   server.kill("SIGTERM");
