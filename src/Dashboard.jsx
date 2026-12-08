@@ -44,7 +44,7 @@ import {
   buildPoolConcentration,
   formatFreshness,
 } from "./services/marketSignals.js";
-import { assessPoolDataQuality, buildPoolQualityReport, getRankablePools } from "./services/poolQuality.js";
+import { assessPoolDataQuality, assessTvlStability, buildPoolQualityReport, getRankablePools } from "./services/poolQuality.js";
 import { verifySolanaEvidence } from "./services/solanaVerification.js";
 import { loadHistory, persistHistory, recordPoolSnapshot } from "./services/liquidityHistory.js";
 import {readResearch,saveResearch,removeResearch} from "./services/savedResearch.js";
@@ -58,6 +58,7 @@ import { VERIFIED_LIQUIDITY_CASE_STUDY, VERIFIED_LIQUIDITY_CASE_STUDY_GAP_USD } 
 const DexOverviewPage = lazy(() => import("./SecondaryPages.jsx").then((module) => ({ default: module.DexOverviewPage })));
 const MarketSignalsPage = lazy(() => import("./SecondaryPages.jsx").then((module) => ({ default: module.MarketSignalsPage })));
 const SettingsPage = lazy(() => import("./SecondaryPages.jsx").then((module) => ({ default: module.SettingsPage })));
+const MethodologyPage = lazy(() => import("./SecondaryPages.jsx").then((module) => ({ default: module.MethodologyPage })));
 const TradeActivityPage = lazy(() => import("./SecondaryPages.jsx").then((module) => ({ default: module.TradeActivityPage })));
 const TradeTable = lazy(() => import("./SecondaryPages.jsx").then((module) => ({ default: module.TradeTable })));
 const DashboardCharts = lazy(() => import("./DashboardCharts.jsx"));
@@ -83,7 +84,8 @@ const NAV_GROUPS = [
     items: [
       { id: "liquidity", label: "Liquidity Events", icon: Waves },
       { id: "liquidity-radar", label: "Liquidity Radar", icon: ChartLineUp },
-      { id: "watchtower", label: "Market Signals", icon: BellRinging }
+      { id: "watchtower", label: "Market Signals", icon: BellRinging },
+      { id: "methodology", label: "Methodology", icon: Database }
     ]
   },
   {
@@ -96,6 +98,12 @@ const NAV_GROUPS = [
 ];
 
 const NAV_ITEMS = NAV_GROUPS.flatMap((group) => group.items);
+const PAGE_ROUTE_ALIASES = { "/app/events": "liquidity" };
+
+function poolDetailTabFromSearch(search) {
+  const tab = new URLSearchParams(search || "").get("tab");
+  return ({ trades: "Trades", "liquidity-events": "Liquidity Events", verify: "Verify" })[tab] || "Overview";
+}
 
 const PAGE_COPY = {
   overview: ["Overview", "A live view of the Solana pools returned by GeckoTerminal"],
@@ -105,6 +113,7 @@ const PAGE_COPY = {
   liquidity: ["Liquidity Events", "Review provider-reported liquidity additions and removals"],
   "liquidity-radar": ["Liquidity Radar", "Scan supported pools for large events and related sender patterns"],
   watchtower: ["Market Signals", "Review transparent thresholds and supporting pool metrics"],
+  methodology: ["Methodology", "Review the data rules, thresholds and limitations behind PoolTrace"],
   watchlist: ["Watchlist", "Keep selected Solana pools close at hand"],
   settings: ["Settings", "Manage data refresh and review provider coverage"]
 };
@@ -117,6 +126,7 @@ const PAGE_ROUTES = {
   liquidity: "/app/liquidity-events",
   "liquidity-radar": "/app/radar",
   watchtower: "/app/signals",
+  methodology: "/app/methodology",
   watchlist: "/app/watchlist",
   settings: "/app/settings"
 };
@@ -125,7 +135,7 @@ function pageFromPath(pathname) {
   const normalizedPath = String(pathname || "/").replace(/\/+$/, "") || "/";
   if (/^\/app\/pools\/[^/]+$/.test(normalizedPath)) return "pool-detail";
   const match = Object.entries(PAGE_ROUTES).find(([, path]) => path === normalizedPath);
-  return match?.[0] || null;
+  return match?.[0] || PAGE_ROUTE_ALIASES[normalizedPath] || null;
 }
 
 const CHART_COLORS = ["#a855f7", "#27c9b4", "#3b82f6", "#e6a23c", "#e66b9a", "#7782a8"];
@@ -210,7 +220,8 @@ function SourceStatus({ status, fetchedAt, onRefresh, hasData = false }) {
       <span className="source-status-dot" aria-hidden="true" />
       <span>
         {status === "loading" && (hasData ? "Refreshing GeckoTerminal data" : "Connecting to GeckoTerminal")}
-        {status === "ready" && "Live data from GeckoTerminal"}
+        {status === "ready" && "Fresh response from GeckoTerminal"}
+        {status === "cached" && "Cached provider response · not a fresh upstream read"}
         {status === "stale" && "Provider unavailable · showing recent cached data"}
         {status === "empty" && "GeckoTerminal returned no pools"}
         {status === "error" && (hasData ? "Refresh failed · showing last successful data" : "Live data request failed")}
@@ -977,6 +988,15 @@ function shortAddress(address) {
   return address.length > 12 ? address.slice(0, 5) + "…" + address.slice(-5) : address;
 }
 
+function formatRelativeAge(timestamp) {
+  if (!Number.isFinite(timestamp)) return "time unavailable";
+  const elapsed = Math.max(0, Date.now() - timestamp);
+  if (elapsed < 60_000) return "less than 1 min";
+  if (elapsed < 3_600_000) return Math.floor(elapsed / 60_000) + " min";
+  if (elapsed < 86_400_000) return Math.floor(elapsed / 3_600_000) + " hr";
+  return Math.floor(elapsed / 86_400_000) + " days";
+}
+
 function LiquidityEventRow({ event, pool }) {
   const isAdd = event.kind === "add";
   const isRemove = event.kind === "remove";
@@ -1047,6 +1067,11 @@ function LiquidityEventsPanel({ pool }) {
     return events.filter((event) => Number.isFinite(event.timestamp) && event.timestamp >= cutoff);
   }, [events, dateRange]);
   const datedEvents = filteredEvents.filter((event) => Number.isFinite(event.timestamp));
+  const newestEvent = events.filter((event) => Number.isFinite(event.timestamp)).reduce(
+    (latest, event) => !latest || event.timestamp > latest.timestamp ? event : latest,
+    null
+  );
+  const latestEventAgeMs = newestEvent ? Math.max(0, Date.now() - newestEvent.timestamp) : null;
   const timeZoneLabel = Intl.DateTimeFormat().resolvedOptions().timeZone || "Local timezone";
   const eventRangeLabel = datedEvents.length
     ? new Date(Math.min(...datedEvents.map((event) => event.timestamp))).toLocaleDateString() +
@@ -1126,6 +1151,10 @@ function LiquidityEventsPanel({ pool }) {
               {" — "}
               {new Date(Math.max(...datedEvents.map((event) => event.timestamp))).toLocaleString([], { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" })}
             </small>
+          )}
+          {newestEvent && <small className="liquidity-latest-age">Latest returned provider event: {formatRelativeAge(newestEvent.timestamp)} ago.</small>}
+          {newestEvent && latestEventAgeMs > 6 * 60 * 60 * 1000 && (
+            <p className="liquidity-event-lag-note" role="status">No newer event was returned in this provider response. The feed may be sparse or delayed; this is not a live event stream.</p>
           )}
         </div>
         {fetchedAt && <span className="liquidity-freshness">Fetched {new Date(fetchedAt).toLocaleString([], { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" })}</span>}
@@ -1287,8 +1316,12 @@ function SolanaAccountVerification({ poolAddress }) {
   );
 }
 
-function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
-  const [activeTab, setActiveTab] = useState("Overview");
+function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch, onPoolTvlRechecked }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState(() => poolDetailTabFromSearch(location.search));
+  const [tvlCheckStatus, setTvlCheckStatus] = useState("checking");
+  const tvlRecheckRef = useRef("");
   const [chartMetric, setChartMetric] = useState("Price");
   const [chartPeriod, setChartPeriod] = useState("24H");
   const [detail, setDetail] = useState(pool);
@@ -1303,8 +1336,84 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
   }, [pool]);
 
   useEffect(() => {
-    setActiveTab("Overview");
+    setActiveTab(poolDetailTabFromSearch(location.search));
     setCopyStatus("idle");
+  }, [pool.address, location.search]);
+
+  const selectTab = (tab) => {
+    const params = new URLSearchParams(location.search);
+    const tabId = { Trades: "trades", "Liquidity Events": "liquidity-events", Verify: "verify" }[tab];
+    if (tabId) params.set("tab", tabId);
+    else params.delete("tab");
+    navigate({
+      pathname: location.pathname,
+      search: params.toString() ? "?" + params.toString() : "",
+      hash: location.hash
+    });
+  };
+
+  useEffect(() => {
+    if (tvlRecheckRef.current === pool.address) return undefined;
+    tvlRecheckRef.current = pool.address;
+    const controller = new AbortController();
+    setTvlCheckStatus("checking");
+
+    const updatePool = (nextPool) => {
+      if (controller.signal.aborted) return;
+      setDetail(nextPool);
+      onPoolTvlRechecked?.(nextPool);
+    };
+
+    (async () => {
+      let firstPool;
+      try {
+        firstPool = await fetchSolanaPoolDetails(pool.address, {
+          signal: controller.signal,
+          forceRefresh: true
+        });
+      } catch (error) {
+        if (!controller.signal.aborted) setTvlCheckStatus("unavailable");
+        return;
+      }
+      if (controller.signal.aborted) return;
+
+      const firstAssessment = assessTvlStability({
+        baselineTvlUsd: pool.liquidityUsd,
+        firstRecheckTvlUsd: firstPool.liquidityUsd
+      });
+      if (firstAssessment.status !== "changed_unconfirmed") {
+        updatePool(firstPool);
+        setTvlCheckStatus(firstAssessment.status);
+        return;
+      }
+
+      let confirmedPool = firstPool;
+      let recheckError = null;
+      try {
+        await new Promise((resolve) => window.setTimeout(resolve, 650));
+        if (controller.signal.aborted) return;
+        confirmedPool = await fetchSolanaPoolDetails(pool.address, {
+          signal: controller.signal,
+          forceRefresh: true
+        });
+      } catch (error) {
+        if (error?.name === "AbortError" || controller.signal.aborted) return;
+        recheckError = error?.message || "The second direct provider read failed.";
+      }
+
+      if (controller.signal.aborted) return;
+      const stability = assessTvlStability({
+        baselineTvlUsd: pool.liquidityUsd,
+        firstRecheckTvlUsd: firstPool.liquidityUsd,
+        confirmedTvlUsd: recheckError ? null : confirmedPool.liquidityUsd,
+        recheckError,
+        checkedAt: new Date().toISOString()
+      });
+      updatePool({ ...confirmedPool, tvlStability: stability });
+      setTvlCheckStatus(stability.status);
+    })();
+
+    return () => controller.abort();
   }, [pool.address]);
 
   useEffect(() => {
@@ -1364,6 +1473,14 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
         </div>
       </div>
 
+      {tvlCheckStatus === "checking" && <p className="tvl-check-note" role="status">Rechecking provider-reported TVL directly before using this pool in rankings.</p>}
+      {detail.tvlStability && ["unstable_rechecked", "unstable", "changed_unconfirmed"].includes(detail.tvlStability.status) && (
+        <div className="tvl-stability-warning" role="alert">
+          <strong>TVL unstable — direct recheck recorded</strong>
+          <span>Loaded list snapshot: {formatUsd(detail.tvlStability.baselineTvlUsd)} · first direct read: {formatUsd(detail.tvlStability.firstRecheckTvlUsd)}{detail.tvlStability.confirmedTvlUsd !== undefined ? " · second direct read: " + formatUsd(detail.tvlStability.confirmedTvlUsd) : ""}</span>
+          <small>{Math.abs(detail.tvlStability.changePct).toFixed(1)}% change from the loaded snapshot. {detail.tvlStability.status === "unstable_rechecked" ? "The second direct read confirmed the latest value within the 20% tolerance." : detail.tvlStability.status === "unstable" ? "The second direct read disagreed by more than 20%." : "The second direct read could not confirm the changed value."} This record is excluded from rankings until a later stable observation.</small>
+        </div>
+      )}
       {assessPoolDataQuality(detail).hasWarnings && (
         <div className={assessPoolDataQuality(detail).isAnomalous ? "pool-detail-quality-warning is-anomalous" : "pool-detail-quality-warning"} role={assessPoolDataQuality(detail).isAnomalous ? "alert" : "status"}>
           <WarningCircle size={17} aria-hidden="true" />
@@ -1375,7 +1492,7 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
       )}
       <nav className="detail-tabs" aria-label="Pool detail sections">
         {["Overview", "Trades", "Liquidity Events", "Verify"].map((tab) => (
-          <button key={tab} className={activeTab === tab ? "active" : ""} type="button" aria-pressed={activeTab === tab} onClick={() => setActiveTab(tab)}>{tab}</button>
+          <button key={tab} className={activeTab === tab ? "active" : ""} type="button" aria-pressed={activeTab === tab} onClick={() => selectTab(tab)}>{tab}</button>
         ))}
       </nav>
 
@@ -1629,7 +1746,7 @@ export default function Dashboard() {
         setPools(result.pools);
         if (!result.stale && result.providerFetchedAt) setHistory(previous => recordPoolSnapshot(previous, result.pools, result.providerFetchedAt));
         setFetchedAt(result.fetchedAt);
-        setDataStatus(result.stale ? "stale" : result.pools.length ? "ready" : "empty");
+        setDataStatus(result.stale ? "stale" : result.cached ? "cached" : result.pools.length ? "ready" : "empty");
       })
       .catch((error) => {
         if (error?.name !== "AbortError" && !controller.signal.aborted) setDataStatus("error");
@@ -1761,6 +1878,15 @@ export default function Dashboard() {
     setMobileNavOpen(false);
   };
 
+  const handlePoolTvlRechecked = (updatedPool) => {
+    setPools((current) => current.map((item) =>
+      item.address === updatedPool.address ? { ...item, ...updatedPool } : item
+    ));
+    setSelectedPool((current) =>
+      current?.address === updatedPool.address ? { ...current, ...updatedPool } : current
+    );
+  };
+
   const toggleWatch = (address) => {
     if (!isValidSolanaAddress(address)) {
       setWatchlistNotice("This pool address is not a valid Solana address.");
@@ -1778,7 +1904,7 @@ export default function Dashboard() {
 
   const refreshPools = () => setRefreshKey((key) => key + 1);
   const primaryNav = [{id:"overview",label:"Home",icon:House},{id:"explorer",label:"Explore",icon:MagnifyingGlass},{id:"liquidity-radar",label:"Activity",icon:Waves},{id:"watchlist",label:"Saved",icon:BookmarkSimple}];
-  const primaryActive = ["radar","trades"].includes(activeNav)?"explorer":["liquidity","watchtower"].includes(activeNav)?"liquidity-radar":activeNav;
+  const primaryActive = ["radar","trades"].includes(activeNav)?"explorer":["liquidity","watchtower","methodology"].includes(activeNav)?"liquidity-radar":activeNav;
   useEffect(() => {
     setMobileNavOpen(false);
     if (!location.hash) window.scrollTo({ top: 0, behavior: "instant" });
@@ -1816,7 +1942,7 @@ export default function Dashboard() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className={"sidebar-network network-"+dataStatus}><span className="network-status-dot" /><span><strong>{dataStatus === "ready" ? "LIVE DATA" : dataStatus === "stale" ? "CACHED DATA" : dataStatus === "error" ? "DATA OFFLINE" : "CONNECTING"}</strong><small>GeckoTerminal · Solana</small></span></div>
+          <div className={"sidebar-network network-"+dataStatus}><span className="network-status-dot" /><span><strong>{dataStatus === "ready" ? "FRESH DATA" : dataStatus === "cached" || dataStatus === "stale" ? "CACHED DATA" : dataStatus === "error" ? "DATA OFFLINE" : "CONNECTING"}</strong><small>GeckoTerminal · Solana</small></span></div>
           <button className="sidebar-back-link" type="button" onClick={() => navigate("/")}>Back to landing page <ArrowRight size={14} /></button>
         </div>
       </aside>
@@ -1843,7 +1969,7 @@ export default function Dashboard() {
         {activePage === "overview" && <OverviewPage pools={pools} status={dataStatus} fetchedAt={fetchedAt} onRefresh={refreshPools} onOpenPool={openPool} onNavigate={navigateTo} onSelectPreset={(preset)=>{const route=preset==="drain"||preset==="whale"?"/app/radar":"/app";navigate(route+"?preset="+encodeURIComponent(preset));setMobileNavOpen(false);}} savedCount={watchlist.length} reportCount={reports.length} />}
         {activePage === "explorer" && <PoolExplorerPage pools={pools} status={dataStatus} fetchedAt={fetchedAt} onRefresh={refreshPools} watchlist={watchlist} onToggleWatch={toggleWatch} onOpenPool={openPool} />}
         {activePage === "pool-detail" && (currentSelectedPool
-          ? <PoolDetailPage pool={currentSelectedPool} onBack={() => navigateTo("explorer")} watchlist={watchlist} onToggleWatch={toggleWatch} />
+          ? <PoolDetailPage pool={currentSelectedPool} onBack={() => navigateTo("explorer")} watchlist={watchlist} onToggleWatch={toggleWatch} onPoolTvlRechecked={handlePoolTvlRechecked} />
           : detailError
             ? <article className="dashboard-panel"><EmptyState title="Pool details unavailable" description={detailErrorMessage + " Your saved evidence remains available."} action="Try again" onAction={() => { setDetailError(false); setDetailRetryKey((value) => value + 1); }} icon={WarningCircle} /><div className="detail-error-actions"><button className="outline-button" type="button" onClick={() => navigateTo("explorer")}>Back to Explore</button></div></article>
             : <article className="dashboard-panel"><EmptyState title="Loading pool details" description="Fetching the requested Solana pool from the provider." /></article>
@@ -1859,6 +1985,7 @@ export default function Dashboard() {
         {activePage === "watchtower" && <Suspense fallback={<article className="dashboard-panel"><EmptyState title="Loading market signals" description="Preparing provider-backed signal rules." /></article>}><MarketSignalsPage pools={pools} onOpenPool={openPool} /></Suspense>}
         {activePage === "watchlist" && <WatchlistPage watchlist={watchlist} onToggleWatch={toggleWatch} onOpenPool={openPool} refreshToken={fetchedAt} reports={reports} onRemoveReport={removeReport} />}
         {activePage === "settings" && <Suspense fallback={<article className="dashboard-panel"><EmptyState title="Loading settings" description="Preparing workspace settings." /></article>}><SettingsPage autoRefresh={autoRefresh} onToggleAutoRefresh={() => setAutoRefresh((value) => !value)} watchlistCount={watchlist.length} onClearWatchlist={() => setWatchlist([])} fetchedAt={fetchedAt} /></Suspense>}
+        {activePage === "methodology" && <Suspense fallback={<article className="dashboard-panel"><EmptyState title="Loading methodology" description="Preparing the documented data rules." /></article>}><MethodologyPage /></Suspense>}
       </main>
       <nav className="mobile-primary-nav" aria-label="Quick navigation">
         {primaryNav.map(({id,label,icon:Icon})=><button type="button" key={id} className={primaryActive===id?"active":""} aria-current={primaryActive===id?"page":undefined} onClick={()=>navigateTo(id)}><Icon size={22} weight={primaryActive===id?"fill":"regular"} aria-hidden="true"/><span>{label}</span></button>)}
