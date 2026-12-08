@@ -32,7 +32,7 @@ Browser (React + Vite + React Router)
 External evidence links ───────────────────── Solscan
 ~~~
 
-The frontend is a Vite/React single-page application. Vercel rewrites /app, /app/, nested /app/* paths and their trailing-slash variants to index.html so BrowserRouter deep links and refreshes work. The /api/gecko/:path* rewrite forwards only approved market-data paths to the GeckoTerminal proxy; it does not expose a general-purpose URL fetcher.
+The frontend is a Vite/React single-page application using React Router 7.18.7 for client-side navigation. Vercel rewrites /app, /app/, nested /app/* paths and their trailing-slash variants to index.html so BrowserRouter deep links and refreshes work. The /api/gecko/:path* rewrite forwards only approved market-data paths to the GeckoTerminal proxy; it does not expose a general-purpose URL fetcher.
 
 ## 3. Route and navigation map
 

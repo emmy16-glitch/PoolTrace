@@ -120,7 +120,7 @@ The CoinGecko API key is read only by server-side Vercel routes through the COIN
 
 ## Run locally
 
-Requirements: Node.js 26.
+Requirements: Node.js 26. The workspace uses React Router 7.18.7.
 
 ~~~bash
 npm ci
