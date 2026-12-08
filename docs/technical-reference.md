@@ -240,7 +240,7 @@ The provider smoke test targets the public production alias by default. It check
 
 ## 13. Preview and production verification
 
-Production provider smoke passed on 8 December 2026: landing and Radar paths, 20 PumpSwap pools, 20 Meteora DAMM v2 pools, a CoinGecko liquidity-event response and Solana mainnet pool-account verification. [Successful production smoke run](https://github.com/emmy16-glitch/PoolTrace/actions/runs/48024245752).
+Post-merge production provider smoke passed on 8 December 2026: landing, Overview and Radar paths (including trailing slashes), 20 PumpSwap pools, 20 Meteora DAMM v2 pools, a CoinGecko liquidity-event response and Solana mainnet pool-account verification. [Successful post-merge production smoke run](https://github.com/emmy16-glitch/PoolTrace/actions/runs/48114570914).
 
 The protected Preview branch was checked through authenticated Vercel access on 8 December 2026. Landing and Radar deep links returned HTTP 200; both supported DEX feeds returned 20 pools; sampled CoinGecko liquidity-event requests returned records; and Solana mainnet RPC confirmed the sampled pool account.
 

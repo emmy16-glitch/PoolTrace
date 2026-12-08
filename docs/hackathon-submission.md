@@ -77,7 +77,7 @@ CoinGecko supplies core liquidity-event data, not only a decorative price feed.
 
 ## Live verification before recording
 
-The production provider smoke check passed on **8 December 2026**. It verified the landing page and Radar deep link, returned 20 pools from each supported GeckoTerminal DEX feed, received a CoinGecko Pro Onchain liquidity-event response, and confirmed the sampled pool account through Solana mainnet JSON-RPC. [View the successful production run](https://github.com/emmy16-glitch/PoolTrace/actions/runs/48024245752).
+The post-merge production provider smoke check passed on **8 December 2026**. It verified the landing page and Overview/Radar deep links (including trailing-slash routes), returned 20 pools from each supported GeckoTerminal DEX feed, received a CoinGecko Pro Onchain liquidity-event response, and confirmed the sampled pool account through Solana mainnet JSON-RPC. [View the successful post-merge production run](https://github.com/emmy16-glitch/PoolTrace/actions/runs/48114570914).
 
 The protected Preview branch was also checked through authenticated Vercel access on 8 December 2026. The landing page and Radar deep link returned HTTP 200; PumpSwap and Meteora DAMM v2 discovery each returned 20 pools; sampled CoinGecko liquidity-event requests returned provider records; and Solana mainnet RPC confirmed the sampled pool account. This was a sample check, not a full ten-pool scan.
 

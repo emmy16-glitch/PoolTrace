@@ -112,7 +112,7 @@ The browser suite uses isolated provider fixtures to check layout and interactio
 - [x] Preview GeckoTerminal PumpSwap and Meteora DAMM v2 page-one feeds each returned 20 pools.
 - [x] Sampled Preview CoinGecko liquidity-event requests returned provider records.
 - [x] Preview Solana mainnet RPC verification confirmed the sampled pool account exists.
-- [x] Production provider smoke passed on 8 December 2026; [successful workflow run](https://github.com/emmy16-glitch/PoolTrace/actions/runs/48024245752).
+- [x] Post-merge production provider smoke passed on 8 December 2026, including trailing-slash route checks; [successful workflow run](https://github.com/emmy16-glitch/PoolTrace/actions/runs/48114570914).
 
 Preview deployments are protected by Vercel Authentication. Anonymous GitHub runners receive an authentication redirect; the protected Preview provider check was therefore performed with authenticated Vercel access. Production remains the public automated provider-smoke target.
 

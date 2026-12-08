@@ -143,7 +143,7 @@ The build workflow audits dependencies and fails on high-severity npm advisories
 
 ## Latest verification
 
-The production provider smoke check passed on **8 December 2026**. It verified the landing page and Radar deep link, returned 20 pools from each supported GeckoTerminal DEX feed, received three CoinGecko Pro Onchain liquidity-event records for the sampled PumpSwap pool, and confirmed the sampled pool account through Solana mainnet JSON-RPC. [View the successful production smoke run](https://github.com/emmy16-glitch/PoolTrace/actions/runs/48024245752).
+The post-merge production provider smoke check passed on **8 December 2026**. It verified the landing page and Overview/Radar deep links (including trailing-slash routes), returned 20 pools from each supported GeckoTerminal DEX feed, received three CoinGecko Pro Onchain liquidity-event records for the sampled PumpSwap pool, and confirmed the sampled pool account through Solana mainnet JSON-RPC. [View the successful post-merge production smoke run](https://github.com/emmy16-glitch/PoolTrace/actions/runs/48114570914).
 
 The protected Preview branch was also checked through authenticated Vercel access on 8 December 2026: landing and Radar deep links returned HTTP 200; PumpSwap and Meteora DAMM v2 discovery each returned 20 pools; sampled CoinGecko liquidity-event requests returned provider records; and Solana mainnet RPC confirmed the sampled pool account. This is a point-in-time sample check, not a full ten-pool scan or a guarantee of continuous availability.
 
