@@ -101,7 +101,7 @@ function buildUpstreamUrl(pathParts, query) {
     const dexId = parts[3];
     const page = validPage(first(query.page));
     const sort = String(first(query.sort) || "h24_volume_usd_desc");
-    if (!/^[a-z0-9_]{2,64}$/u.test(dexId)) return { error: "INVALID_DEX_ID" };
+    if (!/^[a-z0-9][a-z0-9_-]{1,63}$/u.test(dexId)) return { error: "INVALID_DEX_ID" };
     if (!page || !["h24_volume_usd_desc", "h24_tx_count_desc"].includes(sort)) return { error: "INVALID_DEX_QUERY" };
     const url = providerUrl("/networks/solana/dexes/" + dexId + "/pools");
     url.searchParams.set("include", "base_token,quote_token,dex");

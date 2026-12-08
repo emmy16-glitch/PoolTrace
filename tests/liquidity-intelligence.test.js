@@ -303,7 +303,7 @@ test("discovers supported pools from paginated PumpSwap and Meteora DEX feeds", 
     assert.equal(result.rankablePoolCount, 2);
     assert.equal(result.anomalousPoolCount, 0);
     assert.equal(result.pagesScanned, 4);
-    assert.deepEqual(new Set(requested.map((url) => url.pathname.split("/")[6])), new Set(["pumpswap", "meteora_damm_v2"]));
+    assert.deepEqual(new Set(requested.map((url) => url.pathname.split("/")[6])), new Set(["pumpswap", "meteora-damm-v2"]));
     assert.ok(requested.some((url) => url.searchParams.get("page") === "2"));
   } finally {
     global.fetch = originalFetch;
@@ -379,6 +379,51 @@ test("stops a DEX after two failed discovery pages in a row", async () => {
     assert.equal(result.candidatePoolCount, 0);
     assert.equal(result.failedPages.filter((page) => page.dexId === "pumpswap").length, 2);
     assert.equal(requested.some((url) => url.pathname.includes("/dexes/pumpswap/pools") && url.searchParams.get("page") === "3"), false);
+  } finally {
+    global.fetch = originalFetch;
+    resetGeckoTerminalCacheForTests();
+  }
+});
+
+test("falls back to the documented transaction-count ordering when a DEX volume page is rate limited", async () => {
+  const originalFetch = global.fetch;
+  resetGeckoTerminalCacheForTests();
+  const requested = [];
+  const poolAddress = "So11111111111111111111111111111111111111112";
+  global.fetch = async (url) => {
+    const parsed = new URL(url, "https://pooltrace.test");
+    requested.push(parsed);
+    const dexId = parsed.pathname.split("/")[6];
+    const page = Number(parsed.searchParams.get("page"));
+    const sort = parsed.searchParams.get("sort");
+    if (dexId === "pumpswap" && sort === "h24_volume_usd_desc") {
+      return { ok: false, status: 503, headers: { get: (name) => name === "Retry-After" ? "30" : null }, async json() { return {}; } };
+    }
+    const address = dexId === "pumpswap" && page === 1 ? poolAddress : null;
+    return {
+      ok: true,
+      headers: { get: () => null },
+      async json() {
+        return {
+          data: address ? [{
+            id: "solana_" + address,
+            attributes: { address, name: "TEST/SOL", reserve_in_usd: "50000", volume_usd: { h24: "100000" } },
+            relationships: { dex: { data: { id: dexId } } }
+          }] : [],
+          included: []
+        };
+      }
+    };
+  };
+  try {
+    const result = await discoverSupportedLiquidityPools({ pagesPerDex: 1 });
+    assert.equal(result.candidatePoolCount, 1);
+    assert.equal(result.pagesChecked, 2);
+    assert.equal(result.failedPages.length, 0);
+    assert.deepEqual(result.fallbackPages.map((page) => [page.dexId, page.page, page.sort]), [
+      ["pumpswap", 1, "h24_tx_count_desc"]
+    ]);
+    assert.ok(requested.some((url) => url.pathname.endsWith("/dexes/pumpswap/pools") && url.searchParams.get("sort") === "h24_tx_count_desc"));
   } finally {
     global.fetch = originalFetch;
     resetGeckoTerminalCacheForTests();

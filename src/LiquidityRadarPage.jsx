@@ -479,19 +479,28 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history,
             <PanelHeading title="Scan coverage and limitations" subtitle="The evidence behind this scan, including what was not available." />
             {scanData.discovery && (
               <div className="radar-discovery-summary">
-                <span>{scanData.discovery.pagesScanned} DEX pages checked</span>
+                <span>{scanData.discovery.pagesChecked ?? scanData.discovery.pagesScanned} DEX pages checked</span>
                 <span>{scanData.discovery.candidatePoolCount} supported pool candidates discovered</span>
                 <span>{scanData.discovery.anomalousPoolCount} anomalous records excluded</span>
                 <span>{scanData.discovery.stalePageCount} cached/stale pages</span>
                 {scanData.discovery.failedPages.length > 0 && <span className="radar-excluded-note">{scanData.discovery.failedPages.length} discovery page(s) failed</span>}
               </div>
             )}
+            {scanData.discovery?.fallbackPages?.length > 0 && (
+              <ul className="radar-fallback-pages" aria-label="Discovery fallback pages">
+                {scanData.discovery.fallbackPages.map((page) => (
+                  <li key={page.dexId + "-" + page.page}>
+                    {page.dexId} · page {page.page} used {page.sort} after the primary ordering failed.
+                  </li>
+                ))}
+              </ul>
+            )}
             {scanData.discovery?.failedPages?.length > 0 && (
               <ul className="radar-failed-pages" role="status">
                 {scanData.discovery.failedPages.map((failedPage) => (
                   <li key={failedPage.dexId + "-" + failedPage.page}>
                     {failedPage.dexId} · page {failedPage.page} failed: {failedPage.message}
-                    {" "}Later pages were still checked where possible, so this does not end the scan.
+                    {" "}The next page was still attempted where possible; two consecutive failures stop that DEX.
                   </li>
                 ))}
               </ul>
