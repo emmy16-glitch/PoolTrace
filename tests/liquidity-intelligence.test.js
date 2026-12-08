@@ -311,7 +311,7 @@ test("discovers supported pools from paginated PumpSwap and Meteora DEX feeds", 
   }
 });
 
-test("continues DEX discovery past a single failed page instead of abandoning the DEX", async () => {
+test("falls back after one failed volume page and continues to the next DEX page", async () => {
   const originalFetch = global.fetch;
   resetGeckoTerminalCacheForTests();
   const requested = [];
@@ -322,8 +322,9 @@ test("continues DEX discovery past a single failed page instead of abandoning th
     const parts = parsed.pathname.split("/");
     const dexId = parts[6];
     const page = Number(parsed.searchParams.get("page"));
-    if (dexId === "pumpswap" && page === 1) {
-      return { ok: false, status: 500, headers: { get: () => null }, async json() { return {}; } };
+    const sort = parsed.searchParams.get("sort");
+    if (dexId === "pumpswap" && page === 1 && sort === "h24_volume_usd_desc") {
+      return { ok: false, status: 503, headers: { get: (name) => name === "Retry-After" ? "30" : null }, async json() { return {}; } };
     }
     const address = dexId === "pumpswap" && page === 2 ? poolAddress : null;
     return {
