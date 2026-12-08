@@ -49,6 +49,8 @@ import { verifySolanaEvidence } from "./services/solanaVerification.js";
 import { loadHistory, persistHistory, recordPoolSnapshot } from "./services/liquidityHistory.js";
 import {readResearch,saveResearch,removeResearch} from "./services/savedResearch.js";
 import SavedResearch from "./SavedResearch.jsx";
+import GuidedPresets from "./GuidedPresets.jsx";
+import { VERIFIED_LIQUIDITY_CASE_STUDY, VERIFIED_LIQUIDITY_CASE_STUDY_GAP_USD } from "./services/hackathonEvidence.js";
 // Secondary pages are lazy-loaded (PR #7's split, lost in the PR #8 merge):
 // the workspace shell and Overview load without pulling in the DEX,
 // trades, signals, settings and trade-table code up front.
@@ -410,7 +412,9 @@ function DataQualityPanel({ pools, fetchedAt, onOpenPool }) {
     </details>
   );
 }
-function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool, onNavigate, savedCount, reportCount }) {
+function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool, onNavigate, onSelectPreset, savedCount, reportCount }) {
+  const location = useLocation();
+  const activePreset = new URLSearchParams(location.search).get("preset");
   const rankablePools = useMemo(() => getRankablePools(pools), [pools]);
   const totals = useMemo(() => {
     const aggregate = (field) => {
@@ -440,6 +444,37 @@ function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool, onNavig
   return (
     <div className="page-content overview-page">
       <SourceStatus status={status} fetchedAt={fetchedAt} onRefresh={onRefresh} hasData={pools.length > 0} />
+      <GuidedPresets variant="workspace" pools={pools} status={status} fetchedAt={fetchedAt} onSelect={onSelectPreset} />
+      {activePreset === "illusion" && (
+        <article className="dashboard-panel guided-overview-result" aria-labelledby="illusion-preset-title">
+          <div className="guided-result-heading"><div><span className="guided-result-kicker">GUIDED CASE 01 · ANOMALY QUARANTINE</span><h2 id="illusion-preset-title">The $456M illusion</h2><p>Compare the current loaded response with the dated case study that exposed a concentrated provider record.</p></div></div>
+          <div className="guided-result-metrics">
+            <div><span>Current raw loaded-set TVL</span><strong>{formatUsd(concentration.rawTotalLiquidityUsd)}</strong><small>{pools.length ? (status === "ready" ? "Live provider response" : "Last available provider response") : "Unavailable until pools load"}</small></div>
+            <div><span>Current rankable loaded-set TVL</span><strong>{formatUsd(concentration.totalLiquidityUsd)}</strong><small>{concentration.rankablePoolCount} rankable pools · sample only</small></div>
+            <div><span>Current anomalous records excluded</span><strong>{concentration.excludedAnomalousCount}</strong><small>High-severity data-quality flags</small></div>
+          </div>
+          <div className="guided-result-metrics">
+            <div><span>Verified raw TVL · 7 Dec 2026</span><strong>{formatUsd(VERIFIED_LIQUIDITY_CASE_STUDY.rawTvlUsd)}</strong><small>{VERIFIED_LIQUIDITY_CASE_STUDY.samplePoolCount}-pool GeckoTerminal response</small></div>
+            <div><span>Verified rankable TVL</span><strong>{formatUsd(VERIFIED_LIQUIDITY_CASE_STUDY.rankableTvlUsd)}</strong><small>{VERIFIED_LIQUIDITY_CASE_STUDY.rankablePoolCount} rankable pools</small></div>
+            <div><span>Difference after quarantine</span><strong>{formatUsd(VERIFIED_LIQUIDITY_CASE_STUDY_GAP_USD)}</strong><small>{VERIFIED_LIQUIDITY_CASE_STUDY.flaggedPoolSharePct.toFixed(1)}% raw share in one flagged record</small></div>
+          </div>
+          <p className="guided-result-explanation">One flagged {VERIFIED_LIQUIDITY_CASE_STUDY.flaggedPoolPair} provider record accounted for {VERIFIED_LIQUIDITY_CASE_STUDY.flaggedPoolSharePct.toFixed(1)}% of raw TVL in the {VERIFIED_LIQUIDITY_CASE_STUDY.samplePoolCount}-pool response on {VERIFIED_LIQUIDITY_CASE_STUDY.observedAt}. PoolTrace excluded {VERIFIED_LIQUIDITY_CASE_STUDY.anomalousExcludedCount} anomalous records, leaving {formatUsd(VERIFIED_LIQUIDITY_CASE_STUDY.rankableTvlUsd)} across {VERIFIED_LIQUIDITY_CASE_STUDY.rankablePoolCount} rankable pools; these figures describe that loaded sample, not all Solana liquidity.</p>
+          <p className="guided-result-footnote">Provider: {VERIFIED_LIQUIDITY_CASE_STUDY.provider}. Flags included {VERIFIED_LIQUIDITY_CASE_STUDY.checks.join(", ")}. A data anomaly is not proof of fraud or a safety verdict.</p>
+          <div className="guided-result-actions">
+            {pools.some((pool) => !assessPoolDataQuality(pool).rankable) && <button className="outline-button" type="button" onClick={() => onOpenPool(pools.find((pool) => !assessPoolDataQuality(pool).rankable))}>Inspect a currently flagged pool <ArrowRight size={14}/></button>}
+            <button className="outline-button" type="button" onClick={() => { const panel=document.getElementById("home-quality"); if(panel){panel.open=true;panel.scrollIntoView({block:"start"});} }}>Review current data-quality flags <ArrowRight size={14}/></button>
+          </div>
+        </article>
+      )}
+      {activePreset === "top-volume" && (
+        <article className="dashboard-panel guided-overview-result" aria-labelledby="top-volume-preset-title">
+          <div className="guided-result-heading"><div><span className="guided-result-kicker">GUIDED CASE 04 · RANKABLE MARKET SAMPLE</span><h2 id="top-volume-preset-title">Top real pools by 24H volume</h2><p>Only pools that pass PoolTrace's high-severity anomaly checks appear here.</p></div></div>
+          {!topPools.length ? <p className="guided-result-footnote">No rankable pools with provider-reported 24H volume are available in the current response. Refresh the provider data and try again.</p> : <div className="guided-result-list">
+            {topPools.slice(0,5).map((pool,index)=><div className="guided-result-row" key={pool.address}><span>0{index+1}</span><div><strong>{pool.pair}</strong><small>{pool.dex} · {formatUsd(pool.liquidityUsd)} reported TVL</small></div><b>{formatUsd(pool.volumeUsd)}</b><button type="button" onClick={()=>onOpenPool(pool)}>Open pool</button></div>)}
+          </div>}
+          <p className="guided-result-footnote">Sorted by provider-reported 24H volume in the current loaded response. This is not a network-wide ranking or a safety score.</p>
+        </article>
+      )}
       <section className="investigation-home" aria-labelledby="investigation-title"><h2 id="investigation-title">What would you like to investigate?</h2><p>Find a pool, understand its liquidity, verify the evidence and save what matters.</p>
         <button type="button" className="investigation-search" onClick={()=>onNavigate("explorer")}><MagnifyingGlass size={21}/><span>Search token or pool address</span><ArrowRight size={17}/></button>
         <div className="investigation-grid">
@@ -1785,7 +1820,7 @@ export default function Dashboard() {
           </div>
         </header>
 
-        {activePage === "overview" && <OverviewPage pools={pools} status={dataStatus} fetchedAt={fetchedAt} onRefresh={refreshPools} onOpenPool={openPool} onNavigate={navigateTo} savedCount={watchlist.length} reportCount={reports.length} />}
+        {activePage === "overview" && <OverviewPage pools={pools} status={dataStatus} fetchedAt={fetchedAt} onRefresh={refreshPools} onOpenPool={openPool} onNavigate={navigateTo} onSelectPreset={(preset)=>{const route=preset==="drain"||preset==="whale"?"/app/radar":"/app";navigate(route+"?preset="+encodeURIComponent(preset));setMobileNavOpen(false);}} savedCount={watchlist.length} reportCount={reports.length} />}
         {activePage === "explorer" && <PoolExplorerPage pools={pools} status={dataStatus} fetchedAt={fetchedAt} onRefresh={refreshPools} watchlist={watchlist} onToggleWatch={toggleWatch} onOpenPool={openPool} />}
         {activePage === "pool-detail" && (currentSelectedPool
           ? <PoolDetailPage pool={currentSelectedPool} onBack={() => navigateTo("explorer")} watchlist={watchlist} onToggleWatch={toggleWatch} />

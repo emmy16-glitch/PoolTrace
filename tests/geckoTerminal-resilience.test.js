@@ -120,7 +120,7 @@ test("discovers Solana DEX identifiers and fetches per-DEX pages through the sam
       return jsonResponse(200, {
         data: [
           { id: "pumpswap", attributes: { name: "PumpSwap" } },
-          { id: "meteora-damm-v2", attributes: { name: "Meteora DAMM v2" } }
+          { id: "meteora_damm_v2", attributes: { name: "Meteora DAMM v2" } }
         ]
       });
     }
@@ -128,11 +128,11 @@ test("discovers Solana DEX identifiers and fetches per-DEX pages through the sam
   };
 
   const dexes = await fetchSolanaDexes();
-  assert.deepEqual(dexes.dexes.map((dex) => dex.id), ["pumpswap", "meteora-damm-v2"]);
-  const pools = await fetchSolanaPoolsByDex("meteora-damm-v2", { page: 3, sort: "h24_tx_count_desc" });
+  assert.deepEqual(dexes.dexes.map((dex) => dex.id), ["pumpswap", "meteora_damm_v2"]);
+  const pools = await fetchSolanaPoolsByDex("meteora_damm_v2", { page: 3, sort: "h24_tx_count_desc" });
   assert.deepEqual(pools.pools, []);
   assert.equal(requested[0].pathname, "/api/gecko/networks/solana/dexes");
-  assert.equal(requested[1].pathname, "/api/gecko/networks/solana/dexes/meteora-damm-v2/pools");
+  assert.equal(requested[1].pathname, "/api/gecko/networks/solana/dexes/meteora_damm_v2/pools");
   assert.equal(requested[1].searchParams.get("page"), "3");
   assert.equal(requested[1].searchParams.get("sort"), "h24_tx_count_desc");
 });
