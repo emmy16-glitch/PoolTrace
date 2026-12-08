@@ -218,6 +218,7 @@ Requirements: Node.js 26.
 
 ~~~bash
 npm ci
+npm audit --audit-level=high
 npm run dev
 ~~~
 
@@ -226,6 +227,7 @@ Use npx vercel dev when testing Vercel serverless routes locally. Set the requir
 Automated checks:
 
 ~~~bash
+npm audit --audit-level=high
 npm run build
 npm run test:api
 npm run test:responsive

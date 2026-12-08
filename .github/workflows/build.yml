@@ -25,6 +25,8 @@ jobs:
           cache: npm
       - name: Install reproducible dependencies
         run: npm ci
+      - name: Audit dependency security
+        run: npm audit --audit-level=high
       - name: Build landing page
         run: npm run build
       - name: Test API routes, DEX mapping, and market signals

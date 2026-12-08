@@ -91,6 +91,7 @@ These checks are targeted automated checks, not a certification of full WCAG 2.2
 
 The GitHub Actions build workflow runs:
 
+- npm audit --audit-level=high
 - npm run build
 - npm run test:api
 - npm run test:responsive
