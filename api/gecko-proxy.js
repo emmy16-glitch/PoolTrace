@@ -233,7 +233,7 @@ export default async function geckoProxyHandler(request, response) {
     });
   }
 
-  let promise = inFlight.get(cacheKey);
+  let promise = forceRefresh ? null : inFlight.get(cacheKey);
   if (!promise) {
     promise = (async () => {
       let upstream;

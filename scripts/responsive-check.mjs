@@ -630,7 +630,7 @@ try {
         await captureScreenshot(page, { path: "artifacts/pooltrace-detail-mobile-390.png", fullPage: true });
       }
       await page.locator(".detail-tabs button").filter({ hasText: "Trades" }).click();
-      await page.waitForURL(/\\?tab=trades(?:$|&)/);
+      await page.waitForFunction(() => new URL(location.href).searchParams.get("tab") === "trades");
       await page.locator(".trade-table-row").first().waitFor({ state: "visible" });
       if (await page.locator(".trade-table-row").count() !== 3) {
         throw new Error(viewport.name + ": pool trade feed did not render provider records.");
@@ -642,11 +642,11 @@ try {
       await page.locator(".detail-tabs button[aria-pressed='true']").filter({ hasText: "Trades" }).waitFor({ state: "visible" });
       await page.locator(".trade-table-row").first().waitFor({ state: "visible" });
       await page.locator(".detail-tabs button").filter({ hasText: "Liquidity Events" }).click();
-      await page.waitForURL(/\\?tab=liquidity-events(?:$|&)/);
+      await page.waitForFunction(() => new URL(location.href).searchParams.get("tab") === "liquidity-events");
       await page.getByText("Liquidity events aren't available for this DEX").waitFor({ state: "visible" });
       await page.goto(baseUrl + "/app/pools/" + poolRows[2].address + "?tab=liquidity-events", { waitUntil: "networkidle" });
       await page.locator(".liquidity-events-toolbar select").nth(2).waitFor({ state: "visible" });
-      await assertMobileNavYieldsToFocusedControl(page, viewport, ".liquidity-events-toolbar select:nth-of-type(3)", "pool detail time-range selector");
+      await assertMobileNavYieldsToFocusedControl(page, viewport, ".liquidity-events-toolbar .filter-select:nth-of-type(3) select", "pool detail time-range selector");
 
       await openSidebarPage(page, viewport, "DEX Overview");
       await page.locator(".dex-summary-row").first().waitFor({ state: "visible" });

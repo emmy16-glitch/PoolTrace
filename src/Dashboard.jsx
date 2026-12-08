@@ -997,6 +997,12 @@ function formatRelativeAge(timestamp) {
   return Math.floor(elapsed / 86_400_000) + " days";
 }
 
+function formatTvlUsd(value) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "—";
+  if (value > 0 && value < 0.01) return "$" + value.toFixed(6);
+  return formatUsd(value);
+}
+
 function LiquidityEventRow({ event, pool }) {
   const isAdd = event.kind === "add";
   const isRemove = event.kind === "remove";
@@ -1321,6 +1327,7 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch, onPoolTvlReche
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState(() => poolDetailTabFromSearch(location.search));
   const [tvlCheckStatus, setTvlCheckStatus] = useState("checking");
+  const [tvlRecheckKey, setTvlRecheckKey] = useState(0);
   const tvlRecheckRef = useRef("");
   const [chartMetric, setChartMetric] = useState("Price");
   const [chartPeriod, setChartPeriod] = useState("24H");
@@ -1414,7 +1421,7 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch, onPoolTvlReche
     })();
 
     return () => controller.abort();
-  }, [pool.address]);
+  }, [pool.address, tvlRecheckKey]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -1477,10 +1484,12 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch, onPoolTvlReche
       {detail.tvlStability && ["unstable_rechecked", "unstable", "changed_unconfirmed"].includes(detail.tvlStability.status) && (
         <div className="tvl-stability-warning" role="alert">
           <strong>TVL unstable — direct recheck recorded</strong>
-          <span>Loaded list snapshot: {formatUsd(detail.tvlStability.baselineTvlUsd)} · first direct read: {formatUsd(detail.tvlStability.firstRecheckTvlUsd)}{detail.tvlStability.confirmedTvlUsd !== undefined ? " · second direct read: " + formatUsd(detail.tvlStability.confirmedTvlUsd) : ""}</span>
+          <span>Loaded list snapshot: {formatTvlUsd(detail.tvlStability.baselineTvlUsd)} · first direct read: {formatTvlUsd(detail.tvlStability.firstRecheckTvlUsd)}{detail.tvlStability.confirmedTvlUsd !== undefined ? " · second direct read: " + formatTvlUsd(detail.tvlStability.confirmedTvlUsd) : ""}</span>
           <small>{Math.abs(detail.tvlStability.changePct).toFixed(1)}% change from the loaded snapshot. {detail.tvlStability.status === "unstable_rechecked" ? "The second direct read confirmed the latest value within the 20% tolerance." : detail.tvlStability.status === "unstable" ? "The second direct read disagreed by more than 20%." : "The second direct read could not confirm the changed value."} This record is excluded from rankings until a later stable observation.</small>
+          <button className="outline-button" type="button" onClick={() => { tvlRecheckRef.current = ""; setTvlRecheckKey((value) => value + 1); }}>Recheck TVL now</button>
         </div>
       )}
+      {tvlCheckStatus === "unavailable" && <p className="tvl-check-note" role="status">A fresh TVL recheck was unavailable. The displayed value remains provider-reported and has not been independently confirmed.</p>}
       {assessPoolDataQuality(detail).hasWarnings && (
         <div className={assessPoolDataQuality(detail).isAnomalous ? "pool-detail-quality-warning is-anomalous" : "pool-detail-quality-warning"} role={assessPoolDataQuality(detail).isAnomalous ? "alert" : "status"}>
           <WarningCircle size={17} aria-hidden="true" />
@@ -1743,7 +1752,10 @@ export default function Dashboard() {
     fetchSolanaPools({ signal: controller.signal })
       .then((result) => {
         if (controller.signal.aborted) return;
-        setPools(result.pools);
+        setPools((current) => result.pools.map((pool) => {
+          const previous = current.find((item) => item.address === pool.address);
+          return previous?.tvlStability ? { ...pool, tvlStability: previous.tvlStability } : pool;
+        }));
         if (!result.stale && result.providerFetchedAt) setHistory(previous => recordPoolSnapshot(previous, result.pools, result.providerFetchedAt));
         setFetchedAt(result.fetchedAt);
         setDataStatus(result.stale ? "stale" : result.cached ? "cached" : result.pools.length ? "ready" : "empty");
@@ -1880,10 +1892,14 @@ export default function Dashboard() {
 
   const handlePoolTvlRechecked = (updatedPool) => {
     setPools((current) => current.map((item) =>
-      item.address === updatedPool.address ? { ...item, ...updatedPool } : item
+      item.address === updatedPool.address
+        ? { ...item, ...updatedPool, tvlStability: updatedPool.tvlStability || null }
+        : item
     ));
     setSelectedPool((current) =>
-      current?.address === updatedPool.address ? { ...current, ...updatedPool } : current
+      current?.address === updatedPool.address
+        ? { ...current, ...updatedPool, tvlStability: updatedPool.tvlStability || null }
+        : current
     );
   };
 
