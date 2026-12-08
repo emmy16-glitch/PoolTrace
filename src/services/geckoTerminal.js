@@ -308,7 +308,7 @@ export async function fetchSolanaDexes({ signal, page = 1 } = {}) {
 }
 
 export async function fetchSolanaPoolsByDex(dexId, { signal, page = 1, sort = "h24_volume_usd_desc" } = {}) {
-  if (typeof dexId !== "string" || !/^[a-z0-9_]{2,64}$/u.test(dexId)) {
+  if (typeof dexId !== "string" || !/^[a-z0-9][a-z0-9_-]{1,63}$/u.test(dexId)) {
     throw new Error("A valid GeckoTerminal Solana DEX identifier is required.");
   }
   const safePage = Math.max(1, Math.min(10, Math.trunc(Number(page) || 1)));

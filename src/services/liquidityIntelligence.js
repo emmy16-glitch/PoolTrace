@@ -8,7 +8,7 @@ import { assessPoolDataQuality } from "./poolQuality.js";
 export const LIQUIDITY_RADAR_LIMITS = Object.freeze({
   maxPoolsPerScan: 10,
   maxDiscoveryPagesPerDex: 5,
-  supportedDexIds: Object.freeze(["pumpswap", "meteora_damm_v2"]),
+  supportedDexIds: Object.freeze(["pumpswap", "meteora-damm-v2"]),
   eventsPerPool: 50,
   concurrency: 2,
   largeRemovalMinimumUsd: 10_000,
@@ -67,26 +67,28 @@ export async function discoverSupportedLiquidityPools({
       let stalePages = 0;
       let consecutiveFailures = 0;
       const failedPages = [];
+      const fallbackPages = [];
 
       for (let page = 1; page <= safePages; page += 1) {
         if (signal?.aborted) throw abortError();
         let result = null;
         let lastError = null;
-        // One short retry for transient provider failures, then record the
-        // page as failed and move on instead of abandoning the whole DEX:
-        // a single bad page used to kill discovery for that DEX entirely.
-        for (let attempt = 0; attempt <= 1; attempt += 1) {
-          try {
-            result = await fetchSolanaPoolsByDex(dexId, { signal, page });
-            lastError = null;
-            break;
-          } catch (error) {
-            if (error?.name === "AbortError" || signal?.aborted) throw abortError();
-            lastError = error;
-            if (attempt === 0 && isTransientDiscoveryError(error)) {
-              await waitForDiscoveryRetry(500, signal);
-            } else {
-              break;
+        let primaryError = null;
+        let fallbackSort = null;
+        try {
+          result = await fetchSolanaPoolsByDex(dexId, { signal, page, sort: "h24_volume_usd_desc" });
+        } catch (error) {
+          if (error?.name === "AbortError" || signal?.aborted) throw abortError();
+          primaryError = error;
+          lastError = error;
+          if (isTransientDiscoveryError(error)) {
+            await waitForDiscoveryRetry(500, signal);
+            try {
+              result = await fetchSolanaPoolsByDex(dexId, { signal, page, sort: "h24_tx_count_desc" });
+              fallbackSort = "h24_tx_count_desc";
+            } catch (fallbackError) {
+              if (fallbackError?.name === "AbortError" || signal?.aborted) throw abortError();
+              lastError = fallbackError;
             }
           }
         }
@@ -95,28 +97,34 @@ export async function discoverSupportedLiquidityPools({
             dexId,
             page,
             code: lastError?.code || "DEX_DISCOVERY_FAILED",
-            message: lastError?.message || "The supported DEX pool page could not be loaded."
+            message: lastError?.message || "The supported DEX pool page could not be loaded.",
+            primaryMessage: primaryError?.message || null,
+            fallbackSortAttempted: Boolean(primaryError && isTransientDiscoveryError(primaryError))
           });
           consecutiveFailures += 1;
-          // Stop a DEX after two failed pages in a row (likely a rate
-          // limit), but a single failed page no longer ends discovery.
           if (consecutiveFailures >= 2) break;
           continue;
+        }
+        if (fallbackSort) {
+          fallbackPages.push({
+            dexId,
+            page,
+            sort: fallbackSort,
+            reason: "Volume-ranked page was unavailable; transaction-count ordering was used."
+          });
         }
         consecutiveFailures = 0;
         pagesScanned += 1;
         if (result.stale) stalePages += 1;
         const pagePools = result.pools.filter(isLiquidityEventsSupported);
-        let newPools = 0;
         for (const pool of pagePools) {
           if (!pool?.address || discovered.has(pool.address)) continue;
           discovered.set(pool.address, pool);
-          newPools += 1;
         }
         if (!pagePools.length) break;
       }
 
-      return { dexId, pagesScanned, stalePages, failedPages };
+      return { dexId, pagesScanned, stalePages, failedPages, fallbackPages };
     })
   );
 
@@ -130,6 +138,8 @@ export async function discoverSupportedLiquidityPools({
     pagesScanned: dexResults.reduce((sum, result) => sum + result.pagesScanned, 0),
     stalePageCount: dexResults.reduce((sum, result) => sum + result.stalePages, 0),
     failedPages: dexResults.flatMap((result) => result.failedPages),
+    fallbackPages: dexResults.flatMap((result) => result.fallbackPages),
+    pagesChecked: dexResults.reduce((sum, result) => sum + result.pagesScanned + result.failedPages.length, 0),
     dexes: dexResults,
     pagesPerDex: safePages,
     discoveredAt: new Date().toISOString()
