@@ -61,6 +61,8 @@ CoinGecko is used for the core LP activity signal, not only a decorative price w
 
 ## Live verification before recording
 
+The production smoke check passed on 8 December 2026. It verified both supported DEX pool feeds (20 pools each), a successful CoinGecko Pro Onchain liquidity-events response (three records in the tested PumpSwap sample), and Solana mainnet RPC pool-account verification. [View the successful GitHub Actions run](https://github.com/emmy16-glitch/PoolTrace/actions/runs/48024245752). Rerun immediately before recording because this result is point-in-time.
+
 Run from the repository root:
 
 ```bash
@@ -91,7 +93,7 @@ Use the detailed [demo script](demo-script.md). Keep the recording focused on on
 ## Submission checklist
 
 - [ ] Confirm the complimentary CoinGecko Analyst key claim by 12 December 2026, 23:59 UTC.
-- [ ] Run the production provider smoke check successfully.
+- [x] Run the production provider smoke check successfully (8 December 2026; [successful run](https://github.com/emmy16-glitch/PoolTrace/actions/runs/48024245752)).
 - [ ] Perform a fresh Liquidity Radar scan and capture two to four production screenshots.
 - [ ] Record a demo video no longer than three minutes.
 - [ ] Verify public GitHub repository and production demo links.
