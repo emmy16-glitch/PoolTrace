@@ -157,6 +157,41 @@ test("scans only the ten highest-liquidity supported pools with bounded concurre
 });
 
 
+test("stops a broad event scan after a global provider configuration failure", async () => {
+  const originalFetch = global.fetch;
+  let requestCount = 0;
+  global.fetch = async () => {
+    requestCount += 1;
+    return {
+      ok: false,
+      status: 503,
+      headers: { get: () => null },
+      async json() {
+        return { error: {
+          code: "PROVIDER_NOT_CONFIGURED",
+          message: "Liquidity events are not configured.",
+          retryAfter: "60"
+        } };
+      }
+    };
+  };
+
+  try {
+    const supported = Array.from({ length: 10 }, (_, index) =>
+      pool("NoKeyPool" + index + "1111111111111111111111111", "PumpSwap", (10 - index) * 1000)
+    );
+    await assert.rejects(
+      () => scanSupportedPoolLiquidityEvents(supported, { limit: 10, concurrency: 2 }),
+      (error) => error.code === "PROVIDER_NOT_CONFIGURED" &&
+        error.retryAfter === "60" &&
+        /not configured/i.test(error.message)
+    );
+    assert.equal(requestCount, 2);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test("exports an auditable CSV with source, pool, event and Solscan evidence", async () => {
   const { buildLiquidityRadarCsv } = await import("../src/services/liquidityIntelligence.js");
   const timestamp = 1_800_000_000_000;
@@ -311,44 +346,50 @@ test("discovers supported pools from paginated PumpSwap and Meteora DEX feeds", 
   }
 });
 
-test("continues DEX discovery past a single failed page instead of abandoning the DEX", async () => {
+test("pauses a DEX after a provider rate limit instead of retrying another sort", async () => {
   const originalFetch = global.fetch;
   resetGeckoTerminalCacheForTests();
   const requested = [];
-  const poolAddress = "So11111111111111111111111111111111111111112";
   global.fetch = async (url) => {
     const parsed = new URL(url, "https://pooltrace.test");
     requested.push(parsed);
-    const parts = parsed.pathname.split("/");
-    const dexId = parts[6];
+    const dexId = parsed.pathname.split("/")[6];
     const page = Number(parsed.searchParams.get("page"));
-    if (dexId === "pumpswap" && page === 1) {
-      return { ok: false, status: 500, headers: { get: () => null }, async json() { return {}; } };
+    const sort = parsed.searchParams.get("sort");
+    if (dexId === "pumpswap" && page === 1 && sort === "h24_volume_usd_desc") {
+      return {
+        ok: false,
+        status: 503,
+        headers: { get: (name) => name === "Retry-After" ? "30" : null },
+        async json() {
+          return { error: {
+            code: "PROVIDER_RATE_LIMITED",
+            message: "GeckoTerminal is rate limiting requests. Wait before retrying.",
+            retryAfter: "30"
+          } };
+        }
+      };
     }
-    const address = dexId === "pumpswap" && page === 2 ? poolAddress : null;
     return {
       ok: true,
       headers: { get: () => null },
-      async json() {
-        return {
-          data: address ? [{
-            id: "solana_" + address,
-            attributes: { address, name: "TEST/SOL", reserve_in_usd: "50000", volume_usd: { h24: "100000" } },
-            relationships: { dex: { data: { id: dexId } } }
-          }] : [],
-          included: []
-        };
-      }
+      async json() { return { data: [], included: [] }; }
     };
   };
 
   try {
     const result = await discoverSupportedLiquidityPools({ pagesPerDex: 3 });
-    assert.equal(result.candidatePoolCount, 1);
+    assert.equal(result.candidatePoolCount, 0);
     assert.equal(result.failedPages.length, 1);
-    assert.equal(result.failedPages[0].dexId, "pumpswap");
-    assert.equal(result.failedPages[0].page, 1);
-    assert.ok(requested.some((url) => url.pathname.includes("/dexes/pumpswap/pools") && url.searchParams.get("page") === "2"));
+    assert.equal(result.failedPages[0].code, "PROVIDER_RATE_LIMITED");
+    assert.equal(result.failedPages[0].rateLimited, true);
+    assert.equal(result.failedPages[0].retryAfter, "30");
+    assert.equal(result.fallbackPages.length, 0);
+    assert.equal(result.pagesChecked, 2);
+    assert.equal(result.unattemptedPages, 2);
+    assert.equal(result.dexes.find((dex) => dex.dexId === "pumpswap").stopReason, "provider_rate_limited");
+    assert.equal(requested.some((url) => url.searchParams.get("sort") === "h24_tx_count_desc"), false);
+    assert.equal(requested.some((url) => url.pathname.includes("/dexes/pumpswap/pools") && url.searchParams.get("page") === "2"), false);
   } finally {
     global.fetch = originalFetch;
     resetGeckoTerminalCacheForTests();
@@ -379,6 +420,51 @@ test("stops a DEX after two failed discovery pages in a row", async () => {
     assert.equal(result.candidatePoolCount, 0);
     assert.equal(result.failedPages.filter((page) => page.dexId === "pumpswap").length, 2);
     assert.equal(requested.some((url) => url.pathname.includes("/dexes/pumpswap/pools") && url.searchParams.get("page") === "3"), false);
+  } finally {
+    global.fetch = originalFetch;
+    resetGeckoTerminalCacheForTests();
+  }
+});
+
+test("falls back to transaction-count sorting after a transient volume-page failure", async () => {
+  const originalFetch = global.fetch;
+  resetGeckoTerminalCacheForTests();
+  const requested = [];
+  const poolAddress = "So11111111111111111111111111111111111111112";
+  global.fetch = async (url) => {
+    const parsed = new URL(url, "https://pooltrace.test");
+    requested.push(parsed);
+    const dexId = parsed.pathname.split("/")[6];
+    const page = Number(parsed.searchParams.get("page"));
+    const sort = parsed.searchParams.get("sort");
+    if (dexId === "pumpswap" && sort === "h24_volume_usd_desc") {
+      return { ok: false, status: 503, headers: { get: () => null }, async json() { return {}; } };
+    }
+    const address = dexId === "pumpswap" && page === 1 ? poolAddress : null;
+    return {
+      ok: true,
+      headers: { get: () => null },
+      async json() {
+        return {
+          data: address ? [{
+            id: "solana_" + address,
+            attributes: { address, name: "TEST/SOL", reserve_in_usd: "50000", volume_usd: { h24: "100000" } },
+            relationships: { dex: { data: { id: dexId } } }
+          }] : [],
+          included: []
+        };
+      }
+    };
+  };
+  try {
+    const result = await discoverSupportedLiquidityPools({ pagesPerDex: 1 });
+    assert.equal(result.candidatePoolCount, 1);
+    assert.equal(result.pagesChecked, 2);
+    assert.equal(result.failedPages.length, 0);
+    assert.deepEqual(result.fallbackPages.map((page) => [page.dexId, page.page, page.sort]), [
+      ["pumpswap", 1, "h24_tx_count_desc"]
+    ]);
+    assert.ok(requested.some((url) => url.pathname.endsWith("/dexes/pumpswap/pools") && url.searchParams.get("sort") === "h24_tx_count_desc"));
   } finally {
     global.fetch = originalFetch;
     resetGeckoTerminalCacheForTests();

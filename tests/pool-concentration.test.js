@@ -31,8 +31,8 @@ test("keeps concentration unavailable when no positive TVL is reported", () => {
     { address: "pool-b", liquidityUsd: 0 }
   ]);
   assert.equal(result.poolCount, 2);
-  assert.equal(result.rankablePoolCount, 2);
-  assert.equal(result.excludedAnomalousCount, 0);
+  assert.equal(result.rankablePoolCount, 1);
+  assert.equal(result.excludedAnomalousCount, 1);
   assert.equal(result.tvlPoolCount, 0);
   assert.equal(result.totalLiquidityUsd, null);
   assert.equal(result.rawTotalLiquidityUsd, null);

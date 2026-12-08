@@ -32,10 +32,18 @@ function abortError() {
   return error;
 }
 
+function isRateLimitedDiscoveryError(error) {
+  return error?.code === "PROVIDER_RATE_LIMITED" ||
+    error?.status === 429 ||
+    Boolean(error?.retryAfter);
+}
+
 function isTransientDiscoveryError(error) {
-  // A 429 / 5xx / network failure may clear on the next page or after a
-  // short wait; a 4xx validation failure will not, so do not retry those.
-  return !Number.isFinite(error?.status) || error.status === 429 || error.status >= 500;
+  // A provider Retry-After is authoritative: another sort request will hit
+  // the same limit, so stop this DEX and report the pages not attempted.
+  return !isRateLimitedDiscoveryError(error) &&
+    !error?.retrySuppressed &&
+    (!Number.isFinite(error?.status) || error.status >= 500);
 }
 
 function waitForDiscoveryRetry(milliseconds, signal) {
@@ -44,11 +52,16 @@ function waitForDiscoveryRetry(milliseconds, signal) {
       reject(abortError());
       return;
     }
-    const timer = setTimeout(() => resolve(), milliseconds);
-    signal?.addEventListener("abort", () => {
+    const onAbort = () => {
       clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
       reject(abortError());
-    }, { once: true });
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, milliseconds);
+    signal?.addEventListener("abort", onAbort, { once: true });
   });
 }
 
@@ -67,56 +80,84 @@ export async function discoverSupportedLiquidityPools({
       let stalePages = 0;
       let consecutiveFailures = 0;
       const failedPages = [];
+      const fallbackPages = [];
+      let stopReason = null;
 
       for (let page = 1; page <= safePages; page += 1) {
         if (signal?.aborted) throw abortError();
         let result = null;
         let lastError = null;
-        // One short retry for transient provider failures, then record the
-        // page as failed and move on instead of abandoning the whole DEX:
-        // a single bad page used to kill discovery for that DEX entirely.
-        for (let attempt = 0; attempt <= 1; attempt += 1) {
-          try {
-            result = await fetchSolanaPoolsByDex(dexId, { signal, page });
-            lastError = null;
-            break;
-          } catch (error) {
-            if (error?.name === "AbortError" || signal?.aborted) throw abortError();
-            lastError = error;
-            if (attempt === 0 && isTransientDiscoveryError(error)) {
-              await waitForDiscoveryRetry(500, signal);
-            } else {
-              break;
+        let primaryError = null;
+        let fallbackSort = null;
+        try {
+          result = await fetchSolanaPoolsByDex(dexId, { signal, page, sort: "h24_volume_usd_desc" });
+        } catch (error) {
+          if (error?.name === "AbortError" || signal?.aborted) throw abortError();
+          primaryError = error;
+          lastError = error;
+          if (isTransientDiscoveryError(error)) {
+            await waitForDiscoveryRetry(500, signal);
+            try {
+              result = await fetchSolanaPoolsByDex(dexId, { signal, page, sort: "h24_tx_count_desc" });
+              fallbackSort = "h24_tx_count_desc";
+            } catch (fallbackError) {
+              if (fallbackError?.name === "AbortError" || signal?.aborted) throw abortError();
+              lastError = fallbackError;
             }
           }
         }
         if (!result) {
+          const rateLimited = isRateLimitedDiscoveryError(lastError);
           failedPages.push({
             dexId,
             page,
-            code: lastError?.code || "DEX_DISCOVERY_FAILED",
-            message: lastError?.message || "The supported DEX pool page could not be loaded."
+            code: lastError?.code || (rateLimited ? "PROVIDER_RATE_LIMITED" : "DEX_DISCOVERY_FAILED"),
+            message: lastError?.message || "The supported DEX pool page could not be loaded.",
+            primaryMessage: primaryError?.message || null,
+            retryAfter: lastError?.retryAfter || null,
+            rateLimited,
+            fallbackSortAttempted: Boolean(primaryError && isTransientDiscoveryError(primaryError))
           });
           consecutiveFailures += 1;
-          // Stop a DEX after two failed pages in a row (likely a rate
-          // limit), but a single failed page no longer ends discovery.
-          if (consecutiveFailures >= 2) break;
+          if (rateLimited) {
+            stopReason = "provider_rate_limited";
+            break;
+          }
+          if (consecutiveFailures >= 2) {
+            stopReason = "repeated_failures";
+            break;
+          }
           continue;
+        }
+        if (fallbackSort) {
+          fallbackPages.push({
+            dexId,
+            page,
+            sort: fallbackSort,
+            reason: "Volume-ranked page was unavailable; transaction-count ordering was used."
+          });
         }
         consecutiveFailures = 0;
         pagesScanned += 1;
         if (result.stale) stalePages += 1;
         const pagePools = result.pools.filter(isLiquidityEventsSupported);
-        let newPools = 0;
         for (const pool of pagePools) {
           if (!pool?.address || discovered.has(pool.address)) continue;
           discovered.set(pool.address, pool);
-          newPools += 1;
         }
-        if (!pagePools.length) break;
+        if (!pagePools.length && !fallbackSort) break;
       }
 
-      return { dexId, pagesScanned, stalePages, failedPages };
+      const attemptedPages = pagesScanned + failedPages.length;
+      return {
+        dexId,
+        pagesScanned,
+        stalePages,
+        failedPages,
+        fallbackPages,
+        stopReason,
+        unattemptedPages: stopReason ? Math.max(0, safePages - attemptedPages) : 0
+      };
     })
   );
 
@@ -130,11 +171,25 @@ export async function discoverSupportedLiquidityPools({
     pagesScanned: dexResults.reduce((sum, result) => sum + result.pagesScanned, 0),
     stalePageCount: dexResults.reduce((sum, result) => sum + result.stalePages, 0),
     failedPages: dexResults.flatMap((result) => result.failedPages),
+    fallbackPages: dexResults.flatMap((result) => result.fallbackPages),
+    pagesChecked: dexResults.reduce((sum, result) => sum + result.pagesScanned + result.failedPages.length, 0),
+    unattemptedPages: dexResults.reduce((sum, result) => sum + result.unattemptedPages, 0),
     dexes: dexResults,
     pagesPerDex: safePages,
     discoveredAt: new Date().toISOString()
   };
 }
+
+const FATAL_LIQUIDITY_EVENT_ERROR_CODES = new Set([
+  "PROVIDER_NOT_CONFIGURED",
+  "PROVIDER_RATE_LIMITED",
+  "PROVIDER_UNAVAILABLE",
+  "PROVIDER_AUTH_FAILED",
+  "PLAN_UPGRADE_REQUIRED",
+  "CLIENT_RATE_LIMITED",
+  "SCAN_BUDGET_EXCEEDED",
+  "INVALID_PROVIDER_RESPONSE"
+]);
 
 export async function scanSupportedPoolLiquidityEvents(pools = [], {
   signal,
@@ -163,10 +218,12 @@ export async function scanSupportedPoolLiquidityEvents(pools = [], {
   const selectedPools = uniquePools.slice(0, safeLimit);
   const scans = new Array(selectedPools.length);
   let nextIndex = 0;
+  let fatalError = null;
 
   const worker = async () => {
     while (true) {
       if (signal?.aborted) throw abortError();
+      if (fatalError) return;
       const index = nextIndex;
       nextIndex += 1;
       if (index >= selectedPools.length) return;
@@ -197,9 +254,14 @@ export async function scanSupportedPoolLiquidityEvents(pools = [], {
           status: "error",
           error: {
             code: error?.code || "LIQUIDITY_EVENTS_REQUEST_FAILED",
-            message: error?.message || "Liquidity events could not be loaded."
+            message: error?.message || "Liquidity events could not be loaded.",
+            retryAfter: error?.retryAfter || null
           }
         };
+        if (FATAL_LIQUIDITY_EVENT_ERROR_CODES.has(error?.code)) {
+          fatalError = fatalError || error;
+          return;
+        }
       }
     }
   };
@@ -207,6 +269,7 @@ export async function scanSupportedPoolLiquidityEvents(pools = [], {
   await Promise.all(
     Array.from({ length: Math.min(safeConcurrency, selectedPools.length) }, () => worker())
   );
+  if (fatalError) throw fatalError;
 
   return {
     supportedPoolCount: uniquePools.length,

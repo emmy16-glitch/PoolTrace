@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import {
   ArrowClockwise,
   ArrowDownRight,
@@ -91,6 +92,87 @@ function SolanaTransactionVerification({ signature }) {
   );
 }
 
+
+function GuidedRadarPreset({ preset, intelligence, onOpenPool, formatEventTime, onRunScan }) {
+  if (preset === "drain") {
+    const removals = intelligence.events
+      .filter((row) => row.event.kind === "remove" && (
+        row.pool.dexId === "pumpswap" || String(row.pool.dex || "").toLowerCase().includes("pumpswap")
+      ))
+      .sort((a, b) => (b.event.volumeUsd ?? -1) - (a.event.volumeUsd ?? -1))
+      .slice(0, 5);
+    const qualifying = new Set(intelligence.largeRemovals.map((row) => row.id));
+    return (
+      <article className="dashboard-panel guided-radar-result" aria-labelledby="pump-drain-title">
+        <div className="guided-result-heading">
+          <div><span className="guided-result-kicker">GUIDED CASE 02 · PUMPSWAP</span><h2 id="pump-drain-title">PumpSwap drain</h2><p>Largest provider-reported PumpSwap liquidity removals in this scan, ranked by reported event value.</p></div>
+          <button className="outline-button" type="button" onClick={onRunScan}>Run fresh scan <ArrowClockwise size={14}/></button>
+        </div>
+        {!removals.length ? (
+          <EmptyState title="No PumpSwap removals returned in this scan" description="No PumpSwap removal record was present in the successful event responses. No substitute or sample event is shown." icon={Waves} action="Run scan again" onAction={onRunScan}/>
+        ) : (
+          <div className="guided-result-list">
+            {removals.map((row, index) => (
+              <div className="guided-result-row" key={row.pool.address + "-" + row.id}>
+                <span>0{index + 1}</span>
+                <div><strong>{row.pool.pair} · {row.pool.dex}</strong><small>{formatEventTime(row.event.timestamp)} · {qualifying.has(row.id) ? "Met Radar large-removal threshold" : "Below Radar large-removal threshold"}</small><small>{row.eventToCurrentTvlPct === null ? row.comparisonSuppressedReason || "Current TVL comparison unavailable" : row.eventToCurrentTvlPct.toFixed(2) + "% of current reported TVL"}</small></div>
+                <b>{formatUsd(row.event.volumeUsd)}</b>
+                <div className="guided-radar-row-actions">{row.event.txHash && <a href={"https://solscan.io/tx/" + encodeURIComponent(row.event.txHash)} target="_blank" rel="noreferrer">Solscan ↗</a>}<button type="button" onClick={() => onOpenPool(row.pool)}>Open pool</button></div>
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="guided-result-footnote">Event value is provider-reported. Any percentage compares the event with current reported TVL, not TVL at the event block. A removal is not proof of malicious activity.</p>
+      </article>
+    );
+  }
+
+  if (preset === "whale") {
+    const sequence = intelligence.possibleReallocations[0] || null;
+    const nextPattern = !sequence ? intelligence.crossPoolSenders[0] || null : null;
+    const nextEvents = nextPattern
+      ? intelligence.events.filter((row) => row.event.sender === nextPattern.sender)
+        .sort((a, b) => b.event.timestamp - a.event.timestamp).slice(0, 4)
+      : [];
+    return (
+      <article className="dashboard-panel guided-radar-result" aria-labelledby="whale-preset-title">
+        <div className="guided-result-heading">
+          <div><span className="guided-result-kicker">GUIDED CASE 03 · CROSS-POOL SENDER PATTERN</span><h2 id="whale-preset-title">Whale moves pool to pool</h2><p>Look for the same transaction sender appearing in a removal followed by an addition in a different pool.</p></div>
+          <button className="outline-button" type="button" onClick={onRunScan}>Run fresh scan <ArrowClockwise size={14}/></button>
+        </div>
+        {sequence ? (
+          <div className="guided-whale-sequence">
+            <span className="radar-severity severity-neutral">Observed remove → add sequence</span>
+            <div className="radar-flow-sequence">
+              <div><small>REMOVE</small><strong>{sequence.removal.pool.pair}</strong><span>{formatUsd(sequence.removal.event.volumeUsd)}</span></div>
+              <ArrowRight size={18}/>
+              <div><small>ADD</small><strong>{sequence.addition.pool.pair}</strong><span>{formatUsd(sequence.addition.event.volumeUsd)}</span></div>
+            </div>
+            <div className="guided-radar-row-actions">
+              <a href={"https://solscan.io/account/" + encodeURIComponent(sequence.sender)} target="_blank" rel="noreferrer">Sender {shortAddress(sequence.sender)} ↗</a>
+              {sequence.removal.event.txHash && <a href={"https://solscan.io/tx/" + encodeURIComponent(sequence.removal.event.txHash)} target="_blank" rel="noreferrer">Removal tx ↗</a>}
+              {sequence.addition.event.txHash && <a href={"https://solscan.io/tx/" + encodeURIComponent(sequence.addition.event.txHash)} target="_blank" rel="noreferrer">Addition tx ↗</a>}
+            </div>
+            <p className="guided-result-footnote">The same transaction-sender address appears on both records within {sequence.elapsedMinutes} minutes. This does not prove beneficial ownership or that the same funds moved between pools.</p>
+          </div>
+        ) : nextPattern ? (
+          <div className="guided-whale-sequence">
+            <span className="radar-severity severity-neutral">No remove → add sequence found</span>
+            <p className="guided-result-explanation">The next-best cross-pool observation is one transaction sender appearing in {nextPattern.pools.length} pools across {nextPattern.eventCount} sampled events. This is related sender activity only; it is not evidence of a liquidity reallocation.</p>
+            <div className="guided-radar-row-actions"><a href={"https://solscan.io/account/" + encodeURIComponent(nextPattern.sender)} target="_blank" rel="noreferrer">Sender {shortAddress(nextPattern.sender)} ↗</a>{nextPattern.pools.map((pool) => <button type="button" key={pool.address} onClick={() => onOpenPool(pool)}>{pool.pair}</button>)}</div>
+            <div className="guided-result-list">{nextEvents.map((row) => <div className="guided-result-row" key={row.pool.address + "-" + row.id}><span>{row.event.kind === "remove" ? "−" : "+"}</span><div><strong>{row.event.kind.toUpperCase()} · {row.pool.pair}</strong><small>{formatEventTime(row.event.timestamp)}</small></div><b>{formatUsd(row.event.volumeUsd)}</b>{row.event.txHash ? <a href={"https://solscan.io/tx/" + encodeURIComponent(row.event.txHash)} target="_blank" rel="noreferrer">Solscan ↗</a> : <small>Transaction unavailable</small>}</div>)}</div>
+          </div>
+        ) : (
+          <EmptyState title="No same-sender cross-pool pattern found" description="This scan returned neither a remove-then-add sequence nor a sender observed across multiple pools. The result is unavailable for this sample; no pattern is inferred." icon={Waves} action="Run scan again" onAction={onRunScan}/>
+        )}
+        <p className="guided-result-footnote">“Whale” is a scenario label, not a wallet-size classification. A transaction sender may be a router or intermediary, not the beneficial LP owner.</p>
+      </article>
+    );
+  }
+
+  return null;
+}
+
 function readRestoredScan() {
   try {
     if (typeof window === "undefined") return null;
@@ -101,6 +183,9 @@ function readRestoredScan() {
 }
 
 function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history, storageAvailable, onClearHistory, onSaveResearch, onViewSaved }) {
+  const location = useLocation();
+  const activePreset = new URLSearchParams(location.search).get("preset");
+  const autoRunPresetRef = useRef("");
   const [restoredScan, setRestoredScan] = useState(() => readRestoredScan());
   const [scanData, setScanData] = useState(() => restoredScan?.scanData || null);
   const [saveState,setSaveState]=useState("idle");
@@ -157,7 +242,11 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history,
       const discovery = await discoverSupportedLiquidityPools({ signal: controller.signal });
       if (controller.signal.aborted) return;
       if (!discovery.pools.length && discovery.failedPages.length) {
-        throw new Error(discovery.failedPages[0].message);
+        const failure = discovery.failedPages[0];
+        const discoveryError = new Error(failure.message);
+        discoveryError.code = failure.code;
+        discoveryError.retryAfter = failure.retryAfter;
+        throw discoveryError;
       }
       const result = await scanSupportedPoolLiquidityEvents(discovery.pools, {
         signal: controller.signal
@@ -178,7 +267,8 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history,
       if (scanError?.name !== "AbortError" && !controller.signal.aborted) {
         setError({
           code: scanError?.code || "LIQUIDITY_RADAR_SCAN_FAILED",
-          message: scanError?.message || "The liquidity scan could not be completed."
+          message: scanError?.message || "The liquidity scan could not be completed.",
+          retryAfter: scanError?.retryAfter || null
         });
         setStatus("error");
       }
@@ -186,6 +276,14 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history,
       if (controllerRef.current === controller) controllerRef.current = null;
     }
   };
+
+
+  useEffect(() => {
+    if ((activePreset !== "drain" && activePreset !== "whale") || status !== "idle") return;
+    if (autoRunPresetRef.current === activePreset) return;
+    autoRunPresetRef.current = activePreset;
+    runScan();
+  }, [activePreset, status]);
 
   const formatEventTime = (timestamp) => timestamp
     ? new Date(timestamp).toLocaleString([], {
@@ -220,7 +318,13 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history,
       ? "Analyst plan access is required"
       : error?.code === "PROVIDER_AUTH_FAILED"
         ? "CoinGecko rejected the configured API key"
-        : "Liquidity scan could not be completed";
+        : ["PROVIDER_RATE_LIMITED", "CLIENT_RATE_LIMITED", "SCAN_BUDGET_EXCEEDED"].includes(error?.code)
+          ? "Liquidity-event request limit reached"
+          : error?.code === "PROVIDER_UNAVAILABLE"
+            ? "A liquidity data provider is temporarily unavailable"
+            : error?.code === "INVALID_PROVIDER_RESPONSE"
+              ? "A liquidity data provider returned an invalid response"
+              : "Liquidity scan could not be completed";
 
   return (
     <div className="page-content liquidity-radar-page">
@@ -285,7 +389,10 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history,
         <article className="dashboard-panel">
           <EmptyState
             title={errorTitle}
-            description={error?.message || "The provider did not return usable liquidity-event data."}
+            description={[
+              error?.message || "The provider did not return usable liquidity-event data.",
+              error?.retryAfter ? "Retry after " + error.retryAfter + "." : ""
+            ].filter(Boolean).join(" ")}
             action="Try scan again"
             onAction={runScan}
             icon={WarningCircle}
@@ -307,8 +414,14 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history,
           {intelligence.failedPoolCount > 0 && (
             <p className="inline-error" role="status">
               {intelligence.failedPoolCount} pool request(s) failed. Successful pool results remain visible; inspect the per-pool status below.
+              {" "}{scanData.scans.find((scan) => scan.status === "error")?.error?.message || ""}
+              {scanData.scans.find((scan) => scan.status === "error")?.error?.retryAfter
+                ? " Retry after " + scanData.scans.find((scan) => scan.status === "error").error.retryAfter + "."
+                : ""}
             </p>
           )}
+
+          {activePreset && <GuidedRadarPreset preset={activePreset} intelligence={intelligence} onOpenPool={onOpenPool} formatEventTime={formatEventTime} onRunScan={runScan} />}
 
           <div className="radar-metric-grid">
             <article className="radar-metric-card">
@@ -479,19 +592,31 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history,
             <PanelHeading title="Scan coverage and limitations" subtitle="The evidence behind this scan, including what was not available." />
             {scanData.discovery && (
               <div className="radar-discovery-summary">
-                <span>{scanData.discovery.pagesScanned} DEX pages checked</span>
+                <span>{scanData.discovery.pagesChecked ?? scanData.discovery.pagesScanned} DEX pages checked</span>
                 <span>{scanData.discovery.candidatePoolCount} supported pool candidates discovered</span>
                 <span>{scanData.discovery.anomalousPoolCount} anomalous records excluded</span>
                 <span>{scanData.discovery.stalePageCount} cached/stale pages</span>
                 {scanData.discovery.failedPages.length > 0 && <span className="radar-excluded-note">{scanData.discovery.failedPages.length} discovery page(s) failed</span>}
+                {scanData.discovery.unattemptedPages > 0 && <span className="radar-excluded-note">{scanData.discovery.unattemptedPages} remaining DEX page(s) were not attempted after provider failures or rate limits</span>}
               </div>
+            )}
+            {scanData.discovery?.fallbackPages?.length > 0 && (
+              <ul className="radar-fallback-pages" aria-label="Discovery fallback pages">
+                {scanData.discovery.fallbackPages.map((page) => (
+                  <li key={page.dexId + "-" + page.page}>
+                    {page.dexId} · page {page.page} used {page.sort} after the primary ordering failed.
+                  </li>
+                ))}
+              </ul>
             )}
             {scanData.discovery?.failedPages?.length > 0 && (
               <ul className="radar-failed-pages" role="status">
                 {scanData.discovery.failedPages.map((failedPage) => (
                   <li key={failedPage.dexId + "-" + failedPage.page}>
                     {failedPage.dexId} · page {failedPage.page} failed: {failedPage.message}
-                    {" "}Later pages were still checked where possible, so this does not end the scan.
+                    {" "}{failedPage.rateLimited
+                      ? "Discovery for this DEX was paused to respect the provider's retry window."
+                      : "The next page was attempted where possible; two consecutive failures stop that DEX."}
                   </li>
                 ))}
               </ul>

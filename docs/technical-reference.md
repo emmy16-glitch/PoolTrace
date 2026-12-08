@@ -1,202 +1,259 @@
-# Archived technical README
+# PoolTrace technical reference
 
-> This is the detailed README preserved from the 8 December 2026 submission-readiness pass. For the current project pitch, live links, development commands and submission checklist, use the repository root `README.md`. Production status must be verified with `npm run smoke:provider`; historical status notes below are not a live health check.
+**Last updated:** 8 December 2026  
+**Repository:** https://github.com/emmy16-glitch/PoolTrace  
+**Production:** https://pooltrace.vercel.app
 
-# PoolTrace
+This document describes the current implementation. For the product overview and a first-time user explanation, start with the repository root README.
 
-PoolTrace is a Solana DEX liquidity intelligence dashboard built around live market data and provider-reported pool activity.
+## 1. Product boundary
 
-## Long Tail hackathon build — Liquidity Radar
+PoolTrace is a read-only Solana DEX liquidity-intelligence application. It discovers pools, evaluates the quality of provider-reported pool records, investigates supported liquidity add/remove events, and links those records to Solana transaction evidence.
 
-**Track target:** Trading & Financial Markets.
+It does not connect wallets, request signatures, submit transactions, execute swaps, manage positions, or custody assets. It has no user account system or server-side database for watchlists and research reports.
 
-PoolTrace's separately scoped hackathon feature is **Liquidity Radar**, a cross-pool intelligence workspace built during the 1–15 December 2026 Long Tail build window. It extends the existing pool explorer with a new, evidence-first workflow rather than a visual reskin:
+## 2. Application architecture
 
-- Scans up to 10 of the highest-reported-TVL supported Solana pools in the currently loaded dataset.
-- Uses the CoinGecko Onchain API liquidity-events endpoint to retrieve up to 50 recent add/remove events per selected pool, with two requests in flight at a time.
-- Calculates sample add/remove event totals and shows how much of the returned event sample falls within the last 24 hours.
-- Flags large removal observations only when both the event's USD value and its ratio to current reported pool TVL cross explicit thresholds.
-- Detects a possible cross-pool sequence when the same provider-reported transaction sender removes liquidity from one pool and later adds liquidity to another within six hours.
-- Links each event and sender to Solscan so a user can inspect the underlying Solana transaction and address.
-- Shows scan coverage, failed pools, empty results, and whether older event pages remain.
+~~~text
+Browser (React + Vite + React Router)
+  ├─ Landing page and workspace navigation
+  ├─ Pool discovery, overview, DEX, trades and signals
+  ├─ Liquidity Radar, stress lab, history and LP planner
+  └─ Browser-local watchlist, history and saved reports
+       │
+       ├─ /api/gecko/* ── Vercel rewrite ── api/gecko-proxy.js
+       │                                      └─ GeckoTerminal API v2
+       │
+       ├─ /api/solana/pools/:address/liquidity-events
+       │                                      └─ CoinGecko Pro Onchain API
+       │
+       └─ /api/solana/verify ──────────────── Solana mainnet JSON-RPC
 
-**Important interpretation limits:** CoinGecko currently supports this liquidity-events endpoint on Solana for PumpSwap and Meteora DAMM v2, with event history beginning in May 2026. The scan reads only the latest page per pool. Event value divided by current reported TVL is a comparison, not historical TVL at the event block. A transaction sender may be a router or intermediary; a matching sender is not proof of common LP ownership or direct movement of the same funds. PoolTrace does not label these observations as exploits, audits, or trade instructions.
+External evidence links ───────────────────── Solscan
+~~~
 
-This is the new, separately identifiable hackathon feature. The existing PoolTrace pages are supporting product infrastructure. No API key is committed to the repository; CoinGecko credentials remain server-side.
+The frontend is a Vite/React single-page application using React Router 7.18.7 for client-side navigation. Vercel rewrites /app, /app/, nested /app/* paths and their trailing-slash variants to index.html so BrowserRouter deep links and refreshes work. The /api/gecko/:path* rewrite forwards only approved market-data paths to the GeckoTerminal proxy; it does not expose a general-purpose URL fetcher.
 
-### Submission checklist
+## 3. Route and navigation map
 
-- [ ] Public GitHub repository
-- [ ] Claim the complimentary CoinGecko Analyst key by 12 December 2026, 23:59 UTC
-- [ ] Public live demo with the server-side CoinGecko Analyst+ key configured
-- [ ] End-to-end live scan using real provider records
-- [ ] Demo video of no more than three minutes
-- [ ] README attribution and clear explanation of CoinGecko API usage
-- [ ] Add two to four screenshots or GIFs captured from real provider data, not test fixtures
-- [ ] Clear explanation of meaningful Solana integration
-- [ ] Submission completed on Superteam Earn before 15 December 2026, 23:59 UTC
+| Path | Page | Navigation group |
+|---|---|---|
+| / | Public landing page | Public |
+| /app | Overview | Workspace |
+| /app/explorer | Pool Explorer | Explore |
+| /app/dex | DEX Overview | Explore |
+| /app/trades | Trade Activity | Explore |
+| /app/liquidity-events | Liquidity Events | Intelligence |
+| /app/radar | Liquidity Radar | Intelligence |
+| /app/signals | Market Signals | Intelligence |
+| /app/watchlist | Watchlist | Saved |
+| /app/settings | Settings | Saved |
+| /app/pools/:address | Pool Detail | Explore |
 
+Trailing slashes are normalized when the workspace resolves a route. Unknown /app paths return to Overview. Pool Detail is opened from a validated pool address.
 
-## What currently works
+The desktop drawer groups all nine workspace destinations into Workspace, Explore, Intelligence and Saved. The mobile quick navigation exposes Home, Explore, Activity and Saved; the drawer retains the full route list. The active destination is exposed with aria-current="page". The Liquidity Radar route contains four in-page sections: Activity, Stress test, History and LP planner.
 
-- Live Solana top-pool discovery and pool search through GeckoTerminal API v2
-- Pool filters for DEX, minimum liquidity, and minimum 24-hour volume
-- Current pool liquidity, 24-hour volume, base-token price, price change, age, and transaction counts when supplied by the provider
-- Pool-specific historical price and volume charts from real OHLCV candles
-- Pool-specific recent trade feed with wallet addresses and Solscan transaction links
-- Provider-reported liquidity additions and removals for supported PumpSwap and Meteora DAMM v2 pools through CoinGecko API
-- Cross-pool Liquidity Radar scanning up to 10 supported pools and up to 50 recent events per pool
-- Downloadable CSV evidence report with pool, event, sender, timestamp, TVL comparison, and Solscan references
-- Large-removal observations and possible same-sender remove-then-add sequences with Solscan evidence links
-- Event filters by add/remove type and minimum USD value
-- Cursor-based liquidity-event pagination
-- DEX liquidity and volume summaries calculated from the pools currently returned by the API
-- Browser-persisted watchlist addresses, refreshed from the provider
-- Transparent market signals calculated from explicit thresholds on provider-reported metrics
-- Manual refresh and optional 60-second refresh of the top-pool list
+## 4. Client-side modules
 
-## Data integrity rules
+| File | Responsibility |
+|---|---|
+| src/App.jsx | BrowserRouter, public landing page, landing navigation and live market preview |
+| src/Dashboard.jsx | Workspace shell, route matching, grouped navigation, Overview and Pool Detail |
+| src/SecondaryPages.jsx | DEX Overview, Trade Activity, Market Signals and Settings |
+| src/LiquidityRadarPage.jsx | Discovery scan, event sample, observations, evidence export and Radar tabs |
+| src/GuidedPresets.jsx | Four guided investigations |
+| src/PoolExitEstimator.jsx | Hypothetical pool exit estimate UI |
+| src/services/geckoTerminal.js | Browser-side GeckoTerminal client, parsing, caching and formatting |
+| src/services/poolQuality.js | Pool anomaly rules and rankable-pool selection |
+| src/services/marketSignals.js | Transparent threshold-based observations and trade summaries |
+| src/services/liquidityIntelligence.js | Supported-pool discovery, Radar scan and cross-pool sender pattern detection |
+| src/services/liquidityHistory.js | Browser-local pool snapshots, history alerts and LP scenario calculation |
+| src/services/savedResearch.js | Browser-local Radar receipt storage and validation |
+| src/services/liquidityStress.js | Exit/stress calculations, receipt construction and SHA-256 digest |
+| src/services/solanaVerification.js | Browser client for the read-only Solana verification route |
 
-- The production frontend contains no sample market figures or fabricated pool, trade, event, or alert records.
-- Missing provider fields display as unavailable; they are not silently converted to zero.
-- Totals and DEX shares are explicitly scoped to the pools returned by the current API response. They are not presented as total Solana-wide TVL.
-- Net buy volume is labelled as trading flow, not liquidity-provider flow.
-- Liquidity-event support is currently limited to Solana PumpSwap and Meteora DAMM v2 pools. Other DEXes are shown as unsupported; swap transactions are never relabelled as LP add/remove events.
-- CoinGecko liquidity-event history is available from May 2026 onward.
-- Liquidity event amounts are positive token quantities; the event `kind` field determines whether liquidity was added or removed.
-- Beneficial LP identity, wallet clustering, and common LP ownership are not inferred. Liquidity Radar reports same transaction-sender patterns only; it does not prove that the same LP or funds moved between pools.
-- AI insights, exploit detection, and automated security scores are not shown because no validated model or security-audit source is integrated.
-- Market signals are threshold-based observations, not security audits or exploit detections.
-- Historical TVL snapshots are not currently available in PoolTrace.
+## 5. Provider API routes
 
-## Data providers
+### GeckoTerminal proxy
 
-### GeckoTerminal public API v2
+Browser requests use /api/gecko/... . Vercel rewrites that prefix to api/gecko-proxy.js.
 
-- Base URL: https://api.geckoterminal.com/api/v2
-- Network: `solana`
-- Used for pool discovery, pool search, pool metrics, OHLCV history, and recent swaps.
-- Provider documentation: https://api.geckoterminal.com/docs/index.html
+The proxy supports a constrained set of Solana endpoints for pool search, DEX listing, DEX pool pages, pool lists, multi-pool details, individual pool details, recent trades and OHLCV candles. It validates path segments, Solana addresses, page numbers, DEX identifiers, timeframes and query options before constructing the upstream URL.
 
-The public endpoint is rate limited. The dashboard caches responses in memory and only automatically refreshes the top-pool list once per minute. Search and detail requests are user initiated.
+Operational controls in the function:
 
-### CoinGecko Pro on-chain API
+- Best-effort in-memory client budget: 120 requests per source IP per minute per function instance.
+- In-memory response cache: 90 seconds, with shared cache headers of 120 seconds and stale-while-revalidate.
+- In-flight request coalescing for identical upstream URLs.
+- Bounded cache and client-bucket maps.
+- Explicit provider errors for rate limits, upstream outages and invalid responses.
 
-- Base URL: https://pro-api.coingecko.com/api/v3
-- Liquidity-events endpoint: `/onchain/networks/solana/pools/{pool_address}/liquidity_events`
-- Requires a CoinGecko Analyst plan or higher.
-- Current Solana DEX coverage: PumpSwap and Meteora DAMM v2.
-- Event history begins in May 2026.
-- Supports add/remove filters, minimum USD value, and cursor pagination.
+The in-memory request budget is not a globally coordinated quota. Provider and edge-level limits remain authoritative.
 
-The API key is read only by the serverless route from `COINGECKO_API_KEY`. It is never bundled into the browser. Configure it in Vercel Project Settings → Environment Variables for the environments where the API route will run. The `.env.example` file documents the variable name; do not commit a real key. The paid liquidity-event route is protected by a Vercel Firewall rule (30 GET requests per source IP per 60 seconds), an additional server-side distinct-pool scan budget (20 pools per client per five minutes), request coalescing, and a five-minute shared response cache.
+### CoinGecko liquidity events
 
+Route: GET /api/solana/pools/:address/liquidity-events
 
-## How CoinGecko API is used
+The serverless handler reads COINGECKO_API_KEY from the server environment. It detects a Pro or Demo key unless COINGECKO_API_PLAN is explicitly set to auto, paid or demo. The Analyst+ Onchain liquidity-events endpoint requires an eligible paid plan; a Demo key cannot be treated as equivalent access.
 
-CoinGecko data is part of the product workflow, not a decorative price feed:
+Operational controls:
 
-- GeckoTerminal API v2 supplies the live Solana pool universe, pool metrics, OHLCV history, and recent swap records used by Overview, Pool Explorer, DEX Overview, Pool Detail, and Trade Activity.
-- CoinGecko Onchain API supplies the add/remove liquidity-event records used by Liquidity Events and the new cross-pool Liquidity Radar.
-- Liquidity Radar uses event direction, USD event value, timestamp, transaction sender, transaction hash, and pool address to create transparent monitoring observations and a reviewable evidence timeline.
-- Protected Analyst+ requests pass through Vercel serverless functions. API keys are server-side only and are never exposed in browser bundles or committed to Git.
-- The required attribution appears as **“Built with CoinGecko API”** on the landing page and in the workspace header, with both links pointing to the [official CoinGecko API documentation](https://docs.coingecko.com/reference/introduction).
+- 30 requests per source IP per minute per function instance.
+- A best-effort distinct-pool scan budget of 20 pool addresses per client per five minutes per function instance.
+- A five-minute event response cache and in-flight request coalescing.
+- A 30-minute API-plan detection cache.
+- Upstream timeout and explicit error mapping for missing configuration, invalid credentials, plan restrictions, rate limits, unsupported pools and malformed responses.
 
-## How Solana is used
+The per-instance in-memory budgets are not global quotas. The endpoint returns provider attribution and cache/fetch metadata in response headers.
 
-PoolTrace is built around actual Solana DEX pools and Solana transaction references:
+### Solana evidence verification
 
-- The active network is Solana (network ID: solana) and all pool/token addresses in the live workspace are Solana addresses returned by the data provider.
-- Liquidity-event and swap records refer to Solana transactions and transaction-sender addresses.
-- Event and sender links open the corresponding transaction/address views in Solscan so a user can independently inspect the on-chain evidence.
-- The read-only `/api/solana/verify` route can independently query a pool account or transaction signature through Solana mainnet JSON-RPC, returning account owner/slot or transaction status/slot evidence.
-- An optional server-side `SOLANA_RPC_URL` can point to a dedicated HTTPS Solana mainnet RPC provider; if unset, the route uses the public Solana mainnet endpoint.
-- Liquidity Radar correlates provider-reported event records across supported Solana pools; it does not claim beneficial wallet ownership or prove that funds moved directly between pools.
-- The current product is read-only. It does not request wallet signatures, submit transactions, or custody user assets.
+Route: GET /api/solana/verify?pool=ADDRESS&signature=SIGNATURE
 
+The route accepts a valid Solana pool address, transaction signature, or both. It uses the configured SOLANA_RPC_URL when present; otherwise it uses the public Solana mainnet JSON-RPC endpoint. The endpoint must be HTTPS and must not contain embedded credentials.
 
-## Product interface
+The handler requests getAccountInfo for a pool and/or getTransaction for a signature. It reports account existence, owner, lamports, executable flag, slot and transaction status when returned by the RPC. This is an RPC observation at the reported commitment, not an audit of a DEX program or proof of beneficial ownership.
 
-PoolTrace uses a shared visual system across its public landing page and analytics workspace:
+Operational controls:
 
-- Consistent dark navy surfaces, violet/cyan accent colours, typography, spacing, borders, focus states and button treatments.
-- Workspace navigation grouped into Workspace, Explore, Intelligence and Saved.
-- Landing page positioning and product explanation organised around Discover, Monitor and Verify.
-- Responsive metric cards, charts, filters, event records and pool comparison cards for desktop and mobile.
-- Mobile pool comparison actions remain visible without requiring horizontal scrolling.
-- Keyboard skip links and visible focus states support more accessible navigation.
-- Provider attribution is visible in the landing page and workspace header.
+- 20 requests per source IP per minute per function instance.
+- 60-second in-memory response cache.
+- In-flight request coalescing and an eight-second upstream timeout.
+- Explicit errors for invalid evidence, rate limits, timeouts and RPC outages.
 
-The interface is designed to explain the source and limitations of its data. It does not imply that provider-reported activity is a security verdict or a recommendation to trade.
+## 6. Data-quality model
 
-## Stack
+Pool quality is assessed before headline ranking and market-signal calculations. The current rules include:
 
-- React 18 and Vite 6
-- Vercel Node.js serverless API route for protected CoinGecko Pro requests
-- Recharts
-- Phosphor Icons
+- Non-ASCII token symbols and common confusable characters.
+- Identical displayed symbols or identical token mint addresses on both sides.
+- Negative reported price, liquidity or volume.
+- Zero reported liquidity and zero base-token price.
+- Very low reported liquidity below $1,000.
+- Disproportionate 24-hour volume relative to current reported TVL.
+- Extreme reported price changes above 10,000%.
 
-## Run locally
+The material-volume threshold is $100,000. Turnover at or above 50 times current reported TVL is unusual; at or above 1,000 times is extreme. High-severity records are not rankable. Medium warnings remain visible and do not automatically imply fraud or manipulation.
 
-1. Install Node.js 20 or newer.
-2. Run `npm install`.
-3. Run `npm run dev` for the Vite frontend.
-4. To test the serverless API route locally, use the Vercel development runtime (`npx vercel dev`) with `COINGECKO_API_KEY` set in your local environment.
+A missing metric is not a zero. Coverage counts show how many records supplied each field. All aggregate values and DEX shares are scoped to the loaded provider response, not the entire Solana network.
 
-## Build and checks
+## 7. Liquidity Radar
 
-- `npm run build` creates the production build in `dist`.
-- `npm run test:api` tests the serverless route, input validation, provider errors, and DEX mapping using test-only fixtures.
-- `npm run test:responsive` runs desktop, tablet, and mobile UI checks. Browser API fixtures are isolated to the test runner and are not bundled into production.
-- `npm test` runs the API and responsive test suites.
+Current scan limits are defined in src/services/liquidityIntelligence.js:
 
+| Limit | Value |
+|---|---:|
+| Supported DEX identifiers | pumpswap, meteora-damm-v2 |
+| Discovery pages per DEX | Up to 5 |
+| Rankable pools selected | Up to 10 |
+| Events requested per pool | Up to 50 |
+| Concurrent event requests | 2 |
+| Large-removal observation | At least $10,000 and 5% of current reported TVL |
+| Higher-severity removal observation | At least $25,000 and 10% of current reported TVL |
+| Same-sender sequence window | 6 hours |
 
-## Reliability and market research hardening
+Discovery first tries 24-hour volume ordering. A transient page failure can trigger a transaction-count ordering fallback. Provider rate-limit responses are respected; the scan records failed and unattempted pages instead of claiming full coverage.
 
-- GeckoTerminal requests retry transient network, rate-limit, and server errors with bounded backoff.
-- A bounded in-memory cache keeps recently successful responses available for up to five minutes during provider outages; the interface labels stale data rather than presenting it as live.
-- Automatic refresh pauses while the browser tab is hidden and does not start overlapping refreshes.
-- The Overview includes field-by-field data coverage and cache freshness for the loaded pool set.
-- Market Signals include explicit evidence and trigger rules for price movement, volume-to-reported-liquidity turnover, net trading flow, and transaction-count skew. Transaction-count skew is not described as trade-size or volume imbalance.
-- CoinGecko key type is detected server-side. Demo and paid keys use their matching API hosts and headers; the Analyst+ liquidity-events endpoint returns a clear upgrade message when a Demo key is detected.
-- These improvements do not add fabricated market data, wallet clustering, historical TVL, or automated security scores.
+A possible cross-pool reallocation pattern requires a provider-reported sender to remove liquidity from one pool and later add liquidity to another within the configured time window. This is an address-pattern observation only. A sender can be a router or intermediary; it does not establish common beneficial ownership or movement of the same funds.
 
+Large-removal ratios compare the event value with current reported TVL. They are not historical TVL measurements at the event block. A scan reads a bounded recent event sample and is not a complete event ledger.
 
-Freshness policy: stale fallback is limited to the top-pool list, search results and saved-pool lookups, where the interface explicitly labels cached data. Pool detail, OHLCV and trade requests fail visibly rather than showing cached records as if they were current.
+## 8. Models and derived values
 
+### Pool exit estimate
 
-## Expanded pool research workflow
+The pool list supplies aggregate TVL, not both current token reserves. The estimator therefore assumes a balanced pool:
 
-- Pool Explorer can request additional GeckoTerminal result pages, up to ten pages per session. Repeated pool addresses are discarded, and pagination stops when the provider returns no new records.
-- Cross-pool comparison supports up to three selected pools and compares only provider-reported fields: liquidity, 24H volume, volume-to-reported-TVL ratio, base-token price, price change, net trading flow, transactions, market cap, FDV, and pool age.
-- Liquidity concentration reports the largest-pool share, top-five share, and HHI across the currently loaded pool result set only. It is not a Solana-wide concentration estimate or a safety score.
-- Trade Activity summarizes the returned trade sample, separates buy and sell records, shows volume coverage, and supports side and size filters plus newest/largest sorting. Sample totals are not represented as complete market totals.
-- Vercel rewrites /app and nested /app/* requests to /index.html for BrowserRouter refresh support. API routes remain outside these rewrite patterns.
-- Vercel has a sensitive COINGECKO_API_KEY configured for Production and a branch-scoped Preview environment; the key is read only by the serverless route and is never exposed to the browser. The route auto-detects Demo versus Pro credentials, and liquidity events require Analyst or higher.
+- Assumed quote-side reserve = reported TVL ÷ 2.
+- Modeled impact = order USD ÷ (assumed quote-side reserve + order USD).
+- Modeled quote output = reserve × order USD ÷ (reserve + order USD).
 
-The Liquidity Radar, provider safeguards, responsive UI and accessibility changes were merged into main on 5 December 2026 and deployed to the Production Vercel project. The production deployment is marked READY at https://pooltrace.vercel.app. The repository's automated build, API tests and responsive UI checks passed for the merge commit. A live successful CoinGecko liquidity-events request was not asserted in this archived document. Run `npm run smoke:provider` against the current production alias for a fresh check.
+The model excludes routing, fees, concentrated liquidity, dynamic fees and imbalanced reserves. It is not an executable quote or a trade simulation.
 
-## Liquidity stress lab and reproducible receipts (integration upgrade)
+### Liquidity stress lab
 
-- Radar now models hypothetical proportional liquidity withdrawal and order size from a rankable provider pool snapshot. The balanced constant-product proxy uses half of reported TVL as each side's USD reserve; modeled average execution impact is order/(reserve+order). This excludes fees, routing, dynamic and concentrated liquidity, and is not a live quote or risk verdict.
-- The lab labels snapshot freshness and refuses invalid/missing liquidity or scenario inputs. No new provider calls or wallet privileges are needed.
-- A successful Radar scan can be exported as a JSON evidence receipt containing coverage, source, timestamp, transaction references and SHA-256 of the exact UTF-8 payloadJson string. Recompute the digest against an independently trusted hash to detect changes. This is not a signature, on-chain timestamp or proof of source accuracy.
-- New unit and responsive checks cover scenario calculations, input rejection, evidence hashing and export.
+The stress lab applies a hypothetical proportional withdrawal to the same balanced reserve proxy, then compares baseline and stressed modeled impact for a user-entered order size. It is a scenario tool, not a risk score or forecast.
 
-## Historical monitoring and LP planning (integration upgrade)
+### LP planner
 
-- The GeckoTerminal catch-all is replaced with an explicit `/api/gecko-proxy` function and a narrow `/api/gecko/:path*` rewrite, retaining the same upstream allowlist, validation, budgets and caching. Existing browser API URLs stay unchanged. The protected CoinGecko events route is unchanged.
-- The browser preserves the proxy's original `X-Data-Fetched-At` instead of assigning a new timestamp on cached replies. The local history records only fresh, timestamped, rankable top-pool observations while the workspace is open. Limits: 40 pools per response, five-minute minimum interval per pool, 2,400 records, 30 days. This is not a continuous data service, historical backfill or complete Solana history. TVL changes may reflect price changes rather than LP actions. Alert threshold crossings are computed from retained observations, not push notifications.
-- LP planner compares an idealized balanced full-range constant-product LP with holding both assets, using relative price change and user-entered fees. It does not quote protocol-specific positions or predict fees or returns.
+The LP planner compares an idealized balanced full-range constant-product LP with holding both assets, using relative price change and optional user-entered fees. It does not model a specific Meteora or other protocol position, actual fee generation or future returns.
 
-## Design system — Graphite & Mint
+### Market Signals
 
-The integration redesign uses shared semantic tokens, restrained typography, a real provider-backed landing preview, clear tool links, task-based research cards, grouped workspace navigation and a scan-first Radar with in-page jumps. Charts, tables, filters, forms and states retain the existing data contracts. Motion is brief and respects reduced-motion preferences. Existing Phosphor icons are retained; no third-party gallery assets or fonts are copied. Design inspiration references: curated.design, landing.love, saaspo.com, navbar.gallery, cta.gallery, appmotion.design, mobbin.com, rebrand.gallery, hugeicons.com, component.gallery, awwwards.com, land-book.com, refero.design, onepagelove.com, lapa.ninja, siteinspire.com, dribbble.com, behance.net, httpster.net, recent.design, footer.design.
+Market Signals are deterministic observations based on explicit provider-metric thresholds and data coverage. They are not AI predictions, security audits, exploit detection or trading instructions.
 
-## Mobile-first navigation and progressive disclosure
+## 9. Browser-local state
 
-Restores the original navy/violet/cyan brand. Landing opens Explore first. Mobile navigation exposes Home, Explore, Activity and Saved; all existing routes remain in the drawer. Explore prioritizes pool identity, reported TVL and 24h price change on mobile, with extra fields available in pool detail. Filters and concentration/coverage are expandable. Pool detail separates independent verification into its own tab. Radar uses Activity, Stress test, History and LP planner tabs; switching tabs preserves active scan and form state. Existing data, provider security and read-only architecture are unchanged. No external animation or icon dependencies added.
+There is no account-backed storage service. The following data stays in the current browser profile:
 
-Mobile layout collision fix: pool identity, TVL, price change and action controls occupy explicit non-overlapping grid areas; legacy absolute-positioned action rules are neutralized. Token badges remain within a reserved 36px avatar column. Icon glyphs are 17px with 44px hit targets. Responsive tests now assert row-level geometry across mobile widths and flagged fixtures, not only document width.
+- Watchlist: up to 20 validated pool addresses.
+- History: fresh snapshots for up to 40 rankable pools, at least five minutes apart per pool, up to 2,400 records from the previous 30 days. Sampling occurs only while the workspace is open; there is no server-side backfill or continuous monitoring.
+- Saved research: up to 12 validated JSON Radar receipts, with a 300 KB payload limit per report.
+- Automatic refresh preference.
 
-Investigation-first Home: direct actions to Explore, Radar, flagged data and Saved; advanced market summary is collapsed. Flagged pool cards and volume bars open pool details. Completed Radar scans can be explicitly saved locally (up to 12 reports, no silent eviction), reopened and exported with their original evidence digest. The watchlist gives immediate persistence-aware feedback. Local reports are device/browser-specific, not cloud accounts or new live data.
+Clearing browser storage or switching browsers/devices removes access to these local records. Export important research before clearing site data.
+
+## 10. Evidence receipts
+
+A successful scan can be saved and exported as a JSON receipt using schema pooltrace.radar-receipt.v1. The receipt includes source names, completion time, coverage, pool metadata, event fields and explicit interpretation limits.
+
+The SHA-256 digest is computed over the exact UTF-8 JSON payload. It can help detect later content changes when the digest is independently retained. It is not a digital signature, trusted timestamp, provider attestation or proof that the source data is accurate.
+
+CSV evidence exports include source attribution, pool/event metadata, sender, transaction hash and Solscan references. CSV escaping is covered by automated tests.
+
+## 11. Environment configuration
+
+| Variable | Required | Purpose |
+|---|---|---|
+| COINGECKO_API_KEY | For live liquidity events | Server-only CoinGecko API key |
+| COINGECKO_API_PLAN | Optional | auto, paid or demo; default is auto |
+| SOLANA_RPC_URL | Optional | HTTPS Solana mainnet JSON-RPC endpoint; public mainnet endpoint is the fallback |
+
+Never prefix the CoinGecko secret with VITE_, expose it in client code, or commit a real value. The repository .env.example contains names and safe empty placeholders only.
+
+## 12. Local development and verification
+
+Requirements: Node.js 26.
+
+~~~bash
+npm ci
+npm audit --audit-level=high
+npm run dev
+~~~
+
+Use npx vercel dev when testing Vercel serverless routes locally. Set the required server-only environment variables in the local shell; do not add real secrets to .env.example.
+
+Automated checks:
+
+~~~bash
+npm audit --audit-level=high
+npm run build
+npm run test:api
+npm run test:responsive
+npm run smoke:provider
+~~~
+
+The API test suite uses isolated fixtures. The Playwright responsive suite covers desktop 1536×1024 and 1280×800, tablet 768×1024, and mobile 430×932, 390×844, 360×800 and 320×740. It exercises workspace navigation, direct route loading, trailing-slash paths, mobile drawer close behaviour, page overflow, core page states and browser runtime errors.
+
+The provider smoke test targets the public production alias by default. It checks the landing page, Overview and Radar deep links with and without trailing slashes, then makes a small number of real provider requests. Do not run it repeatedly in a short period.
+
+## 13. Preview and production verification
+
+Production provider smoke passed on 8 December 2026: landing and Radar paths, 20 PumpSwap pools, 20 Meteora DAMM v2 pools, a CoinGecko liquidity-event response and Solana mainnet pool-account verification. [Successful production smoke run](https://github.com/emmy16-glitch/PoolTrace/actions/runs/48024245752).
+
+The protected Preview branch was checked through authenticated Vercel access on 8 December 2026. Landing and Radar deep links returned HTTP 200; both supported DEX feeds returned 20 pools; sampled CoinGecko liquidity-event requests returned records; and Solana mainnet RPC confirmed the sampled pool account.
+
+Vercel Authentication protects Preview deployments. An anonymous GitHub Actions runner receives an authentication redirect rather than the application, so the protected Preview provider check is performed with authenticated Vercel access. The public production smoke workflow remains the anonymous CI provider check. Do not disable Preview protection to make a CI check pass.
+
+## 14. Known limitations
+
+- The supported liquidity-event scan covers PumpSwap and Meteora DAMM v2 only.
+- Discovery and event requests are bounded and can be rate-limited by upstream providers.
+- Provider event records are not a complete on-chain LP event index.
+- Current TVL is not historical TVL at an event block.
+- Sender matches do not prove LP identity or direct movement of funds.
+- The estimator and stress lab use a balanced reserve proxy, not live route quotes.
+- History, watchlist and saved reports are browser-local.
+- Market Signals are threshold-based observations, not security or investment advice.
+- Physical-device testing, fresh submission screenshots and the final short demo remain separate release tasks.

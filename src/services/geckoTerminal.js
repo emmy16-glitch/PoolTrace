@@ -35,7 +35,11 @@ export function formatUsd(value) {
 export function formatPrice(value) {
   const price = number(value);
   if (price === null || price <= 0) return "—";
-  if (price < 0.0001) return "$" + price.toPrecision(4);
+  if (price < 0.0001) {
+    if (price < 1e-14) return "$" + price.toExponential(3);
+    const digits = price < 1e-10 ? 16 : price < 1e-6 ? 12 : 8;
+    return "$" + price.toFixed(digits).replace(/[.]?0+$/, "");
+  }
   if (price < 1) return "$" + price.toFixed(5);
   return "$" + price.toLocaleString("en-US", { maximumFractionDigits: 4 });
 }
@@ -77,7 +81,7 @@ function mapPool(resource, includedById) {
   const quoteSymbol = quoteToken.symbol || "";
   const pair = baseSymbol && quoteSymbol
     ? baseSymbol + "/" + quoteSymbol
-    : (attributes.name || "Unknown pool").replace(/\\s+\\d+(?:\\.\\d+)?%?$/, "");
+    : (attributes.name || "Unknown pool").replace(/\s+\d+(?:\.\d+)?%?$/, "");
   const address = attributes.address || resource.id?.split("_").slice(1).join("_") || "";
   const change = number(attributes.price_change_percentage?.h24);
   const netBuyVolume = number(attributes.net_buy_volume_usd?.h24);
@@ -96,10 +100,11 @@ function mapPool(resource, includedById) {
     baseTokenAddress: baseToken.address || baseId?.split("_").slice(1).join("_") || "",
     quoteTokenAddress: quoteToken.address || quoteId?.split("_").slice(1).join("_") || "",
     dexId: dexId || "",
-    dex: dex.replace(/_/g, " ").replace(/\\b\\w/g, (letter) => letter.toUpperCase()),
+    dex: dex.replace(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()),
     liquidityUsd: liquidity,
     volumeUsd: volume,
     priceUsd: number(attributes.base_token_price_usd),
+    quoteTokenPriceUsd: number(attributes.quote_token_price_usd),
     priceChange24h: change,
     netBuyVolumeUsd: netBuyVolume,
     buys24h: buys,
@@ -127,8 +132,8 @@ function createRequestSignal(signal) {
   return typeof AbortSignal.any === "function" ? AbortSignal.any([signal, timeoutSignal]) : signal;
 }
 
-function retryDelayMs(response, attempt) {
-  const retryAfter = response?.headers?.get("Retry-After");
+function retryDelayMs(response, attempt, retryAfterOverride) {
+  const retryAfter = response?.headers?.get("Retry-After") || retryAfterOverride;
   if (retryAfter) {
     const seconds = Number(retryAfter);
     if (Number.isFinite(seconds)) {
@@ -207,16 +212,25 @@ async function requestJson(path, { signal, allowStale = true } = {}) {
       });
 
       if (!response.ok) {
+        let errorPayload = null;
+        try {
+          errorPayload = await response.json();
+        } catch {
+          // Keep the HTTP status as the reliable fallback when a provider body is unreadable.
+        }
+        const providerError = errorPayload?.error;
         const error = new Error(
-          response.status === 429
+          providerError?.message ||
+          (response.status === 429
             ? "The public market-data rate limit has been reached. Wait before retrying."
-            : "GeckoTerminal returned an error (" + response.status + ")."
+            : "GeckoTerminal returned an error (" + response.status + ").")
         );
+        error.code = providerError?.code || (response.status === 429 ? "PROVIDER_RATE_LIMITED" : "GECKO_TERMINAL_REQUEST_FAILED");
         error.status = response.status;
-        const retryAfter = response.headers.get("Retry-After");
-        if (retryAfter) error.retryAfter = retryAfter;
+        const retryAfter = response.headers.get("Retry-After") || providerError?.retryAfter;
+        if (retryAfter) error.retryAfter = String(retryAfter);
         const retryable = response.status === 429 || response.status >= 500;
-        const retryDelay = retryDelayMs(response, attempt);
+        const retryDelay = retryDelayMs(response, attempt, providerError?.retryAfter);
         if (retryable && attempt < MAX_RETRIES && retryDelay !== null) {
           await waitForRetry(retryDelay, signal);
           continue;
@@ -307,7 +321,7 @@ export async function fetchSolanaDexes({ signal, page = 1 } = {}) {
 }
 
 export async function fetchSolanaPoolsByDex(dexId, { signal, page = 1, sort = "h24_volume_usd_desc" } = {}) {
-  if (typeof dexId !== "string" || !/^[a-z0-9_-]{2,64}$/u.test(dexId)) {
+  if (typeof dexId !== "string" || !/^[a-z0-9][a-z0-9_-]{1,63}$/u.test(dexId)) {
     throw new Error("A valid GeckoTerminal Solana DEX identifier is required.");
   }
   const safePage = Math.max(1, Math.min(10, Math.trunc(Number(page) || 1)));
@@ -448,8 +462,14 @@ export function formatTokenAmount(value) {
   const amount = number(value);
   if (amount === null) return "—";
   const absolute = Math.abs(amount);
-  if (absolute > 0 && absolute < 0.000001) return amount.toExponential(4);
-  return amount.toLocaleString("en-US", { maximumFractionDigits: 6 });
+  if (absolute > 0 && absolute < 1e-14) return amount.toExponential(3);
+  if (absolute > 0 && absolute < 0.000001) {
+    const digits = absolute < 1e-10 ? 16 : 12;
+    return amount.toFixed(digits).replace(/[.]?0+$/, "");
+  }
+  return amount.toLocaleString("en-US", {
+    maximumFractionDigits: absolute >= 1000 ? 6 : absolute >= 1 ? 4 : 8
+  });
 }
 
 function mapLiquidityEvent(resource) {
@@ -504,7 +524,7 @@ export async function fetchPoolLiquidityEvents(address, {
 
   const response = await fetch(
     "/api/solana/pools/" + encodeURIComponent(address) + "/liquidity-events?" + params.toString(),
-    { signal, headers: { Accept: "application/json" } }
+    { signal: createRequestSignal(signal), headers: { Accept: "application/json" } }
   );
 
   let payload;

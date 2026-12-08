@@ -7,33 +7,26 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.head_ref || github.ref_name }}
+          persist-credentials: false
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: 26
-      - name: Generate and commit the npm lockfile when first introduced
-        shell: bash
-        run: |
-          if [ ! -f package-lock.json ]; then
-            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package-lock.json
-            git commit -m "build: add reproducible npm lockfile"
-            git push origin "HEAD:${{ github.head_ref || github.ref_name }}"
-          fi
+          cache: npm
       - name: Install reproducible dependencies
         run: npm ci
+      - name: Audit dependency security
+        run: npm audit --audit-level=high
       - name: Build landing page
         run: npm run build
       - name: Test API routes, DEX mapping, and market signals
@@ -44,7 +37,7 @@ jobs:
         run: npm run test:responsive
       - name: Upload responsive screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: pooltrace-responsive-previews
           path: artifacts/*.png

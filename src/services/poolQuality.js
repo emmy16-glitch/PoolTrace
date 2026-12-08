@@ -62,25 +62,40 @@ export function assessPoolDataQuality(pool = {}) {
       "A price, liquidity or volume field is negative and has been excluded from trusted ranking.");
   }
 
+  if (finite(liquidity) && liquidity === 0) {
+    addFlag(flags, "zero_reported_liquidity", "high", "Zero reported pool liquidity",
+      "The provider reports no current pool liquidity. This record is excluded from headline rankings until positive liquidity is reported.");
+  }
+
   if (finite(liquidity) && liquidity >= 0 && liquidity < POOL_QUALITY_THRESHOLDS.lowLiquidityUsd) {
     addFlag(flags, "very_low_reported_liquidity", "medium", "Very low reported liquidity",
       "Reported pool liquidity is below $1,000. Ratios that divide by this value are not considered reliable.");
   }
 
-  if (finite(liquidity) && liquidity > 0 && finite(volume) && volume >= 0) {
-    const turnover = volume / liquidity;
-    if (liquidity < POOL_QUALITY_THRESHOLDS.lowLiquidityUsd &&
-        volume >= POOL_QUALITY_THRESHOLDS.materialVolumeUsd &&
-        turnover >= POOL_QUALITY_THRESHOLDS.suspiciousTurnover) {
-      addFlag(flags, "near_zero_liquidity_volume_mismatch", "high", "Volume is disproportionate to near-zero liquidity",
-        "The reported 24-hour volume is at least 50 times a pool TVL below $1,000. The pool is excluded from headline rankings and turnover signals.");
-    } else if (turnover >= POOL_QUALITY_THRESHOLDS.extremeTurnover) {
-      addFlag(flags, "extreme_volume_to_liquidity", "high", "Extreme volume-to-liquidity ratio",
-        "Reported 24-hour volume exceeds 1,000 times current reported liquidity. Treat this provider snapshot as anomalous.");
-    } else if (turnover >= POOL_QUALITY_THRESHOLDS.suspiciousTurnover) {
-      addFlag(flags, "high_volume_to_liquidity", "medium", "Unusually high volume-to-liquidity ratio",
-        "Reported 24-hour volume is at least 50 times current reported liquidity.");
+  if (finite(liquidity) && liquidity >= 0 && finite(volume) && volume >= 0) {
+    if (liquidity === 0 && volume >= POOL_QUALITY_THRESHOLDS.materialVolumeUsd) {
+      addFlag(flags, "near_zero_liquidity_volume_mismatch", "high", "Volume is disproportionate to zero liquidity",
+        "The provider reports at least $100,000 in 24-hour volume against zero current TVL. This snapshot is excluded from headline rankings and turnover signals.");
+    } else if (liquidity > 0) {
+      const turnover = volume / liquidity;
+      if (liquidity < POOL_QUALITY_THRESHOLDS.lowLiquidityUsd &&
+          volume >= POOL_QUALITY_THRESHOLDS.materialVolumeUsd &&
+          turnover >= POOL_QUALITY_THRESHOLDS.suspiciousTurnover) {
+        addFlag(flags, "near_zero_liquidity_volume_mismatch", "high", "Volume is disproportionate to near-zero liquidity",
+          "The reported 24-hour volume is at least 50 times a pool TVL below $1,000. The pool is excluded from headline rankings and turnover signals.");
+      } else if (turnover >= POOL_QUALITY_THRESHOLDS.extremeTurnover) {
+        addFlag(flags, "extreme_volume_to_liquidity", "high", "Extreme volume-to-liquidity ratio",
+          "Reported 24-hour volume exceeds 1,000 times current reported liquidity. Treat this provider snapshot as anomalous.");
+      } else if (turnover >= POOL_QUALITY_THRESHOLDS.suspiciousTurnover) {
+        addFlag(flags, "high_volume_to_liquidity", "medium", "Unusually high volume-to-liquidity ratio",
+          "Reported 24-hour volume is at least 50 times current reported liquidity.");
+      }
     }
+  }
+
+  if (finite(price) && price === 0) {
+    addFlag(flags, "zero_base_token_price", "high", "Zero reported base-token price",
+      "The provider reports a zero base-token price. This value is not usable for market ranking or price-based estimates.");
   }
 
   if (finite(priceChange) && Math.abs(priceChange) > POOL_QUALITY_THRESHOLDS.extremePriceChangePct) {

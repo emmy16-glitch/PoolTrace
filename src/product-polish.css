@@ -50,7 +50,7 @@ a { text-underline-offset: 3px; }
   font-weight: 700;
   text-decoration: none;
 }
-.skip-link:focus { transform: translateY(0); }
+.skip-link:focus-visible { transform: translateY(0); }
 
 /* Landing page */
 .page-shell {

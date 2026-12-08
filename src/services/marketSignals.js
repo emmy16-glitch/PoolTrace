@@ -32,7 +32,7 @@ function addSignal(signals, pool, signal) {
     pool,
     ...signal,
     impactScore,
-    severity: scoreSeverity(impactScore)
+    severity: signal.severity || scoreSeverity(impactScore)
   });
 }
 
@@ -53,6 +53,7 @@ export function buildMarketSignals(pools = []) {
         id: "price-move",
         category: "price",
         impactScore,
+        severity: magnitude >= MARKET_SIGNAL_THRESHOLDS.elevatedPriceMovePct ? "high" : "medium",
         title: change >= 0 ? "Sharp 24H price increase" : "Sharp 24H price decline",
         detail: "The base-token price changed " + (change > 0 ? "+" : "") + change.toFixed(2) + "% over 24 hours.",
         evidence: "Provider-reported 24H price change: " + (change > 0 ? "+" : "") + change.toFixed(2) + "%",
@@ -75,6 +76,7 @@ export function buildMarketSignals(pools = []) {
           id: "turnover",
           category: "turnover",
           impactScore,
+          severity: turnover >= MARKET_SIGNAL_THRESHOLDS.elevatedVolumeToLiquidity ? "high" : "medium",
           title: turnover >= MARKET_SIGNAL_THRESHOLDS.elevatedVolumeToLiquidity
             ? "Very high volume relative to reported liquidity"
             : "High volume relative to reported liquidity",

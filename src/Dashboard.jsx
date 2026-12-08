@@ -49,6 +49,9 @@ import { verifySolanaEvidence } from "./services/solanaVerification.js";
 import { loadHistory, persistHistory, recordPoolSnapshot } from "./services/liquidityHistory.js";
 import {readResearch,saveResearch,removeResearch} from "./services/savedResearch.js";
 import SavedResearch from "./SavedResearch.jsx";
+import PoolExitEstimator from "./PoolExitEstimator.jsx";
+import GuidedPresets from "./GuidedPresets.jsx";
+import { VERIFIED_LIQUIDITY_CASE_STUDY, VERIFIED_LIQUIDITY_CASE_STUDY_GAP_USD } from "./services/hackathonEvidence.js";
 // Secondary pages are lazy-loaded (PR #7's split, lost in the PR #8 merge):
 // the workspace shell and Overview load without pulling in the DEX,
 // trades, signals, settings and trade-table code up front.
@@ -119,8 +122,9 @@ const PAGE_ROUTES = {
 };
 
 function pageFromPath(pathname) {
-  if (/^\/app\/pools\/[^/]+\/?$/.test(pathname)) return "pool-detail";
-  const match = Object.entries(PAGE_ROUTES).find(([, path]) => path === pathname || (path === "/app" && pathname === "/app/"));
+  const normalizedPath = String(pathname || "/").replace(/\/+$/, "") || "/";
+  if (/^\/app\/pools\/[^/]+$/.test(normalizedPath)) return "pool-detail";
+  const match = Object.entries(PAGE_ROUTES).find(([, path]) => path === normalizedPath);
   return match?.[0] || null;
 }
 
@@ -410,7 +414,9 @@ function DataQualityPanel({ pools, fetchedAt, onOpenPool }) {
     </details>
   );
 }
-function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool, onNavigate, savedCount, reportCount }) {
+function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool, onNavigate, onSelectPreset, savedCount, reportCount }) {
+  const location = useLocation();
+  const activePreset = new URLSearchParams(location.search).get("preset");
   const rankablePools = useMemo(() => getRankablePools(pools), [pools]);
   const totals = useMemo(() => {
     const aggregate = (field) => {
@@ -440,6 +446,37 @@ function OverviewPage({ pools, status, fetchedAt, onRefresh, onOpenPool, onNavig
   return (
     <div className="page-content overview-page">
       <SourceStatus status={status} fetchedAt={fetchedAt} onRefresh={onRefresh} hasData={pools.length > 0} />
+      <GuidedPresets variant="workspace" pools={pools} status={status} fetchedAt={fetchedAt} onSelect={onSelectPreset} />
+      {activePreset === "illusion" && (
+        <article className="dashboard-panel guided-overview-result" aria-labelledby="illusion-preset-title">
+          <div className="guided-result-heading"><div><span className="guided-result-kicker">GUIDED CASE 01 · ANOMALY QUARANTINE</span><h2 id="illusion-preset-title">The $456M illusion</h2><p>Compare the current loaded response with the dated case study that exposed a concentrated provider record.</p></div></div>
+          <div className="guided-result-metrics">
+            <div><span>Current raw loaded-set TVL</span><strong>{formatUsd(concentration.rawTotalLiquidityUsd)}</strong><small>{pools.length ? (status === "ready" ? "Live provider response" : "Last available provider response") : "Unavailable until pools load"}</small></div>
+            <div><span>Current rankable loaded-set TVL</span><strong>{formatUsd(concentration.totalLiquidityUsd)}</strong><small>{concentration.rankablePoolCount} rankable pools · sample only</small></div>
+            <div><span>Current anomalous records excluded</span><strong>{concentration.excludedAnomalousCount}</strong><small>High-severity data-quality flags</small></div>
+          </div>
+          <div className="guided-result-metrics">
+            <div><span>Verified raw TVL · 7 Dec 2026</span><strong>{formatUsd(VERIFIED_LIQUIDITY_CASE_STUDY.rawTvlUsd)}</strong><small>{VERIFIED_LIQUIDITY_CASE_STUDY.samplePoolCount}-pool GeckoTerminal response</small></div>
+            <div><span>Verified rankable TVL</span><strong>{formatUsd(VERIFIED_LIQUIDITY_CASE_STUDY.rankableTvlUsd)}</strong><small>{VERIFIED_LIQUIDITY_CASE_STUDY.rankablePoolCount} rankable pools</small></div>
+            <div><span>Difference after quarantine</span><strong>{formatUsd(VERIFIED_LIQUIDITY_CASE_STUDY_GAP_USD)}</strong><small>{VERIFIED_LIQUIDITY_CASE_STUDY.flaggedPoolSharePct.toFixed(1)}% raw share in one flagged record</small></div>
+          </div>
+          <p className="guided-result-explanation">One flagged {VERIFIED_LIQUIDITY_CASE_STUDY.flaggedPoolPair} provider record accounted for {VERIFIED_LIQUIDITY_CASE_STUDY.flaggedPoolSharePct.toFixed(1)}% of raw TVL in the {VERIFIED_LIQUIDITY_CASE_STUDY.samplePoolCount}-pool response on {VERIFIED_LIQUIDITY_CASE_STUDY.observedAt}. PoolTrace excluded {VERIFIED_LIQUIDITY_CASE_STUDY.anomalousExcludedCount} anomalous records, leaving {formatUsd(VERIFIED_LIQUIDITY_CASE_STUDY.rankableTvlUsd)} across {VERIFIED_LIQUIDITY_CASE_STUDY.rankablePoolCount} rankable pools; these figures describe that loaded sample, not all Solana liquidity.</p>
+          <p className="guided-result-footnote">Provider: {VERIFIED_LIQUIDITY_CASE_STUDY.provider}. Flags included {VERIFIED_LIQUIDITY_CASE_STUDY.checks.join(", ")}. A data anomaly is not proof of fraud or a safety verdict.</p>
+          <div className="guided-result-actions">
+            {pools.some((pool) => !assessPoolDataQuality(pool).rankable) && <button className="outline-button" type="button" onClick={() => onOpenPool(pools.find((pool) => !assessPoolDataQuality(pool).rankable))}>Inspect a currently flagged pool <ArrowRight size={14}/></button>}
+            <button className="outline-button" type="button" onClick={() => { const panel=document.getElementById("home-quality"); if(panel){panel.open=true;panel.scrollIntoView({block:"start"});} }}>Review current data-quality flags <ArrowRight size={14}/></button>
+          </div>
+        </article>
+      )}
+      {activePreset === "top-volume" && (
+        <article className="dashboard-panel guided-overview-result" aria-labelledby="top-volume-preset-title">
+          <div className="guided-result-heading"><div><span className="guided-result-kicker">GUIDED CASE 04 · RANKABLE MARKET SAMPLE</span><h2 id="top-volume-preset-title">Top real pools by 24H volume</h2><p>Only pools that pass PoolTrace's high-severity anomaly checks appear here.</p></div></div>
+          {!topPools.length ? <p className="guided-result-footnote">No rankable pools with provider-reported 24H volume are available in the current response. Refresh the provider data and try again.</p> : <div className="guided-result-list">
+            {topPools.slice(0,5).map((pool,index)=><div className="guided-result-row" key={pool.address}><span>0{index+1}</span><div><strong>{pool.pair}</strong><small>{pool.dex} · {formatUsd(pool.liquidityUsd)} reported TVL</small></div><b>{formatUsd(pool.volumeUsd)}</b><button type="button" onClick={()=>onOpenPool(pool)}>Open pool</button></div>)}
+          </div>}
+          <p className="guided-result-footnote">Sorted by provider-reported 24H volume in the current loaded response. This is not a network-wide ranking or a safety score.</p>
+        </article>
+      )}
       <section className="investigation-home" aria-labelledby="investigation-title"><h2 id="investigation-title">What would you like to investigate?</h2><p>Find a pool, understand its liquidity, verify the evidence and save what matters.</p>
         <button type="button" className="investigation-search" onClick={()=>onNavigate("explorer")}><MagnifyingGlass size={21}/><span>Search token or pool address</span><ArrowRight size={17}/></button>
         <div className="investigation-grid">
@@ -1377,6 +1414,7 @@ function PoolDetailPage({ pool, onBack, watchlist, onToggleWatch }) {
                 <div><span>Pool address</span><strong className="address-value">{detail.address}</strong></div>
               </div>
             </article>
+            <PoolExitEstimator pool={detail} />
 
           </div>
         </div>
@@ -1560,6 +1598,7 @@ export default function Dashboard() {
   const [history,setHistory] = useState(() => { try { return loadHistory(window.localStorage); } catch { return []; } });
   const [historyStorageAvailable,setHistoryStorageAvailable] = useState(true);
   const refreshInFlightRef = useRef(false);
+  const refreshControllerRef = useRef(null);
   useEffect(() => { try { setHistoryStorageAvailable(persistHistory(window.localStorage,history)); } catch { setHistoryStorageAvailable(false); } },[history]);
 
   useEffect(() => {
@@ -1581,25 +1620,32 @@ export default function Dashboard() {
   useEffect(() => {
     if (refreshInFlightRef.current) return undefined;
     const controller = new AbortController();
+    refreshControllerRef.current = controller;
     refreshInFlightRef.current = true;
     setDataStatus("loading");
     fetchSolanaPools({ signal: controller.signal })
       .then((result) => {
-        if(controller.signal.aborted)return;
+        if (controller.signal.aborted) return;
         setPools(result.pools);
-        if(!result.stale && result.providerFetchedAt) setHistory(previous=>recordPoolSnapshot(previous,result.pools,result.providerFetchedAt));
+        if (!result.stale && result.providerFetchedAt) setHistory(previous => recordPoolSnapshot(previous, result.pools, result.providerFetchedAt));
         setFetchedAt(result.fetchedAt);
         setDataStatus(result.stale ? "stale" : result.pools.length ? "ready" : "empty");
       })
       .catch((error) => {
-        if (error.name !== "AbortError") setDataStatus("error");
+        if (error?.name !== "AbortError" && !controller.signal.aborted) setDataStatus("error");
       })
       .finally(() => {
-        refreshInFlightRef.current = false;
+        if (refreshControllerRef.current === controller) {
+          refreshControllerRef.current = null;
+          refreshInFlightRef.current = false;
+        }
       });
     return () => {
       controller.abort();
-      refreshInFlightRef.current = false;
+      if (refreshControllerRef.current === controller) {
+        refreshControllerRef.current = null;
+        refreshInFlightRef.current = false;
+      }
     };
   }, [refreshKey]);
 
@@ -1697,6 +1743,12 @@ export default function Dashboard() {
   const title = activePage === "pool-detail" ? (currentSelectedPool?.pair || "Pool Detail") : PAGE_COPY[activePage][0];
   const subtitle = activePage === "pool-detail" ? (currentSelectedPool ? currentSelectedPool.dex + " · live pool metrics and provider OHLCV history" : "Loading provider pool details") : PAGE_COPY[activePage][1];
   const activeNav = activePage === "pool-detail" ? "explorer" : activePage;
+  const activeNavGroup = NAV_GROUPS.find((group) => group.items.some((item) => item.id === activeNav));
+  const breadcrumbLabel = activePage === "overview"
+    ? "OVERVIEW"
+    : activePage === "pool-detail"
+      ? "POOL EXPLORER"
+      : activeNavGroup?.label.toUpperCase() || "WORKSPACE";
 
   const navigateTo = (page) => {
     navigate(page==="stress"?"/app/radar#stress-tools":PAGE_ROUTES[page] || "/app");
@@ -1727,11 +1779,15 @@ export default function Dashboard() {
   const refreshPools = () => setRefreshKey((key) => key + 1);
   const primaryNav = [{id:"overview",label:"Home",icon:House},{id:"explorer",label:"Explore",icon:MagnifyingGlass},{id:"liquidity-radar",label:"Activity",icon:Waves},{id:"watchlist",label:"Saved",icon:BookmarkSimple}];
   const primaryActive = ["radar","trades"].includes(activeNav)?"explorer":["liquidity","watchtower"].includes(activeNav)?"liquidity-radar":activeNav;
-  useEffect(()=>{if(!location.hash)window.scrollTo({top:0,behavior:"instant"});},[location.pathname]);
+  useEffect(() => {
+    setMobileNavOpen(false);
+    if (!location.hash) window.scrollTo({ top: 0, behavior: "instant" });
+  }, [location.pathname]);
   useEffect(()=>{if(!mobileNavOpen)return;const handler=e=>{if(e.key==="Escape")setMobileNavOpen(false)};window.addEventListener("keydown",handler);return()=>window.removeEventListener("keydown",handler)},[mobileNavOpen]);
 
   return (
     <div className="dashboard-shell">
+      <a className="skip-link workspace-skip-link" href="#workspace-content" onClick={(event) => { event.preventDefault(); window.scrollTo(0, 0); document.getElementById("workspace-content")?.focus({ preventScroll: true }); }}>Skip to workspace content</a>
       {mobileNavOpen && <button className="sidebar-scrim" type="button" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)} />}
       <aside id="workspace-navigation" className={"dashboard-sidebar " + (mobileNavOpen ? "sidebar-open" : "")}>
         <button className="dashboard-brand" type="button" onClick={() => navigate("/")}>
@@ -1765,8 +1821,7 @@ export default function Dashboard() {
         </div>
       </aside>
 
-      <a className="skip-link workspace-skip-link" href="#workspace-content">Skip to workspace content</a>
-      <main className="dashboard-main" id="workspace-content">
+      <main className="dashboard-main" id="workspace-content" tabIndex={-1}>
         {watchlistNotice && (
           <div className="workspace-toast" role="status">
             <span>{watchlistNotice}</span>{watchlistNotice.startsWith("Saved to")&&<button type="button" className="toast-view" onClick={()=>{setWatchlistNotice("");navigateTo("watchlist")}}>View saved</button>}
@@ -1776,7 +1831,7 @@ export default function Dashboard() {
         <header className="workspace-header">
           <div className="workspace-heading-wrap">
             <button className="mobile-sidebar-toggle" type="button" aria-label="Open workspace navigation" aria-controls="workspace-navigation" aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen(true)}><List size={21} aria-hidden="true" /></button>
-            <div className="workspace-heading"><span className="workspace-overline">WORKSPACE <span aria-hidden="true">/</span> {activePage === "pool-detail" ? "POOL EXPLORER" : NAV_GROUPS.find(group=>group.items.some(item=>item.id===activeNav))?.label.toUpperCase()}</span><h1>{title}</h1><p>{subtitle}</p></div>
+            <div className="workspace-heading"><span className="workspace-overline">WORKSPACE <span aria-hidden="true">/</span> {breadcrumbLabel}</span><h1>{title}</h1><p>{subtitle}</p></div>
           </div>
           <div className="workspace-controls">
             <a className="workspace-data-credit" href="https://docs.coingecko.com/reference/introduction" target="_blank" rel="noreferrer">Built with CoinGecko API ↗</a>
@@ -1785,7 +1840,7 @@ export default function Dashboard() {
           </div>
         </header>
 
-        {activePage === "overview" && <OverviewPage pools={pools} status={dataStatus} fetchedAt={fetchedAt} onRefresh={refreshPools} onOpenPool={openPool} onNavigate={navigateTo} savedCount={watchlist.length} reportCount={reports.length} />}
+        {activePage === "overview" && <OverviewPage pools={pools} status={dataStatus} fetchedAt={fetchedAt} onRefresh={refreshPools} onOpenPool={openPool} onNavigate={navigateTo} onSelectPreset={(preset)=>{const route=preset==="drain"||preset==="whale"?"/app/radar":"/app";navigate(route+"?preset="+encodeURIComponent(preset));setMobileNavOpen(false);}} savedCount={watchlist.length} reportCount={reports.length} />}
         {activePage === "explorer" && <PoolExplorerPage pools={pools} status={dataStatus} fetchedAt={fetchedAt} onRefresh={refreshPools} watchlist={watchlist} onToggleWatch={toggleWatch} onOpenPool={openPool} />}
         {activePage === "pool-detail" && (currentSelectedPool
           ? <PoolDetailPage pool={currentSelectedPool} onBack={() => navigateTo("explorer")} watchlist={watchlist} onToggleWatch={toggleWatch} />

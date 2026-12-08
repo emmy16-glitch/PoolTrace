@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fetchSolanaDexes, fetchSolanaPools, fetchSolanaPoolsByDex } from "../src/services/geckoTerminal.js";
+import { fetchSolanaDexes, fetchSolanaPools, fetchSolanaPoolsByDex, formatPrice, formatTokenAmount } from "../src/services/geckoTerminal.js";
 
 const originalFetch = global.fetch;
 const originalNow = Date.now;
@@ -145,3 +145,84 @@ test("rejects invalid DEX identifiers before making a request", async () => {
 });
 
 test("preserves original proxy timestamp through client cache",async()=>{const stamp=new Date(Date.now()-30000).toISOString();global.fetch=async()=>jsonResponse(200,{data:[],included:[]},{"X-Data-Fetched-At":stamp});const first=await fetchSolanaPools({page:899});const second=await fetchSolanaPools({page:899});assert.equal(first.providerFetchedAt,stamp);assert.equal(second.fetchedAt,stamp);assert.equal(second.providerFetchedAt,stamp);});
+
+test("maps the provider-reported quote-token USD price for read-only exit estimates", async () => {
+  global.fetch = async () => jsonResponse(200, {
+    data: [{
+      id: "solana_quoteprice",
+      attributes: {
+        address: "So11111111111111111111111111111111111111112",
+        reserve_in_usd: "200000",
+        base_token_price_usd: "100",
+        quote_token_price_usd: "1"
+      },
+      relationships: {
+        base_token: { data: { id: "solana_base" } },
+        quote_token: { data: { id: "solana_quote" } },
+        dex: { data: { id: "pumpswap" } }
+      }
+    }],
+    included: [
+      { id: "solana_base", attributes: { symbol: "BASE", address: "So11111111111111111111111111111111111111112" } },
+      { id: "solana_quote", attributes: { symbol: "USDC", address: "So11111111111111111111111111111111111111112" } },
+      { id: "pumpswap", attributes: { name: "PumpSwap" } }
+    ]
+  });
+  const result = await fetchSolanaPools({ page: 996 });
+  assert.equal(result.pools[0].quoteTokenPriceUsd, 1);
+  assert.equal(result.pools[0].quoteSymbol, "USDC");
+});
+
+
+test("preserves structured provider rate-limit details for discovery callers", async () => {
+  let calls = 0;
+  global.fetch = async () => {
+    calls += 1;
+    return jsonResponse(503, {
+      error: {
+        code: "PROVIDER_RATE_LIMITED",
+        message: "GeckoTerminal is rate limiting requests. Wait before retrying.",
+        retryAfter: "30"
+      }
+    }, { "Retry-After": "30" });
+  };
+
+  await assert.rejects(
+    () => fetchSolanaPoolsByDex("pumpswap", { page: 9 }),
+    (error) => error.status === 503 &&
+      error.code === "PROVIDER_RATE_LIMITED" &&
+      error.retryAfter === "30" &&
+      /Wait before retrying/.test(error.message)
+  );
+  assert.equal(calls, 1);
+});
+
+test("formats provider pool-name and DEX fallbacks when included resources are absent", async () => {
+  global.fetch = async () => jsonResponse(200, {
+    data: [{
+      id: "solana_fallback",
+      attributes: {
+        address: "So11111111111111111111111111111111111111112",
+        name: "TEST/SOL 2.5%"
+      },
+      relationships: {
+        base_token: { data: { id: "solana_base" } },
+        quote_token: { data: { id: "solana_quote" } },
+        dex: { data: { id: "meteora-damm-v2" } }
+      }
+    }],
+    included: []
+  });
+
+  const result = await fetchSolanaPools({ page: 998 });
+  assert.equal(result.pools[0].pair, "TEST/SOL");
+  assert.equal(result.pools[0].dex, "Meteora Damm V2");
+});
+
+
+test("formats small token amounts and prices without unnecessary scientific notation", () => {
+  assert.equal(formatTokenAmount(5.481e-9), "0.000000005481");
+  assert.equal(formatTokenAmount(270.861083), "270.8611");
+  assert.equal(formatPrice(5.7e-11), "$0.000000000057");
+  assert.equal(formatPrice(0.000025), "$0.000025");
+});
