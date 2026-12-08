@@ -228,7 +228,7 @@ async function mockGeckoTerminal(page) {
     } else if (path.includes("/pools/")) {
       const address = path.split("/pools/")[1].split("/")[0];
       const row = poolRows.find((pool) => pool.address === address);
-      payload = poolPayload(row ? [row] : []);
+      payload = { data: row ? poolResource(row) : null, included };
     } else {
       payload = { data: [], included: [] };
     }
@@ -887,6 +887,34 @@ try {
           route.nav
         );
       }
+
+      const unstablePoolAddress = poolRows[2].address;
+      let forcedTvlReads = 0;
+      await page.route("**/api/gecko/networks/solana/pools/" + unstablePoolAddress + "*", async (route) => {
+        const url = new URL(route.request().url());
+        if (url.searchParams.get("fresh") !== "1") {
+          await route.continue();
+          return;
+        }
+        forcedTvlReads += 1;
+        const unstableRow = { ...poolRows[2], tvl: "0.000001" };
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          headers: {
+            "X-Data-Cache": "REFRESH",
+            "X-Data-Fetched-At": new Date().toISOString()
+          },
+          body: JSON.stringify({ data: poolResource(unstableRow), included })
+        });
+      });
+      await page.goto(baseUrl + "/app/pools/" + unstablePoolAddress, { waitUntil: "networkidle" });
+      await page.locator(".tvl-stability-warning").waitFor({ state: "visible" });
+      await page.locator(".pool-detail-quality-warning.is-anomalous").waitFor({ state: "visible" });
+      if (forcedTvlReads < 2) {
+        throw new Error("Pool detail did not perform two uncached direct TVL reads after a material swing.");
+      }
+
       await page.goto(baseUrl + "/app/", { waitUntil: "networkidle" });
       const breadcrumb = (await page.locator(".workspace-overline").innerText()).replace(/\s+/g, " ").trim();
       if (breadcrumb !== "WORKSPACE / OVERVIEW") {
