@@ -194,7 +194,7 @@ function LandingPage() {
                 <div><small>After anomaly quarantine</small><strong>{formatUsd(VERIFIED_LIQUIDITY_CASE_STUDY.rankableTvlUsd)}</strong></div>
                 <div><small>One flagged pool's raw share</small><strong>{VERIFIED_LIQUIDITY_CASE_STUDY.flaggedPoolSharePct.toFixed(1)}%</strong></div>
               </div>
-              <p>One flagged {VERIFIED_LIQUIDITY_CASE_STUDY.flaggedPoolPair} provider record dominated a 20-pool loaded sample. PoolTrace excluded 12 anomalous records, leaving $27.30M across 8 rankable pools; this was not a network-wide Solana TVL figure.</p>
+              <p>One flagged {VERIFIED_LIQUIDITY_CASE_STUDY.flaggedPoolPair} provider record dominated a 20-pool loaded sample. PoolTrace excluded 12 anomalous records, leaving {formatUsd(VERIFIED_LIQUIDITY_CASE_STUDY.rankableTvlUsd)} across 8 rankable pools; this was not a network-wide Solana TVL figure.</p>
             </div>
             <GuidedPresets variant="landing" pools={liveSnapshot.pools} status={liveSnapshot.status} onSelect={(id) => navigate((id === "drain" || id === "whale" ? "/app/radar" : "/app") + "?preset=" + encodeURIComponent(id))} />
 

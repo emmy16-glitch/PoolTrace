@@ -59,3 +59,16 @@
 .guided-whale-sequence{display:grid;gap:10px;min-width:0}
 .radar-fallback-pages{margin:10px 0 0;padding-left:18px;color:#79dcd6;font-size:11px;line-height:1.5}
 @media(max-width:680px){.hero-case-study-metrics{grid-template-columns:1fr}.hero-case-study{padding:11px}.guided-radar-result .guided-result-heading{display:grid}.guided-radar-result .guided-result-heading>.outline-button{width:100%;justify-content:center}.guided-radar-result .guided-result-row{grid-template-columns:22px minmax(0,1fr) auto}.guided-radar-result .guided-radar-row-actions{grid-column:2/-1}}
+
+/* Keep the four guided entry points compact and visible near the top on phones. */
+.guided-presets-landing{margin:10px 0 14px;padding:11px}
+.guided-presets-landing .guided-presets-heading h2{font-size:15px}
+.guided-presets-landing .guided-preset-button{min-height:82px;padding:8px}
+.guided-presets-workspace .guided-presets-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.guided-presets-workspace .guided-preset-button{min-height:88px}
+@media(max-width:680px){
+  .guided-presets-grid,.guided-presets-workspace .guided-presets-grid,.guided-presets-landing .guided-presets-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .guided-presets-landing .guided-preset-button,.guided-presets-workspace .guided-preset-button{min-height:84px;padding:8px}
+  .guided-presets-landing .guided-preset-copy small,.guided-presets-workspace .guided-preset-copy small{font-size:9px}
+  .guided-presets-landing .guided-preset-copy em,.guided-presets-workspace .guided-preset-copy em{font-size:8px}
+}
