@@ -526,7 +526,7 @@ try {
     if (await workspaceCredit.textContent() !== "Built with CoinGecko API ↗" || !(await workspaceCredit.getAttribute("href"))?.includes("docs.coingecko.com/reference/introduction")) {
       throw new Error(viewport.name + ": persistent CoinGecko data attribution is missing.");
     }
-    if (await page.locator(".sidebar-nav-group").count() !== 4 || await page.locator(".sidebar-link").count() !== 9) {
+    if (await page.locator(".sidebar-nav-group").count() !== 4 || await page.locator(".sidebar-link").count() !== 10) {
       throw new Error(viewport.name + ": grouped workspace navigation is incomplete.");
     }
 
