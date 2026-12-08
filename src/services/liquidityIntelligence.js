@@ -8,7 +8,7 @@ import { assessPoolDataQuality } from "./poolQuality.js";
 export const LIQUIDITY_RADAR_LIMITS = Object.freeze({
   maxPoolsPerScan: 10,
   maxDiscoveryPagesPerDex: 5,
-  supportedDexIds: Object.freeze(["pumpswap", "meteora_damm_v2"]),
+  supportedDexIds: Object.freeze(["pumpswap", "meteora-damm-v2"]),
   eventsPerPool: 50,
   concurrency: 2,
   largeRemovalMinimumUsd: 10_000,
