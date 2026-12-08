@@ -357,3 +357,22 @@ html:has(.mobile-primary-nav){scroll-padding-bottom:calc(108px + env(safe-area-i
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+
+.radar-insight-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.radar-insight-actions a {
+  color: #b9a8ff;
+  font-size: 10px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.radar-insight-actions a:hover { color: #fff; }
+.dashboard-shell .network-cached .network-status-dot {
+  background: #e5b97d;
+  box-shadow: none;
+}
