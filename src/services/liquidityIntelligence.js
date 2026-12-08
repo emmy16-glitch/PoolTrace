@@ -121,7 +121,7 @@ export async function discoverSupportedLiquidityPools({
           if (!pool?.address || discovered.has(pool.address)) continue;
           discovered.set(pool.address, pool);
         }
-        if (!pagePools.length) break;
+        if (!pagePools.length && !fallbackSort) break;
       }
 
       return { dexId, pagesScanned, stalePages, failedPages, fallbackPages };
