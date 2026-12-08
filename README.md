@@ -67,6 +67,12 @@ npm run smoke:provider
 
 The first three commands run local build and automated test suites. `smoke:provider` calls the live PoolTrace deployment and real provider-backed endpoints; it uses a small number of requests and should not be run in a tight loop.
 
+## Latest production verification
+
+The production smoke check passed on 8 December 2026. It verified the landing page and Radar deep link (HTTP 200), returned 20 pools from each of the PumpSwap and Meteora DAMM v2 GeckoTerminal feeds, received three provider-reported liquidity events from the CoinGecko Pro Onchain API for the sampled PumpSwap pool, and confirmed the pool account through Solana mainnet JSON-RPC.
+
+[View the successful GitHub Actions run](https://github.com/emmy16-glitch/PoolTrace/actions/runs/48024245752). This is a point-in-time check, not a guarantee of continuous provider availability or complete pool coverage.
+
 ## Project documentation
 
 - [Hackathon submission checklist and product explanation](docs/hackathon-submission.md)
