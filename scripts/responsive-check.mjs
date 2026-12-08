@@ -757,8 +757,12 @@ try {
       await page.evaluate(() => sessionStorage.clear());
       await page.goto(baseUrl + "/app/radar", { waitUntil: "networkidle" });
       await page.locator(".liquidity-radar-controls .primary-button").click();
-      await page.getByRole("heading", { name: "CoinGecko event data is not configured" }).waitFor({ state: "visible" });
-      await page.getByText(/CoinGecko API key is not configured for this Preview deployment/).waitFor({ state: "visible" });
+      await page.locator(".empty-state").waitFor({ state: "visible" });
+      const providerErrorText = await page.locator(".empty-state").innerText();
+      if (!providerErrorText.includes("CoinGecko event data is not configured") ||
+          !providerErrorText.includes("CoinGecko API key is not configured for this Preview deployment.")) {
+        throw new Error("The Radar provider-configuration state did not explain the missing CoinGecko key: " + providerErrorText);
+      }
       await assertNoOverflow(page, viewport, "liquidity radar provider configuration error");
       await captureScreenshot(page, { path: "artifacts/pooltrace-radar-provider-error-mobile-390.png", fullPage: true });
     }
