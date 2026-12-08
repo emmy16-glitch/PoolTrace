@@ -341,7 +341,12 @@ async function openSidebarPage(page, viewport, label) {
     await page.locator(".mobile-sidebar-toggle").click();
     await page.locator(".sidebar-scrim").waitFor({ state: "visible" });
   }
-  await page.locator(".sidebar-link").filter({ hasText: label }).click();
+  const navItem = page.locator(".sidebar-link").filter({ hasText: label });
+  await navItem.click();
+  await page.waitForFunction((expectedLabel) => {
+    const active = document.querySelector(".sidebar-link[aria-current='page']");
+    return Boolean(active?.textContent?.includes(expectedLabel));
+  }, label);
   if (viewport.mobile) {
     await page.waitForFunction(() => !document.querySelector(".dashboard-sidebar")?.classList.contains("sidebar-open"));
     await page.waitForTimeout(280);
@@ -431,13 +436,34 @@ try {
     await page.waitForURL("**/app?preset=illusion");
     await page.getByRole("heading",{name:"The $456M illusion"}).waitFor({state:"visible"});
     await page.locator(".dashboard-shell").waitFor({ state: "visible" });
-    if(viewport.mobile){await page.getByRole("navigation",{name:"Quick navigation"}).waitFor({state:"visible"});await page.getByRole("button",{name:"Home",exact:true}).click();await page.waitForURL("**/app");await page.getByRole("button",{name:"Explore",exact:true}).click();await page.waitForURL("**/app/explorer");}
     if (viewport.mobile) {
+      await page.getByRole("navigation", { name: "Quick navigation" }).waitFor({ state: "visible" });
+      await page.getByRole("button", { name: "Home", exact: true }).click();
+      await page.waitForURL("**/app");
+      await page.waitForFunction(() => document.querySelector(".mobile-primary-nav button[aria-current='page']")?.textContent?.includes("Home"));
+      await page.getByRole("button", { name: "Explore", exact: true }).click();
+      await page.waitForURL("**/app/explorer");
+      await page.waitForFunction(() => document.querySelector(".mobile-primary-nav button[aria-current='page']")?.textContent?.includes("Explore"));
+
+      await page.locator(".mobile-sidebar-toggle").click();
+      await page.locator(".sidebar-scrim").waitFor({ state: "visible" });
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => !document.querySelector(".dashboard-sidebar")?.classList.contains("sidebar-open"));
+
+      await page.locator(".mobile-sidebar-toggle").click();
+      await page.locator(".sidebar-scrim").waitFor({ state: "visible" });
+      await page.locator(".sidebar-scrim").click({ position: { x: viewport.width - 18, y: 90 } });
+      await page.waitForFunction(() => !document.querySelector(".dashboard-sidebar")?.classList.contains("sidebar-open"));
+
       await page.locator(".mobile-sidebar-toggle").click();
       await page.locator(".sidebar-scrim").waitFor({ state: "visible" });
     }
     await page.getByRole("button", { name: "Overview", exact: true }).click();
     await page.waitForURL("**/app");
+    if (viewport.mobile) {
+      await page.waitForFunction(() => !document.querySelector(".dashboard-sidebar")?.classList.contains("sidebar-open"));
+      await page.waitForTimeout(280);
+    }
     await page.evaluate(() => {
       document.body.setAttribute("tabindex", "-1");
       document.body.focus({ preventScroll: true });
@@ -792,6 +818,39 @@ try {
       }
       await assertNoOverflow(page, viewport, "liquidity radar provider configuration error");
       await captureScreenshot(page, { path: "artifacts/pooltrace-radar-provider-error-mobile-390.png", fullPage: true });
+    }
+
+    if (viewport.name === "desktop-1536") {
+      const directRoutes = [
+        { path: "/app/", heading: "Overview", nav: "Overview" },
+        { path: "/app/explorer/", heading: "Pool Explorer", nav: "Pool Explorer" },
+        { path: "/app/dex/", heading: "DEX Overview", nav: "DEX Overview" },
+        { path: "/app/trades/", heading: "Trade Activity", nav: "Trade Activity" },
+        { path: "/app/liquidity-events/", heading: "Liquidity Events", nav: "Liquidity Events" },
+        { path: "/app/radar/", heading: "Liquidity Radar", nav: "Liquidity Radar" },
+        { path: "/app/signals/", heading: "Market Signals", nav: "Market Signals" },
+        { path: "/app/watchlist/", heading: "Watchlist", nav: "Watchlist" },
+        { path: "/app/settings/", heading: "Settings", nav: "Settings" }
+      ];
+      for (const route of directRoutes) {
+        await page.goto(baseUrl + route.path, { waitUntil: "networkidle" });
+        await page.waitForFunction((expectedHeading) =>
+          document.querySelector(".workspace-heading h1")?.textContent?.trim() === expectedHeading,
+          route.heading
+        );
+        await page.waitForFunction((expectedLabel) =>
+          document.querySelector(".sidebar-link[aria-current='page']")?.textContent?.includes(expectedLabel),
+          route.nav
+        );
+      }
+      await page.goto(baseUrl + "/app/", { waitUntil: "networkidle" });
+      const breadcrumb = (await page.locator(".workspace-overline").innerText()).replace(/\s+/g, " ").trim();
+      if (breadcrumb !== "WORKSPACE / OVERVIEW") {
+        throw new Error("Overview breadcrumb is duplicated or incorrect: " + breadcrumb);
+      }
+      await page.goto(baseUrl + "/app/not-a-real-page/", { waitUntil: "networkidle" });
+      await page.waitForURL("**/app");
+      await page.getByRole("heading", { name: "Overview", exact: true }).waitFor({ state: "visible" });
     }
 
     if (pageErrors.length) throw new Error(viewport.name + ": browser runtime errors " + pageErrors.join(" | "));

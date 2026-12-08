@@ -122,8 +122,9 @@ const PAGE_ROUTES = {
 };
 
 function pageFromPath(pathname) {
-  if (/^\/app\/pools\/[^/]+\/?$/.test(pathname)) return "pool-detail";
-  const match = Object.entries(PAGE_ROUTES).find(([, path]) => path === pathname || (path === "/app" && pathname === "/app/"));
+  const normalizedPath = String(pathname || "/").replace(/\/+$/, "") || "/";
+  if (/^\/app\/pools\/[^/]+$/.test(normalizedPath)) return "pool-detail";
+  const match = Object.entries(PAGE_ROUTES).find(([, path]) => path === normalizedPath);
   return match?.[0] || null;
 }
 
@@ -1742,6 +1743,12 @@ export default function Dashboard() {
   const title = activePage === "pool-detail" ? (currentSelectedPool?.pair || "Pool Detail") : PAGE_COPY[activePage][0];
   const subtitle = activePage === "pool-detail" ? (currentSelectedPool ? currentSelectedPool.dex + " · live pool metrics and provider OHLCV history" : "Loading provider pool details") : PAGE_COPY[activePage][1];
   const activeNav = activePage === "pool-detail" ? "explorer" : activePage;
+  const activeNavGroup = NAV_GROUPS.find((group) => group.items.some((item) => item.id === activeNav));
+  const breadcrumbLabel = activePage === "overview"
+    ? "OVERVIEW"
+    : activePage === "pool-detail"
+      ? "POOL EXPLORER"
+      : activeNavGroup?.label.toUpperCase() || "WORKSPACE";
 
   const navigateTo = (page) => {
     navigate(page==="stress"?"/app/radar#stress-tools":PAGE_ROUTES[page] || "/app");
@@ -1772,7 +1779,10 @@ export default function Dashboard() {
   const refreshPools = () => setRefreshKey((key) => key + 1);
   const primaryNav = [{id:"overview",label:"Home",icon:House},{id:"explorer",label:"Explore",icon:MagnifyingGlass},{id:"liquidity-radar",label:"Activity",icon:Waves},{id:"watchlist",label:"Saved",icon:BookmarkSimple}];
   const primaryActive = ["radar","trades"].includes(activeNav)?"explorer":["liquidity","watchtower"].includes(activeNav)?"liquidity-radar":activeNav;
-  useEffect(()=>{if(!location.hash)window.scrollTo({top:0,behavior:"instant"});},[location.pathname]);
+  useEffect(() => {
+    setMobileNavOpen(false);
+    if (!location.hash) window.scrollTo({ top: 0, behavior: "instant" });
+  }, [location.pathname]);
   useEffect(()=>{if(!mobileNavOpen)return;const handler=e=>{if(e.key==="Escape")setMobileNavOpen(false)};window.addEventListener("keydown",handler);return()=>window.removeEventListener("keydown",handler)},[mobileNavOpen]);
 
   return (
@@ -1821,7 +1831,7 @@ export default function Dashboard() {
         <header className="workspace-header">
           <div className="workspace-heading-wrap">
             <button className="mobile-sidebar-toggle" type="button" aria-label="Open workspace navigation" aria-controls="workspace-navigation" aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen(true)}><List size={21} aria-hidden="true" /></button>
-            <div className="workspace-heading"><span className="workspace-overline">WORKSPACE <span aria-hidden="true">/</span> {activePage === "pool-detail" ? "POOL EXPLORER" : NAV_GROUPS.find(group=>group.items.some(item=>item.id===activeNav))?.label.toUpperCase()}</span><h1>{title}</h1><p>{subtitle}</p></div>
+            <div className="workspace-heading"><span className="workspace-overline">WORKSPACE <span aria-hidden="true">/</span> {breadcrumbLabel}</span><h1>{title}</h1><p>{subtitle}</p></div>
           </div>
           <div className="workspace-controls">
             <a className="workspace-data-credit" href="https://docs.coingecko.com/reference/introduction" target="_blank" rel="noreferrer">Built with CoinGecko API ↗</a>
