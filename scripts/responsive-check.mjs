@@ -893,7 +893,7 @@ try {
       await page.route("**/api/gecko/networks/solana/pools/" + unstablePoolAddress + "*", async (route) => {
         const url = new URL(route.request().url());
         if (url.searchParams.get("fresh") !== "1") {
-          await route.continue();
+          await route.fallback();
           return;
         }
         forcedTvlReads += 1;
