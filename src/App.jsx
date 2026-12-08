@@ -6,6 +6,8 @@ const Dashboard = lazy(() => import("./Dashboard.jsx"));
 import { WaveLogo, MiniSolanaMark } from "./BrandMark.jsx";
 import { fetchSolanaPools, formatUsd } from "./services/geckoTerminal.js";
 import { getRankablePools } from "./services/poolQuality.js";
+import GuidedPresets from "./GuidedPresets.jsx";
+import { VERIFIED_LIQUIDITY_CASE_STUDY } from "./services/hackathonEvidence.js";
 
 function ArrowRight() {
   return (
@@ -164,11 +166,11 @@ function LandingPage() {
           <div className="hero-copy">
             <p className="hero-kicker"><span /> SOLANA ON-CHAIN INTELLIGENCE</p>
             <h1 id="hero-title">
-              <span>See where</span><span className="gradient-word">liquidity moves.</span>
+              <span>One pool can</span><span className="gradient-word">distort the picture.</span>
             </h1>
-            <p className="hero-subtitle">Track where liquidity moves on Solana.</p>
+            <p className="hero-subtitle">PoolTrace flags anomalous liquidity before it distorts your rankings.</p>
             <p className="hero-description">
-              Find liquidity pools, see money entering or leaving them, and check the transactions yourself. No wallet or trading required.
+              Compare raw and rankable pool TVL, inspect supported liquidity removals, and follow the transaction evidence yourself. Read-only: no wallet, custody or trade execution.
             </p>
             <p className="hero-data-credit">
               <a href="https://docs.coingecko.com/reference/introduction" target="_blank" rel="noreferrer">Built with CoinGecko API</a>
@@ -176,8 +178,8 @@ function LandingPage() {
             </p>
 
             <div className="hero-actions">
-              <button className="action-button primary-button" type="button" onClick={() => navigate("/app/explorer")}>
-                <span>Explore pools</span>
+              <button className="action-button primary-button" type="button" onClick={() => navigate("/app?preset=illusion")}>
+                <span>See the $456M case</span>
                 <ArrowRight />
               </button>
               <a className="action-button secondary-button" href="#features">
@@ -185,6 +187,16 @@ function LandingPage() {
                 <ArrowRight />
               </a>
             </div>
+            <div className="hero-case-study" aria-label="Verified historical liquidity anomaly case study">
+              <div className="hero-case-study-heading"><strong>THE $456M ILLUSION</strong><span>VERIFIED SNAPSHOT · {VERIFIED_LIQUIDITY_CASE_STUDY.observedAt}</span></div>
+              <div className="hero-case-study-metrics">
+                <div><small>Raw provider TVL</small><strong>{formatUsd(VERIFIED_LIQUIDITY_CASE_STUDY.rawTvlUsd)}</strong></div>
+                <div><small>After anomaly quarantine</small><strong>{formatUsd(VERIFIED_LIQUIDITY_CASE_STUDY.rankableTvlUsd)}</strong></div>
+                <div><small>One flagged pool's raw share</small><strong>{VERIFIED_LIQUIDITY_CASE_STUDY.flaggedPoolSharePct.toFixed(1)}%</strong></div>
+              </div>
+              <p>One flagged {VERIFIED_LIQUIDITY_CASE_STUDY.flaggedPoolPair} provider record dominated a 20-pool loaded sample. PoolTrace excluded 12 anomalous records, leaving $27.30M across 8 rankable pools; this was not a network-wide Solana TVL figure.</p>
+            </div>
+            <GuidedPresets variant="landing" pools={liveSnapshot.pools} status={liveSnapshot.status} onSelect={(id) => navigate((id === "drain" || id === "whale" ? "/app/radar" : "/app") + "?preset=" + encodeURIComponent(id))} />
 
             <div className="hero-proofline" aria-label="Product principles">
               <span>READ-ONLY ANALYTICS</span>
