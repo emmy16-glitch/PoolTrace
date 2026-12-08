@@ -61,7 +61,10 @@ No API key is committed to the repository. The CoinGecko Analyst API key is read
 
 ## What currently works
 
-- Live Solana top-pool discovery and pool search through GeckoTerminal API v2\n- Four one-click guided investigation presets on the landing page and workspace Overview\n- A dated anomaly case study that separates historical proof from the current provider snapshot\n- A read-only pool exit-impact estimator with $1k, $10k and $50k shortcuts; it is explicitly a balanced 50/50 constant-product proxy, not an executable quote
+- Live Solana top-pool discovery and pool search through GeckoTerminal API v2
+- Four one-click guided investigation presets on the landing page and workspace Overview
+- A dated anomaly case study that separates historical proof from the current provider snapshot
+- A read-only pool exit-impact estimator with $1k, $10k and $50k shortcuts; it is explicitly a balanced 50/50 constant-product proxy, not an executable quote
 - Pool filters for DEX, minimum liquidity, and minimum 24-hour volume
 - Current pool liquidity, 24-hour volume, base-token price, price change, age, and transaction counts when supplied by the provider
 - Pool-specific historical price and volume charts from real OHLCV candles
@@ -78,6 +81,8 @@ No API key is committed to the repository. The CoinGecko Analyst API key is read
 - Manual refresh and optional 60-second refresh of the top-pool list
 
 ## Data integrity rules
+
+- The exit-cost estimator uses aggregate provider TVL with an explicitly stated balanced 50/50 constant-product assumption because the pool-list response does not expose both live reserve balances. It is not a swap quote, and concentrated, dynamic or imbalanced pools can differ materially.
 
 - The production frontend contains no sample market figures or fabricated pool, trade, event, or alert records.
 - Missing provider fields display as unavailable; they are not silently converted to zero.
@@ -175,7 +180,9 @@ The interface is designed to explain the source and limitations of its data. It 
 
 ## Reliability and market research hardening
 
-- GeckoTerminal requests retry transient network, rate-limit, and server errors with bounded backoff.\n- DEX discovery uses the provider-canonical `meteora-damm-v2` identifier; after a transient volume-sort failure it can fall back to the documented transaction-count sort, records that fallback, and stops a DEX only after two consecutive failed pages.
+- GeckoTerminal requests retry transient network, rate-limit, and server errors with bounded backoff.
+- DEX discovery uses the provider-canonical `meteora-damm-v2` identifier; after a transient volume-sort failure it can fall back to the documented transaction-count sort, records that fallback, and stops a DEX only after two consecutive failed pages.
+- DEX discovery uses the provider-canonical `meteora-damm-v2` identifier; after a transient volume-sort failure it can fall back to the documented transaction-count sort, records that fallback, and stops a DEX only after two consecutive failed pages.
 - A bounded in-memory cache keeps recently successful responses available for up to five minutes during provider outages; the interface labels stale data rather than presenting it as live.
 - Automatic refresh pauses while the browser tab is hidden and does not start overlapping refreshes.
 - The Overview includes field-by-field data coverage and cache freshness for the loaded pool set.
