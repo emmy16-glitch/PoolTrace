@@ -180,6 +180,17 @@ export async function discoverSupportedLiquidityPools({
   };
 }
 
+const FATAL_LIQUIDITY_EVENT_ERROR_CODES = new Set([
+  "PROVIDER_NOT_CONFIGURED",
+  "PROVIDER_RATE_LIMITED",
+  "PROVIDER_UNAVAILABLE",
+  "PROVIDER_AUTH_FAILED",
+  "PLAN_UPGRADE_REQUIRED",
+  "CLIENT_RATE_LIMITED",
+  "SCAN_BUDGET_EXCEEDED",
+  "INVALID_PROVIDER_RESPONSE"
+]);
+
 export async function scanSupportedPoolLiquidityEvents(pools = [], {
   signal,
   limit = LIQUIDITY_RADAR_LIMITS.maxPoolsPerScan,
@@ -207,10 +218,12 @@ export async function scanSupportedPoolLiquidityEvents(pools = [], {
   const selectedPools = uniquePools.slice(0, safeLimit);
   const scans = new Array(selectedPools.length);
   let nextIndex = 0;
+  let fatalError = null;
 
   const worker = async () => {
     while (true) {
       if (signal?.aborted) throw abortError();
+      if (fatalError) return;
       const index = nextIndex;
       nextIndex += 1;
       if (index >= selectedPools.length) return;
@@ -241,9 +254,14 @@ export async function scanSupportedPoolLiquidityEvents(pools = [], {
           status: "error",
           error: {
             code: error?.code || "LIQUIDITY_EVENTS_REQUEST_FAILED",
-            message: error?.message || "Liquidity events could not be loaded."
+            message: error?.message || "Liquidity events could not be loaded.",
+            retryAfter: error?.retryAfter || null
           }
         };
+        if (FATAL_LIQUIDITY_EVENT_ERROR_CODES.has(error?.code)) {
+          fatalError = fatalError || error;
+          return;
+        }
       }
     }
   };
@@ -251,6 +269,7 @@ export async function scanSupportedPoolLiquidityEvents(pools = [], {
   await Promise.all(
     Array.from({ length: Math.min(safeConcurrency, selectedPools.length) }, () => worker())
   );
+  if (fatalError) throw fatalError;
 
   return {
     supportedPoolCount: uniquePools.length,

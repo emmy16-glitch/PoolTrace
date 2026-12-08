@@ -514,7 +514,7 @@ export async function fetchPoolLiquidityEvents(address, {
 
   const response = await fetch(
     "/api/solana/pools/" + encodeURIComponent(address) + "/liquidity-events?" + params.toString(),
-    { signal, headers: { Accept: "application/json" } }
+    { signal: createRequestSignal(signal), headers: { Accept: "application/json" } }
   );
 
   let payload;

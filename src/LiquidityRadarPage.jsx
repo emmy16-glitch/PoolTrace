@@ -318,11 +318,13 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history,
       ? "Analyst plan access is required"
       : error?.code === "PROVIDER_AUTH_FAILED"
         ? "CoinGecko rejected the configured API key"
-        : error?.code === "PROVIDER_RATE_LIMITED"
-          ? "GeckoTerminal rate limit reached"
+        : ["PROVIDER_RATE_LIMITED", "CLIENT_RATE_LIMITED", "SCAN_BUDGET_EXCEEDED"].includes(error?.code)
+          ? "Liquidity-event request limit reached"
           : error?.code === "PROVIDER_UNAVAILABLE"
-            ? "GeckoTerminal is temporarily unavailable"
-            : "Liquidity scan could not be completed";
+            ? "A liquidity data provider is temporarily unavailable"
+            : error?.code === "INVALID_PROVIDER_RESPONSE"
+              ? "A liquidity data provider returned an invalid response"
+              : "Liquidity scan could not be completed";
 
   return (
     <div className="page-content liquidity-radar-page">
@@ -387,7 +389,10 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history,
         <article className="dashboard-panel">
           <EmptyState
             title={errorTitle}
-            description={error?.message || "The provider did not return usable liquidity-event data."}
+            description={[
+              error?.message || "The provider did not return usable liquidity-event data.",
+              error?.retryAfter ? "Retry after " + error.retryAfter + "." : ""
+            ].filter(Boolean).join(" ")}
             action="Try scan again"
             onAction={runScan}
             icon={WarningCircle}
@@ -409,6 +414,10 @@ function LiquidityRadarPage({ pools, onOpenPool, dataStatus, fetchedAt, history,
           {intelligence.failedPoolCount > 0 && (
             <p className="inline-error" role="status">
               {intelligence.failedPoolCount} pool request(s) failed. Successful pool results remain visible; inspect the per-pool status below.
+              {" "}{scanData.scans.find((scan) => scan.status === "error")?.error?.message || ""}
+              {scanData.scans.find((scan) => scan.status === "error")?.error?.retryAfter
+                ? " Retry after " + scanData.scans.find((scan) => scan.status === "error").error.retryAfter + "."
+                : ""}
             </p>
           )}
 

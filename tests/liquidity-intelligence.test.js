@@ -157,6 +157,41 @@ test("scans only the ten highest-liquidity supported pools with bounded concurre
 });
 
 
+test("stops a broad event scan after a global provider configuration failure", async () => {
+  const originalFetch = global.fetch;
+  let requestCount = 0;
+  global.fetch = async () => {
+    requestCount += 1;
+    return {
+      ok: false,
+      status: 503,
+      headers: { get: () => null },
+      async json() {
+        return { error: {
+          code: "PROVIDER_NOT_CONFIGURED",
+          message: "Liquidity events are not configured.",
+          retryAfter: "60"
+        } };
+      }
+    };
+  };
+
+  try {
+    const supported = Array.from({ length: 10 }, (_, index) =>
+      pool("NoKeyPool" + index + "1111111111111111111111111", "PumpSwap", (10 - index) * 1000)
+    );
+    await assert.rejects(
+      () => scanSupportedPoolLiquidityEvents(supported, { limit: 10, concurrency: 2 }),
+      (error) => error.code === "PROVIDER_NOT_CONFIGURED" &&
+        error.retryAfter === "60" &&
+        /not configured/i.test(error.message)
+    );
+    assert.equal(requestCount, 2);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test("exports an auditable CSV with source, pool, event and Solscan evidence", async () => {
   const { buildLiquidityRadarCsv } = await import("../src/services/liquidityIntelligence.js");
   const timestamp = 1_800_000_000_000;
