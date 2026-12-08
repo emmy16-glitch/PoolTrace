@@ -139,7 +139,7 @@ npm run test:responsive
 npm run smoke:provider
 ~~~
 
-The build workflow audits dependencies for high-severity advisories, runs the frontend build, API regression tests and Playwright checks at desktop, tablet and mobile sizes. The API suite also checks the Vercel SPA rewrite rules and confirms they do not capture serverless API routes. The responsive suite exercises every workspace destination, trailing-slash deep links, active navigation state and mobile drawer close behaviour, in addition to layout and core interactions. The provider smoke test calls the public production deployment, checks Overview and Radar deep links with and without trailing slashes, and exercises real provider-backed endpoints; do not run it repeatedly in a short period.
+The build workflow audits dependencies and fails on high-severity npm advisories, then runs the frontend build, API regression tests and Playwright checks at desktop, tablet and mobile sizes. The API suite also checks the Vercel SPA rewrite rules and confirms they do not capture serverless API routes. The responsive suite exercises every workspace destination, trailing-slash deep links, active navigation state and mobile drawer close behaviour, in addition to layout and core interactions. The provider smoke test calls the public production deployment, checks Overview and Radar deep links with and without trailing slashes, and exercises real provider-backed endpoints; do not run it repeatedly in a short period.
 
 ## Latest verification
 
