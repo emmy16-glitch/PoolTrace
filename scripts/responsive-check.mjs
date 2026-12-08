@@ -21,15 +21,15 @@ const tokens = [
   { id: "solana_jup", type: "token", attributes: { address: "11111111111111111111111111111125", name: "Jupiter", symbol: "JUP" } },
   { id: "raydium", type: "dex", attributes: { name: "Raydium" } },
   { id: "orca", type: "dex", attributes: { name: "Orca" } },
-  { id: "meteora_damm_v2", type: "dex", attributes: { name: "Meteora DAMM v2" } },
-  { id: "pump_swap", type: "dex", attributes: { name: "PumpSwap" } }
+  { id: "meteora-damm-v2", type: "dex", attributes: { name: "Meteora DAMM v2" } },
+  { id: "pumpswap", type: "dex", attributes: { name: "PumpSwap" } }
 ];
 
 const poolRows = [
   { address: "11111111111111111111111111111112", base: "solana_sol", quote: "solana_usdc", dex: "raydium", name: "SOL / USDC", tvl: "42000000", volume: "58000000", price: "182.45", change: "2.4", buys: 4200, sells: 3800, net: "1250000", created: "2024-02-10T12:00:00Z" },
   { address: "11111111111111111111111111111113", base: "solana_wif", quote: "solana_sol", dex: "orca", name: "WIF / SOL", tvl: "8500000", volume: "21000000", price: "2.85", change: "12.6", buys: 6200, sells: 5100, net: "720000", created: "2024-08-15T12:00:00Z" },
-  { address: "11111111111111111111111111111114", base: "solana_bonk", quote: "solana_sol", dex: "meteora_damm_v2", name: "BONK / SOL", tvl: "6100000", volume: "4500000", price: "0.000025", change: "-3.2", buys: 900, sells: 1050, net: "-180000", created: "2025-01-20T12:00:00Z" },
-  { address: "11111111111111111111111111111115", base: "solana_jup", quote: "solana_sol", dex: "pump_swap", name: "JUP / SOL", tvl: "12500000", volume: "8200000", price: "0.91", change: "1.1", buys: 1300, sells: 1200, net: "65000", created: "2024-04-11T12:00:00Z" }
+  { address: "11111111111111111111111111111114", base: "solana_bonk", quote: "solana_sol", dex: "meteora-damm-v2", name: "BONK / SOL", tvl: "6100000", volume: "4500000", price: "0.000025", change: "-3.2", buys: 900, sells: 1050, net: "-180000", created: "2025-01-20T12:00:00Z" },
+  { address: "11111111111111111111111111111115", base: "solana_jup", quote: "solana_sol", dex: "pumpswap", name: "JUP / SOL", tvl: "12500000", volume: "8200000", price: "0.91", change: "1.1", buys: 1300, sells: 1200, net: "65000", created: "2024-04-11T12:00:00Z" }
 ];
 
 function poolResource(row) {
@@ -41,6 +41,7 @@ function poolResource(row) {
       name: row.name,
       pool_created_at: row.created,
       base_token_price_usd: row.price,
+      quote_token_price_usd: row.quotePrice || (row.quote === "solana_usdc" ? "1" : "182.45"),
       price_change_percentage: { h24: row.change },
       volume_usd: { h24: row.volume },
       reserve_in_usd: row.tvl,
@@ -341,6 +342,8 @@ try {
       heading: Boolean(document.querySelector("#hero-title")?.getBoundingClientRect().height),
       launch: Boolean(document.querySelector(".primary-button")?.getBoundingClientRect().height),
       featureCount: document.querySelectorAll(".feature-item").length,
+      presetCount: document.querySelectorAll(".guided-preset-button").length,
+      caseStudy: Boolean(document.querySelector(".hero-case-study")),
       methodologyLink: [...document.querySelectorAll(".desktop-nav a, .mobile-nav a")].some((link) => link.getAttribute("href") === "#methodology"),
       methodologySection: Boolean(document.querySelector("#methodology")),
       coinGeckoCredit: [...document.querySelectorAll(".hero-data-credit a")].some((link) =>
@@ -350,7 +353,7 @@ try {
         copy.scrollWidth <= copy.clientWidth + 1
       )
     }));
-    if (!landing.heading || !landing.launch || landing.featureCount !== 4 || !landing.methodologyLink || !landing.methodologySection || !landing.coinGeckoCredit || !landing.featureTextFits) {
+    if (!landing.heading || !landing.launch || landing.featureCount !== 4 || landing.presetCount !== 4 || !landing.caseStudy || !landing.methodologyLink || !landing.methodologySection || !landing.coinGeckoCredit || !landing.featureTextFits) {
       throw new Error(viewport.name + ": landing page contains missing content or overflowing feature copy " + JSON.stringify(landing));
     }
     if (viewport.mobile) {
@@ -367,8 +370,25 @@ try {
       await page.screenshot({ path: "artifacts/pooltrace-landing-" + viewport.name + ".png", fullPage: true });
     }
 
+    if (viewport.name === "desktop-1536") {
+      await page.getByRole("button",{name:"Open preset: Top real pools"}).click();
+      await page.waitForURL("**/app?preset=top-volume");
+      await page.getByRole("heading",{name:"Top real pools by 24H volume"}).waitFor({state:"visible"});
+      await page.goto(baseUrl,{waitUntil:"networkidle"});
+      await page.getByRole("button",{name:"Open preset: PumpSwap drain"}).click();
+      await page.waitForURL("**/app/radar?preset=drain");
+      await page.getByRole("heading",{name:"PumpSwap drain"}).waitFor({state:"visible"});
+      await page.getByText(/Scan complete ·/).waitFor({state:"visible"});
+      await page.goto(baseUrl,{waitUntil:"networkidle"});
+      await page.getByRole("button",{name:"Open preset: Whale moves pool to pool"}).click();
+      await page.waitForURL("**/app/radar?preset=whale");
+      await page.getByRole("heading",{name:"Whale moves pool to pool"}).waitFor({state:"visible"});
+      await page.getByText(/Observed remove → add sequence/).waitFor({state:"visible"});
+      await page.goto(baseUrl,{waitUntil:"networkidle"});
+    }
     await page.locator(".hero .primary-button").click();
-    await page.waitForURL("**/app/explorer");
+    await page.waitForURL("**/app?preset=illusion");
+    await page.getByRole("heading",{name:"The $456M illusion"}).waitFor({state:"visible"});
     await page.locator(".dashboard-shell").waitFor({ state: "visible" });
     if(viewport.mobile){await page.getByRole("navigation",{name:"Quick navigation"}).waitFor({state:"visible"});await page.getByRole("button",{name:"Home",exact:true}).click();await page.waitForURL("**/app");await page.getByRole("button",{name:"Explore",exact:true}).click();await page.waitForURL("**/app/explorer");}
     if (viewport.mobile) {
@@ -393,6 +413,7 @@ try {
     }
 
     await page.getByRole("heading",{name:"What would you like to investigate?"}).waitFor({state:"visible"});
+    if(await page.locator(".guided-presets-workspace .guided-preset-button").count()!==4)throw new Error(viewport.name+": workspace guided presets are incomplete");
     await page.locator(".market-summary-disclosure>summary").click();
     await page.locator(".live-chart-area .recharts-bar-rectangle").first().waitFor({state:"visible"});
     const overview = await page.evaluate(() => {
@@ -479,6 +500,13 @@ try {
       await page.locator(".pool-identity").filter({ hasText: "WIF/SOL" }).click();
       await page.locator(".workspace-heading h1").filter({ hasText: "WIF/SOL" }).waitFor({ state: "visible" });
       await page.locator(".live-detail-chart .recharts-area").waitFor({ state: "visible" });
+      await page.locator(".pool-exit-estimator").waitFor({state:"visible"});
+      await page.getByRole("button",{name:"$10,000",exact:true}).click();
+      const impact10=Number.parseFloat(await page.locator(".exit-estimator-results>div").nth(1).locator("strong").innerText());
+      await page.getByRole("button",{name:"$50,000",exact:true}).click();
+      const impact50=Number.parseFloat(await page.locator(".exit-estimator-results>div").nth(1).locator("strong").innerText());
+      if(!Number.isFinite(impact10)||!Number.isFinite(impact50)||impact50<=impact10)throw new Error(viewport.name+": exit estimator did not increase modeled impact with order size");
+      await assertNoOverflow(page,viewport,"pool exit estimator");
       if (viewport.name === "mobile-390") {
         await page.waitForTimeout(650);
         await page.screenshot({ path: "artifacts/pooltrace-detail-mobile-390.png", fullPage: true });
@@ -640,6 +668,13 @@ try {
       await anomaly.locator("summary").click();
       await anomaly.locator(".pool-table-row").first().waitFor({state:"visible"});
       await assertPoolRowGeometry(page,viewport,"flagged and long-label fixtures");
+      await anomaly.getByRole("button",{name:"Open WIF/SOL pool details",exact:true}).click();
+      await page.locator(".pool-exit-estimator").waitFor({state:"visible"});
+      await page.getByRole("button",{name:"$50,000",exact:true}).click();
+      const tinyImpact=Number.parseFloat(await page.locator(".exit-estimator-results>div").nth(1).locator("strong").innerText());
+      if(!(tinyImpact>25))throw new Error(viewport.name+": tiny-TVL exit estimate did not show extreme modeled impact");
+      await page.locator(".exit-estimator-warning.is-severe").waitFor({state:"visible"});
+      await assertNoOverflow(page,viewport,"tiny-TVL exit estimate");
       await assertNoOverflow(page,viewport,"flagged pool layout");
       if(viewport.name==="mobile-390")await page.screenshot({path:"artifacts/pooltrace-mobile-collision-check.png",fullPage:true});
     }
