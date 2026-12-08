@@ -13,7 +13,7 @@ test("recognizes PumpSwap pools by provider DEX identifier", () => {
 });
 
 test("recognizes Meteora DAMM v2 but not generic Meteora pools", () => {
-  assert.equal(isLiquidityEventsSupported({ dexId: "meteora_damm_v2", dex: "Meteora DAMM V2" }), true);
+  assert.equal(isLiquidityEventsSupported({ dexId: "meteora-damm-v2", dex: "Meteora DAMM V2" }), true);
   assert.equal(isLiquidityEventsSupported({ dexId: "meteora", dex: "Meteora" }), false);
   assert.equal(isLiquidityEventsSupported({ dexId: "meteora_dlmm", dex: "Meteora DLMM" }), false);
 });
