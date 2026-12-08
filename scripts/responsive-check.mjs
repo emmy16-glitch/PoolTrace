@@ -264,6 +264,7 @@ async function waitForServer() {
 async function captureScreenshot(page, options) {
   const skipLink = page.locator(".workspace-skip-link");
   const hasSkipLink = (await skipLink.count()) > 0;
+  await page.evaluate(() => document.activeElement?.blur?.());
   if (hasSkipLink) {
     await skipLink.evaluate((element) => {
       element.blur();
@@ -436,6 +437,21 @@ try {
     }
     await page.getByRole("button", { name: "Overview", exact: true }).click();
     await page.waitForURL("**/app");
+    await page.evaluate(() => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      window.scrollTo(0, 0);
+    });
+    await page.keyboard.press("Tab");
+    const skipLinkState = await page.locator(".workspace-skip-link").evaluate((element) => ({
+      focused: document.activeElement === element,
+      top: element.getBoundingClientRect().top
+    }));
+    if (!skipLinkState.focused || skipLinkState.top < 0 || skipLinkState.top > 80) {
+      throw new Error(viewport.name + ": the keyboard skip link is not the first visible workspace control " + JSON.stringify(skipLinkState));
+    }
+    await page.keyboard.press("Enter");
+    const mainHasFocus = await page.locator("#workspace-content").evaluate((element) => document.activeElement === element);
+    if (!mainHasFocus) throw new Error(viewport.name + ": the workspace skip link did not move focus to main content");
     const sourceStatus = page.locator(".source-status");
     await sourceStatus.waitFor({ state: "visible" });
     await captureScreenshot(page, { path: "artifacts/debug-workspace-" + viewport.name + ".png", fullPage: true });

@@ -1777,6 +1777,7 @@ export default function Dashboard() {
 
   return (
     <div className="dashboard-shell">
+      <a className="skip-link workspace-skip-link" href="#workspace-content">Skip to workspace content</a>
       {mobileNavOpen && <button className="sidebar-scrim" type="button" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)} />}
       <aside id="workspace-navigation" className={"dashboard-sidebar " + (mobileNavOpen ? "sidebar-open" : "")}>
         <button className="dashboard-brand" type="button" onClick={() => navigate("/")}>
@@ -1810,8 +1811,7 @@ export default function Dashboard() {
         </div>
       </aside>
 
-      <a className="skip-link workspace-skip-link" href="#workspace-content">Skip to workspace content</a>
-      <main className="dashboard-main" id="workspace-content">
+      <main className="dashboard-main" id="workspace-content" tabIndex={-1}>
         {watchlistNotice && (
           <div className="workspace-toast" role="status">
             <span>{watchlistNotice}</span>{watchlistNotice.startsWith("Saved to")&&<button type="button" className="toast-view" onClick={()=>{setWatchlistNotice("");navigateTo("watchlist")}}>View saved</button>}
