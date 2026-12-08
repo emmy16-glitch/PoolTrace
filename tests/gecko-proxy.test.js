@@ -98,6 +98,22 @@ test("proxies an allowed Solana pool-list request and caches the provider respon
   assert.equal(calls, 1);
 });
 
+test("a fresh detail recheck bypasses the server cache and disables edge caching", async () => {
+  let calls = 0;
+  global.fetch = async () => jsonResponse(200, { data: [{ id: "solana_fresh_" + (++calls) }] });
+  const first = createResponse();
+  await geckoProxyHandler(request(["networks", "solana", "pools", VALID_ADDRESS]), first);
+  assert.equal(first.headers["X-Data-Cache"], "MISS");
+
+  const refreshed = createResponse();
+  await geckoProxyHandler(request(["networks", "solana", "pools", VALID_ADDRESS], { fresh: "1" }), refreshed);
+  assert.equal(refreshed.statusCode, 200);
+  assert.equal(refreshed.headers["X-Data-Cache"], "REFRESH");
+  assert.equal(refreshed.headers["Cache-Control"], "no-store");
+  assert.equal(refreshed.body.data[0].id, "solana_fresh_2");
+  assert.equal(calls, 2);
+});
+
 test("proxies a bounded search query and forces the Solana network", async () => {
   let requestedUrl;
   global.fetch = async (url) => {

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fetchSolanaDexes, fetchSolanaPools, fetchSolanaPoolsByDex, formatPrice, formatTokenAmount } from "../src/services/geckoTerminal.js";
+import { fetchSolanaDexes, fetchSolanaPools, fetchSolanaPoolsByDex, fetchSolanaPoolDetails, formatPrice, formatTokenAmount } from "../src/services/geckoTerminal.js";
 
 const originalFetch = global.fetch;
 const originalNow = Date.now;
@@ -135,6 +135,25 @@ test("discovers Solana DEX identifiers and fetches per-DEX pages through the sam
   assert.equal(requested[1].pathname, "/api/gecko/networks/solana/dexes/meteora-damm-v2/pools");
   assert.equal(requested[1].searchParams.get("page"), "3");
   assert.equal(requested[1].searchParams.get("sort"), "h24_tx_count_desc");
+});
+
+test("forces a direct pool detail recheck past both browser and edge caches", async () => {
+  let requestedUrl = null;
+  let fetchOptions = null;
+  global.fetch = async (url, options) => {
+    requestedUrl = new URL(url, "https://pooltrace.test");
+    fetchOptions = options;
+    return jsonResponse(200, { data: [{
+      id: "solana_So11111111111111111111111111111111111111112",
+      attributes: { address: "So11111111111111111111111111111111111111112", reserve_in_usd: "125000" },
+      relationships: {}
+    }], included: [] }, { "X-Data-Cache": "REFRESH", "X-Data-Fetched-At": new Date().toISOString() });
+  };
+  const result = await fetchSolanaPoolDetails("So11111111111111111111111111111111111111112", { forceRefresh: true });
+  assert.equal(requestedUrl.searchParams.get("fresh"), "1");
+  assert.equal(fetchOptions.cache, "no-store");
+  assert.equal(fetchOptions.headers["Cache-Control"], "no-cache");
+  assert.equal(result.liquidityUsd, 125000);
 });
 
 test("rejects invalid DEX identifiers before making a request", async () => {
