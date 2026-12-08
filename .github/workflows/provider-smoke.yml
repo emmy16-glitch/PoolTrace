@@ -1,0 +1,25 @@
+name: PoolTrace production provider smoke
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 8 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  production-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Verify production data paths
+        run: npm run smoke:provider
+        env:
+          POOLTRACE_BASE_URL: https://pooltrace.vercel.app
