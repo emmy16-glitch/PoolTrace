@@ -7,7 +7,7 @@ const DEFAULT_BASE_URL = "https://pooltrace.vercel.app";
 const BASE_URL = (process.env.POOLTRACE_BASE_URL || DEFAULT_BASE_URL).replace(/\/+$/, "");
 const MAX_CANDIDATES_PER_DEX = 3;
 const TIMEOUT_MS = 15_000;
-const DEXES = ["pumpswap", "meteora_damm_v2"];
+const DEXES = ["pumpswap", "meteora-damm-v2"];
 
 const base = new URL(BASE_URL);
 if (base.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(base.hostname)) {
