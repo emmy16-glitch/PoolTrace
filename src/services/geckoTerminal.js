@@ -77,7 +77,7 @@ function mapPool(resource, includedById) {
   const quoteSymbol = quoteToken.symbol || "";
   const pair = baseSymbol && quoteSymbol
     ? baseSymbol + "/" + quoteSymbol
-    : (attributes.name || "Unknown pool").replace(/\\s+\\d+(?:\\.\\d+)?%?$/, "");
+    : (attributes.name || "Unknown pool").replace(/\s+\d+(?:\.\d+)?%?$/, "");
   const address = attributes.address || resource.id?.split("_").slice(1).join("_") || "";
   const change = number(attributes.price_change_percentage?.h24);
   const netBuyVolume = number(attributes.net_buy_volume_usd?.h24);
@@ -96,7 +96,7 @@ function mapPool(resource, includedById) {
     baseTokenAddress: baseToken.address || baseId?.split("_").slice(1).join("_") || "",
     quoteTokenAddress: quoteToken.address || quoteId?.split("_").slice(1).join("_") || "",
     dexId: dexId || "",
-    dex: dex.replace(/_/g, " ").replace(/\\b\\w/g, (letter) => letter.toUpperCase()),
+    dex: dex.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()),
     liquidityUsd: liquidity,
     volumeUsd: volume,
     priceUsd: number(attributes.base_token_price_usd),
@@ -128,8 +128,8 @@ function createRequestSignal(signal) {
   return typeof AbortSignal.any === "function" ? AbortSignal.any([signal, timeoutSignal]) : signal;
 }
 
-function retryDelayMs(response, attempt) {
-  const retryAfter = response?.headers?.get("Retry-After");
+function retryDelayMs(response, attempt, retryAfterOverride) {
+  const retryAfter = response?.headers?.get("Retry-After") || retryAfterOverride;
   if (retryAfter) {
     const seconds = Number(retryAfter);
     if (Number.isFinite(seconds)) {
@@ -226,7 +226,7 @@ async function requestJson(path, { signal, allowStale = true } = {}) {
         const retryAfter = response.headers.get("Retry-After") || providerError?.retryAfter;
         if (retryAfter) error.retryAfter = String(retryAfter);
         const retryable = response.status === 429 || response.status >= 500;
-        const retryDelay = retryDelayMs(response, attempt);
+        const retryDelay = retryDelayMs(response, attempt, providerError?.retryAfter);
         if (retryable && attempt < MAX_RETRIES && retryDelay !== null) {
           await waitForRetry(retryDelay, signal);
           continue;
