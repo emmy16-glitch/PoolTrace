@@ -742,7 +742,24 @@ try {
       if(viewport.name==="mobile-390")await captureScreenshot(page, {path:"artifacts/pooltrace-mobile-collision-check.png",fullPage:true});
     }
     if (viewport.name === "mobile-390") {
+      await page.route("**/api/gecko/**", async (route) => {
+        const url = new URL(route.request().url());
+        if (url.pathname.includes("/dexes/") && url.pathname.endsWith("/pools")) {
+          const requestedDex = url.pathname.split("/dexes/")[1]?.split("/")[0];
+          const dexPools = poolRows.filter((pool) => pool.dexId === requestedDex);
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            headers: { "X-Data-Fetched-At": new Date().toISOString() },
+            body: JSON.stringify(poolPayload(dexPools.length ? dexPools : poolRows))
+          });
+          return;
+        }
+        await route.fallback();
+      });
+      let providerErrorRequests = 0;
       await page.route("**/api/solana/pools/*/liquidity-events**", async (route) => {
+        providerErrorRequests += 1;
         await route.fulfill({
           status: 503,
           contentType: "application/json",
@@ -769,6 +786,9 @@ try {
       if (!providerErrorText.includes("CoinGecko event data is not configured") ||
           !providerErrorText.includes("CoinGecko API key is not configured for this Preview deployment.")) {
         throw new Error("The Radar provider-configuration state did not explain the missing CoinGecko key: " + providerErrorText);
+      }
+      if (providerErrorRequests < 1) {
+        throw new Error("The Radar provider-configuration test did not reach the CoinGecko event endpoint.");
       }
       await assertNoOverflow(page, viewport, "liquidity radar provider configuration error");
       await captureScreenshot(page, { path: "artifacts/pooltrace-radar-provider-error-mobile-390.png", fullPage: true });
