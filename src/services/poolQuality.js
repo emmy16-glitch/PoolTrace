@@ -22,10 +22,13 @@ export function assessTvlStability({
   firstRecheckTvlUsd,
   confirmedTvlUsd = null,
   recheckError = null,
+  baselineSource = "loaded list snapshot",
+  allowLowBaseline = false,
   checkedAt = new Date().toISOString()
 } = {}) {
   const comparable = finite(baselineTvlUsd) &&
-    baselineTvlUsd >= TVL_STABILITY_THRESHOLDS.minimumBaselineUsd &&
+    (baselineTvlUsd >= TVL_STABILITY_THRESHOLDS.minimumBaselineUsd ||
+      (allowLowBaseline && baselineTvlUsd >= 0)) &&
     finite(firstRecheckTvlUsd) &&
     firstRecheckTvlUsd >= 0;
   if (!comparable) {
@@ -33,38 +36,40 @@ export function assessTvlStability({
       status: "not_comparable",
       baselineTvlUsd: finite(baselineTvlUsd) ? baselineTvlUsd : null,
       firstRecheckTvlUsd: finite(firstRecheckTvlUsd) ? firstRecheckTvlUsd : null,
+      baselineSource,
       checkedAt
     };
   }
 
-  const changePct = ((firstRecheckTvlUsd - baselineTvlUsd) / baselineTvlUsd) * 100;
-  if (Math.abs(changePct) < TVL_STABILITY_THRESHOLDS.materialChangePct) {
-    return { status: "stable", baselineTvlUsd, firstRecheckTvlUsd, changePct, checkedAt };
-  }
-
+  const baselineDenominator = Math.max(baselineTvlUsd, 0.000001);
+  const changePct = ((firstRecheckTvlUsd - baselineTvlUsd) / baselineDenominator) * 100;
+  const materialChange = Math.abs(changePct) >= TVL_STABILITY_THRESHOLDS.materialChangePct;
   if (!finite(confirmedTvlUsd) || confirmedTvlUsd < 0) {
-    return {
-      status: "changed_unconfirmed",
-      baselineTvlUsd,
-      firstRecheckTvlUsd,
-      changePct,
-      recheckError: recheckError || "A second direct provider read was unavailable.",
-      checkedAt
-    };
+    return materialChange
+      ? {
+          status: "changed_unconfirmed",
+          baselineTvlUsd,
+          firstRecheckTvlUsd,
+          changePct,
+          baselineSource,
+          recheckError: recheckError || "A second direct provider read was unavailable.",
+          checkedAt
+        }
+      : { status: "stable", baselineTvlUsd, firstRecheckTvlUsd, changePct, baselineSource, checkedAt };
   }
 
-  const recheckDifferencePct = firstRecheckTvlUsd === 0
-    ? (confirmedTvlUsd === 0 ? 0 : Infinity)
-    : Math.abs(confirmedTvlUsd - firstRecheckTvlUsd) / firstRecheckTvlUsd * 100;
+  const recheckDifferencePct =
+    Math.abs(confirmedTvlUsd - firstRecheckTvlUsd) /
+    Math.max(Math.abs(firstRecheckTvlUsd), 0.000001) * 100;
+  const consistent = recheckDifferencePct <= TVL_STABILITY_THRESHOLDS.recheckTolerancePct;
   return {
-    status: recheckDifferencePct <= TVL_STABILITY_THRESHOLDS.recheckTolerancePct
-      ? "unstable_rechecked"
-      : "unstable",
+    status: !consistent ? "unstable" : materialChange ? "unstable_rechecked" : "stable",
     baselineTvlUsd,
     firstRecheckTvlUsd,
     confirmedTvlUsd,
     changePct,
     recheckDifferencePct,
+    baselineSource,
     checkedAt
   };
 }

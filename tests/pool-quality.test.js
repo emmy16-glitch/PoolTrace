@@ -116,3 +116,22 @@ test("material TVL changes are rechecked and excluded from rankings until a stab
   assert.equal(failed.status, "changed_unconfirmed");
   assert.equal(assessTvlStability({ baselineTvlUsd: 9_999, firstRecheckTvlUsd: 1 }).status, "not_comparable");
 });
+
+
+test("a previously flagged low-TVL pool can be cleared only after two consistent direct reads", () => {
+  const cleared = assessTvlStability({
+    baselineTvlUsd: 0.000001,
+    firstRecheckTvlUsd: 0.000001,
+    confirmedTvlUsd: 0.000001,
+    allowLowBaseline: true,
+    baselineSource: "recent stable history"
+  });
+  assert.equal(cleared.status, "stable");
+  const changedAgain = assessTvlStability({
+    baselineTvlUsd: 0.000001,
+    firstRecheckTvlUsd: 0.000001,
+    confirmedTvlUsd: 0.00001,
+    allowLowBaseline: true
+  });
+  assert.equal(changedAgain.status, "unstable");
+});
