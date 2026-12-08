@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fetchSolanaDexes, fetchSolanaPools, fetchSolanaPoolsByDex } from "../src/services/geckoTerminal.js";
+import { fetchSolanaDexes, fetchSolanaPools, fetchSolanaPoolsByDex, formatPrice, formatTokenAmount } from "../src/services/geckoTerminal.js";
 
 const originalFetch = global.fetch;
 const originalNow = Date.now;
@@ -217,4 +217,12 @@ test("formats provider pool-name and DEX fallbacks when included resources are a
   const result = await fetchSolanaPools({ page: 998 });
   assert.equal(result.pools[0].pair, "TEST/SOL");
   assert.equal(result.pools[0].dex, "Meteora Damm V2");
+});
+
+
+test("formats small token amounts and prices without unnecessary scientific notation", () => {
+  assert.equal(formatTokenAmount(5.481e-9), "0.000000005481");
+  assert.equal(formatTokenAmount(270.861083), "270.8611");
+  assert.equal(formatPrice(5.7e-11), "$0.000000000057");
+  assert.equal(formatPrice(0.000025), "$0.000025");
 });

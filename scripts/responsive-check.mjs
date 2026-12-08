@@ -631,6 +631,10 @@ try {
       if (await page.locator(".radar-event-row").count() !== 2) {
         throw new Error(viewport.name + ": cross-pool event evidence list did not render both pool events.");
       }
+      await assertNoOverflow(page, viewport, "liquidity radar scan results");
+      if (viewport.name === "mobile-390") {
+        await captureScreenshot(page, { path: "artifacts/pooltrace-liquidity-radar-scan-mobile-390.png", fullPage: true });
+      }
       await page.getByRole("button",{name:"Save research",exact:true}).click();
       await page.getByRole("button",{name:"Saved to research",exact:true}).waitFor({state:"visible"});
       const exportButton = page.getByRole("button", { name: "Export evidence CSV" });
@@ -734,6 +738,28 @@ try {
       await assertNoOverflow(page,viewport,"flagged pool layout");
       if(viewport.name==="mobile-390")await captureScreenshot(page, {path:"artifacts/pooltrace-mobile-collision-check.png",fullPage:true});
     }
+    if (viewport.name === "mobile-390") {
+      await page.route("**/api/solana/pools/*/liquidity-events**", async (route) => {
+        await route.fulfill({
+          status: 503,
+          contentType: "application/json",
+          body: JSON.stringify({
+            error: {
+              code: "PROVIDER_NOT_CONFIGURED",
+              message: "CoinGecko API key is not configured for this Preview deployment."
+            }
+          })
+        });
+      });
+      await page.evaluate(() => sessionStorage.clear());
+      await page.goto(baseUrl + "/app/radar", { waitUntil: "networkidle" });
+      await page.locator(".liquidity-radar-controls .primary-button").click();
+      await page.getByRole("heading", { name: "CoinGecko event data is not configured" }).waitFor({ state: "visible" });
+      await page.getByText(/CoinGecko API key is not configured for this Preview deployment/).waitFor({ state: "visible" });
+      await assertNoOverflow(page, viewport, "liquidity radar provider configuration error");
+      await captureScreenshot(page, { path: "artifacts/pooltrace-radar-provider-error-mobile-390.png", fullPage: true });
+    }
+
     if (pageErrors.length) throw new Error(viewport.name + ": browser runtime errors " + pageErrors.join(" | "));
     console.log("PASS " + viewport.name + ": dashboard UI renders without horizontal overflow.");
     await context.close();

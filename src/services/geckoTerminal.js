@@ -35,7 +35,11 @@ export function formatUsd(value) {
 export function formatPrice(value) {
   const price = number(value);
   if (price === null || price <= 0) return "—";
-  if (price < 0.0001) return "$" + price.toPrecision(4);
+  if (price < 0.0001) {
+    if (price < 1e-14) return "$" + price.toExponential(3);
+    const digits = price < 1e-10 ? 16 : price < 1e-6 ? 12 : 8;
+    return "$" + price.toFixed(digits).replace(/[.]?0+$/, "");
+  }
   if (price < 1) return "$" + price.toFixed(5);
   return "$" + price.toLocaleString("en-US", { maximumFractionDigits: 4 });
 }
@@ -458,8 +462,14 @@ export function formatTokenAmount(value) {
   const amount = number(value);
   if (amount === null) return "—";
   const absolute = Math.abs(amount);
-  if (absolute > 0 && absolute < 0.000001) return amount.toExponential(4);
-  return amount.toLocaleString("en-US", { maximumFractionDigits: 6 });
+  if (absolute > 0 && absolute < 1e-14) return amount.toExponential(3);
+  if (absolute > 0 && absolute < 0.000001) {
+    const digits = absolute < 1e-10 ? 16 : 12;
+    return amount.toFixed(digits).replace(/[.]?0+$/, "");
+  }
+  return amount.toLocaleString("en-US", {
+    maximumFractionDigits: absolute >= 1000 ? 2 : absolute >= 1 ? 4 : 8
+  });
 }
 
 function mapLiquidityEvent(resource) {
