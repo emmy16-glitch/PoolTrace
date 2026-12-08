@@ -21,14 +21,14 @@ const tokens = [
   { id: "solana_jup", type: "token", attributes: { address: "11111111111111111111111111111125", name: "Jupiter", symbol: "JUP" } },
   { id: "raydium", type: "dex", attributes: { name: "Raydium" } },
   { id: "orca", type: "dex", attributes: { name: "Orca" } },
-  { id: "meteora_damm_v2", type: "dex", attributes: { name: "Meteora DAMM v2" } },
+  { id: "meteora-damm-v2", type: "dex", attributes: { name: "Meteora DAMM v2" } },
   { id: "pump_swap", type: "dex", attributes: { name: "PumpSwap" } }
 ];
 
 const poolRows = [
   { address: "11111111111111111111111111111112", base: "solana_sol", quote: "solana_usdc", dex: "raydium", name: "SOL / USDC", tvl: "42000000", volume: "58000000", price: "182.45", change: "2.4", buys: 4200, sells: 3800, net: "1250000", created: "2024-02-10T12:00:00Z" },
   { address: "11111111111111111111111111111113", base: "solana_wif", quote: "solana_sol", dex: "orca", name: "WIF / SOL", tvl: "8500000", volume: "21000000", price: "2.85", change: "12.6", buys: 6200, sells: 5100, net: "720000", created: "2024-08-15T12:00:00Z" },
-  { address: "11111111111111111111111111111114", base: "solana_bonk", quote: "solana_sol", dex: "meteora_damm_v2", name: "BONK / SOL", tvl: "6100000", volume: "4500000", price: "0.000025", change: "-3.2", buys: 900, sells: 1050, net: "-180000", created: "2025-01-20T12:00:00Z" },
+  { address: "11111111111111111111111111111114", base: "solana_bonk", quote: "solana_sol", dex: "meteora-damm-v2", name: "BONK / SOL", tvl: "6100000", volume: "4500000", price: "0.000025", change: "-3.2", buys: 900, sells: 1050, net: "-180000", created: "2025-01-20T12:00:00Z" },
   { address: "11111111111111111111111111111115", base: "solana_jup", quote: "solana_sol", dex: "pump_swap", name: "JUP / SOL", tvl: "12500000", volume: "8200000", price: "0.91", change: "1.1", buys: 1300, sells: 1200, net: "65000", created: "2024-04-11T12:00:00Z" }
 ];
 
