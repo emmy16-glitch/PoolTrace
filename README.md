@@ -1,41 +1,67 @@
 # PoolTrace
 
-PoolTrace is a Solana DEX liquidity intelligence dashboard built around live market data and provider-reported pool activity.
+**PoolTrace flags anomalous Solana liquidity records before they distort pool rankings.**
+
+PoolTrace is a read-only Solana DEX liquidity-intelligence workspace. It compares raw and rankable provider-reported TVL, scans supported liquidity additions and removals, and links observations to on-chain transaction evidence. It does not connect wallets, sign transactions, trade, or take custody.
+
+## The $456M illusion — verified historical case study
+
+At **7 Dec 2026, 19:30 WAT**, a GeckoTerminal API v2 response contained 20 Solana pools with **$483.59M raw provider-reported TVL**. One flagged **USDT/USDT** record represented **94.4%** of that loaded sample; after PoolTrace's anomaly quarantine, **12 anomalous records were excluded**, leaving **$27.30M across 8 rankable pools**. The raw-to-rankable difference was **$456.29M**.
+
+| Historical loaded-sample measure | Value |
+|---|---:|
+| Raw provider-reported TVL | $483.59M |
+| Rankable TVL after quarantine | $27.30M |
+| Difference excluded from headline rankings | $456.29M |
+| Share represented by the flagged record | 94.4% |
+| Anomalous records excluded | 12 |
+| Rankable pools | 8 of 20 |
+
+**Scope matters:** these figures describe one dated 20-pool provider response, not all Solana TVL. The record was flagged for confusable token symbols, the same token on both sides, and an extreme reported price change. A data-quality anomaly is not proof of fraud or a security verdict.
+
+## Try it first
+
+Open the public app at **https://pooltrace.vercel.app/app** and choose one of the four guided presets at the top of the landing page or workspace Overview:
+
+1. **The $456M illusion** — compare current raw and rankable TVL, then inspect the dated anomaly case.
+2. **PumpSwap drain** — run or restore a Liquidity Radar scan and inspect the largest returned PumpSwap removals, their current-TVL comparisons, and Solscan evidence.
+3. **Whale moves pool to pool** — check for a same-sender remove-then-add sequence. If none exists, PoolTrace says so and shows the next-best cross-pool sender observation only when one is present.
+4. **Top real pools** — rank the current loaded provider sample by 24-hour volume after high-severity anomaly quarantine.
+
+Every live preset uses provider responses. Missing data remains unavailable; the dated case study is labelled historical and is never presented as a current market snapshot.
 
 ## Long Tail hackathon build — Liquidity Radar
 
-**Track target:** Trading & Financial Markets.
+**Track:** Trading & Financial Markets · **Hackathon:** Long Tail, CoinGecko API × Superteam · **Submission deadline:** 15 December 2026, 23:59 UTC.
 
-PoolTrace's separately scoped hackathon feature is **Liquidity Radar**, a cross-pool intelligence workspace built during the 1–15 December 2026 Long Tail build window. It extends the existing pool explorer with a new, evidence-first workflow rather than a visual reskin:
+Liquidity Radar is the evidence-first cross-pool workflow built on top of PoolTrace's existing explorer:
 
-- Scans up to 10 of the highest-reported-TVL supported Solana pools in the currently loaded dataset.
-- Uses the CoinGecko Onchain API liquidity-events endpoint to retrieve up to 50 recent add/remove events per selected pool, with two requests in flight at a time.
-- Calculates sample add/remove event totals and shows how much of the returned event sample falls within the last 24 hours.
-- Flags large removal observations only when both the event's USD value and its ratio to current reported pool TVL cross explicit thresholds.
-- Detects a possible cross-pool sequence when the same provider-reported transaction sender removes liquidity from one pool and later adds liquidity to another within six hours.
-- Links each event and sender to Solscan so a user can inspect the underlying Solana transaction and address.
-- Shows scan coverage, failed pools, empty results, and whether older event pages remain.
+- Discovers supported Solana pools through GeckoTerminal API v2 and scans up to 10 rankable pools.
+- Uses the CoinGecko Onchain API liquidity-events endpoint for up to 50 recent add/remove events per selected pool, with two event requests in flight at a time.
+- Calculates event-sample totals and flags large removals only when both the USD amount and current-reported-TVL comparison cross explicit thresholds.
+- Detects a possible cross-pool sequence only when the same provider-reported transaction sender removes in one pool and later adds in another within six hours.
+- Links event transactions and sender addresses to Solscan; read-only Solana RPC verification is available for transaction evidence.
+- Reports DEX discovery pages checked, fallback ordering used, and every page failure by DEX, page and message.
 
-**Important interpretation limits:** CoinGecko currently supports this liquidity-events endpoint on Solana for PumpSwap and Meteora DAMM v2, with event history beginning in May 2026. The scan reads only the latest page per pool. Event value divided by current reported TVL is a comparison, not historical TVL at the event block. A transaction sender may be a router or intermediary; a matching sender is not proof of common LP ownership or direct movement of the same funds. PoolTrace does not label these observations as exploits, audits, or trade instructions.
+**Interpretation limits:** event value divided by current reported TVL is a comparison, not historical TVL at the event block. A transaction sender may be a router or intermediary; a sender match does not prove beneficial LP ownership or that the same funds moved. Liquidity Radar is a monitoring tool, not an exploit detector, audit, or trading recommendation.
 
-This is the new, separately identifiable hackathon feature. The existing PoolTrace pages are supporting product infrastructure. No API key is committed to the repository; CoinGecko credentials remain server-side.
+No API key is committed to the repository. The CoinGecko Analyst API key is read only by server-side Vercel routes and must never be included in frontend code or build artifacts.
 
 ### Submission checklist
 
-- [ ] Public GitHub repository
-- [ ] Claim the complimentary CoinGecko Analyst key by 12 December 2026, 23:59 UTC
-- [ ] Public live demo with the server-side CoinGecko Analyst+ key configured
-- [ ] End-to-end live scan using real provider records
-- [ ] Demo video of no more than three minutes
-- [ ] README attribution and clear explanation of CoinGecko API usage
-- [ ] Add two to four screenshots or GIFs captured from real provider data, not test fixtures
-- [ ] Clear explanation of meaningful Solana integration
+- [x] Public GitHub repository
+- [ ] Claim the complimentary CoinGecko Analyst key by 12 December 2026, 23:59 UTC — not independently confirmed
+- [ ] Public live demo with the server-side CoinGecko Analyst key — re-check after this branch is deployed
+- [ ] End-to-end live Radar scan with real provider records — re-check after this branch is deployed
+- [ ] Demo video of no more than three minutes — Emmanuel to record separately
+- [x] README attribution and explanation of CoinGecko API usage
+- [ ] Two to four screenshots or GIFs from real provider data — Emmanuel to capture separately
+- [x] Explanation of meaningful Solana integration: read-only RPC verification and Solscan transaction/address evidence
 - [ ] Submission completed on Superteam Earn before 15 December 2026, 23:59 UTC
-
 
 ## What currently works
 
-- Live Solana top-pool discovery and pool search through GeckoTerminal API v2
+- Live Solana top-pool discovery and pool search through GeckoTerminal API v2\n- Four one-click guided investigation presets on the landing page and workspace Overview\n- A dated anomaly case study that separates historical proof from the current provider snapshot\n- A read-only pool exit-impact estimator with $1k, $10k and $50k shortcuts; it is explicitly a balanced 50/50 constant-product proxy, not an executable quote
 - Pool filters for DEX, minimum liquidity, and minimum 24-hour volume
 - Current pool liquidity, 24-hour volume, base-token price, price change, age, and transaction counts when supplied by the provider
 - Pool-specific historical price and volume charts from real OHLCV candles
@@ -74,7 +100,7 @@ This is the new, separately identifiable hackathon feature. The existing PoolTra
 - Used for pool discovery, pool search, pool metrics, OHLCV history, and recent swaps.
 - Provider documentation: https://api.geckoterminal.com/docs/index.html
 
-The public endpoint is rate limited. The dashboard caches responses in memory and only automatically refreshes the top-pool list once per minute. Search and detail requests are user initiated.
+The public endpoint is rate limited. The DEX pool-list endpoint uses provider DEX IDs exactly as returned by the DEX directory (including the hyphen in `meteora-damm-v2`); page numbers are bounded to 1–10. PoolTrace scans a smaller configured subset and records fallback sort use and failed pages. The dashboard caches responses in memory and only automatically refreshes the top-pool list once per minute. Search and detail requests are user initiated.
 
 ### CoinGecko Pro on-chain API
 
@@ -134,7 +160,7 @@ The interface is designed to explain the source and limitations of its data. It 
 
 ## Run locally
 
-1. Install Node.js 20 or newer.
+1. Install Node.js 26 (the version pinned by `package.json` and CI).
 2. Run `npm install`.
 3. Run `npm run dev` for the Vite frontend.
 4. To test the serverless API route locally, use the Vercel development runtime (`npx vercel dev`) with `COINGECKO_API_KEY` set in your local environment.
@@ -149,7 +175,7 @@ The interface is designed to explain the source and limitations of its data. It 
 
 ## Reliability and market research hardening
 
-- GeckoTerminal requests retry transient network, rate-limit, and server errors with bounded backoff.
+- GeckoTerminal requests retry transient network, rate-limit, and server errors with bounded backoff.\n- DEX discovery uses the provider-canonical `meteora-damm-v2` identifier; after a transient volume-sort failure it can fall back to the documented transaction-count sort, records that fallback, and stops a DEX only after two consecutive failed pages.
 - A bounded in-memory cache keeps recently successful responses available for up to five minutes during provider outages; the interface labels stale data rather than presenting it as live.
 - Automatic refresh pauses while the browser tab is hidden and does not start overlapping refreshes.
 - The Overview includes field-by-field data coverage and cache freshness for the loaded pool set.
