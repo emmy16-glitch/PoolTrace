@@ -124,6 +124,7 @@ function TradeTable({ pool, compact = false }) {
     const controller = new AbortController();
     setStatus("loading");
     setRequestError(null);
+    setFetchMeta(null);
     fetchPoolTrades(pool.address, { signal: controller.signal })
       .then((result) => {
         setTrades(result.trades);
@@ -208,7 +209,7 @@ function TradeTable({ pool, compact = false }) {
       requestError?.message || "GeckoTerminal did not return recent trade records.",
       requestError?.status ? "HTTP " + requestError.status : "",
       requestError?.code ? "Code: " + requestError.code : "",
-      requestError?.retryAfter ? "Retry after " + requestError.retryAfter + " seconds." : ""
+      requestError?.retryAfter ? "Retry-After: " + requestError.retryAfter : ""
     ].filter(Boolean).join(" · ");
     return (
       <div className="trade-feed-state">
@@ -416,7 +417,7 @@ function TradeActivityPage({ pools }) {
       </div>
       {selectedPool ? (
         <article className="dashboard-panel event-table-panel">
-          <PanelHeading title={selectedPool.pair} subtitle={selectedPool.dex + " · provider-reported trades from the past 24 hours"} />
+          <PanelHeading title={selectedPool.pair} subtitle={selectedPool.dex + " · recent provider-reported swaps"} />
           <TradeTable pool={selectedPool} />
         </article>
       ) : <article className="dashboard-panel"><EmptyState title="Select a pool" description="Choose a rankable pool to request its recent trades." /></article>}

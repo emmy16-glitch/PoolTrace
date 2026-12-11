@@ -640,7 +640,7 @@ try {
         });
       });
       await openSidebarPage(page, viewport, "Trade Activity");
-      await page.getByRole("heading", { name: "Trade data temporarily unavailable" }).waitFor({ state: "visible" });
+      await page.locator(".empty-state strong").filter({ hasText: "Trade data temporarily unavailable" }).waitFor({ state: "visible" });
       await page.getByText("GeckoTerminal is temporarily unavailable. Try again in a moment.", { exact: true }).waitFor({ state: "visible" });
       await page.getByText(/HTTP 502 · Code: PROVIDER_UNAVAILABLE/).waitFor({ state: "visible" });
       await assertNoOverflow(page, viewport, "trade provider error state");
