@@ -98,6 +98,36 @@ test("proxies an allowed Solana pool-list request and caches the provider respon
   assert.equal(calls, 1);
 });
 
+test("proxies recent trade records for a supported Solana pool", async () => {
+  const address = "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE";
+  let requestedUrl;
+  const payload = {
+    data: [{
+      id: "solana_trade_fixture",
+      type: "trade",
+      attributes: {
+        kind: "buy",
+        volume_in_usd: "125.50",
+        tx_hash: "trade-transaction",
+        tx_from_address: "9emXYGUF7cYtX2uyuZavDhhxZ65wHcYZgRv5AHVAHGSp"
+      }
+    }]
+  };
+  global.fetch = async (url) => {
+    requestedUrl = new URL(url);
+    return jsonResponse(200, payload, { "X-Data-Fetched-At": "2026-12-11T11:48:18Z" });
+  };
+
+  const response = createResponse();
+  await geckoProxyHandler(request(["networks", "solana", "pools", address, "trades"]), response);
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(requestedUrl.origin, "https://api.geckoterminal.com");
+  assert.equal(requestedUrl.pathname, "/api/v2/networks/solana/pools/" + address + "/trades");
+  assert.deepEqual(response.body, payload);
+  assert.equal(response.headers["X-Data-Source"], "GeckoTerminal API v2");
+});
+
 test("proxies a bounded search query and forces the Solana network", async () => {
   let requestedUrl;
   global.fetch = async (url) => {

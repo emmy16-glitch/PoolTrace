@@ -105,6 +105,8 @@ function getDexSummary(pools) {
 function TradeTable({ pool, compact = false }) {
   const [trades, setTrades] = useState([]);
   const [status, setStatus] = useState("loading");
+  const [requestError, setRequestError] = useState(null);
+  const [fetchMeta, setFetchMeta] = useState(null);
   const [largeOnly, setLargeOnly] = useState(false);
   const [sideFilter, setSideFilter] = useState("all");
   const [sortBy, setSortBy] = useState("newest");
@@ -114,21 +116,59 @@ function TradeTable({ pool, compact = false }) {
   useEffect(() => {
     if (!pool?.address) {
       setTrades([]);
+      setFetchMeta(null);
+      setRequestError(null);
       setStatus("empty");
       return undefined;
     }
     const controller = new AbortController();
     setStatus("loading");
+    setRequestError(null);
+    setFetchMeta(null);
     fetchPoolTrades(pool.address, { signal: controller.signal })
       .then((result) => {
-        setTrades(result);
-        setStatus(result.length ? "ready" : "empty");
+        setTrades(result.trades);
+        setFetchMeta({
+          fetchedAt: result.fetchedAt,
+          cached: result.cached,
+          stale: result.stale,
+          refreshError: result.refreshError
+        });
+        setRequestError(null);
+        setStatus(result.trades.length ? "ready" : "empty");
       })
       .catch((error) => {
-        if (error.name !== "AbortError") setStatus("error");
+        if (error.name !== "AbortError") {
+          setRequestError({
+            message: error.message || "GeckoTerminal did not return recent trade records.",
+            code: error.code || "TRADE_REQUEST_FAILED",
+            status: Number.isFinite(error.status) ? error.status : null,
+            retryAfter: error.retryAfter || null
+          });
+          setStatus("error");
+        }
       });
     return () => controller.abort();
   }, [pool?.address, refreshKey]);
+
+  useEffect(() => {
+    let lastResumeRefresh = Date.now();
+    const refreshWhenResumed = () => {
+      if (document.visibilityState === "hidden") return;
+      const now = Date.now();
+      if (now - lastResumeRefresh < 30_000) return;
+      lastResumeRefresh = now;
+      setRefreshKey((value) => value + 1);
+    };
+    window.addEventListener("focus", refreshWhenResumed);
+    window.addEventListener("pageshow", refreshWhenResumed);
+    document.addEventListener("visibilitychange", refreshWhenResumed);
+    return () => {
+      window.removeEventListener("focus", refreshWhenResumed);
+      window.removeEventListener("pageshow", refreshWhenResumed);
+      document.removeEventListener("visibilitychange", refreshWhenResumed);
+    };
+  }, []);
 
   const summary = useMemo(() => summarizeTradeActivity(trades), [trades]);
   const filteredTrades = useMemo(() => trades
@@ -158,16 +198,67 @@ function TradeTable({ pool, compact = false }) {
     setVisibleCount(25);
   }, [pool?.address, largeOnly, sideFilter, sortBy]);
 
+  const retryTradeRequest = () => setRefreshKey((value) => value + 1);
+  const fetchedAtLabel = fetchMeta?.fetchedAt && Number.isFinite(Date.parse(fetchMeta.fetchedAt))
+    ? new Date(fetchMeta.fetchedAt).toLocaleString()
+    : null;
+
   if (status === "loading") return <EmptyState title="Loading pool trades" description="Fetching recent trade records from GeckoTerminal." />;
   if (status === "error") {
-    return <EmptyState title="Trade data unavailable" description="The provider could not return trades for this pool. Your other pool data is unchanged." action="Try again" onAction={() => setRefreshKey((value) => value + 1)} icon={WarningCircle} />;
+    const details = [
+      requestError?.message || "GeckoTerminal did not return recent trade records.",
+      requestError?.status ? "HTTP " + requestError.status : "",
+      requestError?.code ? "Code: " + requestError.code : "",
+      requestError?.retryAfter ? "Retry-After: " + requestError.retryAfter : ""
+    ].filter(Boolean).join(" · ");
+    return (
+      <div className="trade-feed-state">
+        <EmptyState
+          title="Trade data temporarily unavailable"
+          description={requestError?.message || "GeckoTerminal did not return recent trade records."}
+          action="Retry trade request"
+          onAction={retryTradeRequest}
+          icon={WarningCircle}
+        />
+        <p className="trade-feed-error-meta" role="status">{details}</p>
+        <p className="trade-feed-next-step">If this pool keeps failing, choose another pool above. Pool metrics and liquidity data are separate and remain available.</p>
+      </div>
+    );
   }
-  if (!trades.length) return <EmptyState title="No recent trades returned" description="There are no trade records in the provider response for this pool." />;
+  if (!trades.length) {
+    return (
+      <div className="trade-feed-state">
+        <EmptyState
+          title="No recent trades returned"
+          description="GeckoTerminal returned an empty trade list for this pool. This does not mean the pool has no liquidity or no lifetime activity."
+          action="Refresh trades"
+          onAction={retryTradeRequest}
+        />
+        {fetchMeta?.stale && <p className="trade-feed-warning" role="status">Showing the last successful response from {fetchedAtLabel || "an earlier request"}. The latest refresh failed: {fetchMeta.refreshError}</p>}
+      </div>
+    );
+  }
 
   return (
     <div className="trade-table-wrap">
       {!compact && (
         <>
+          <div className="trade-feed-meta" role="status">
+            <span>
+              {fetchMeta?.stale ? "Showing last successful provider response" : "Latest provider response"}
+              {fetchedAtLabel ? " · " + fetchedAtLabel : ""}
+              {fetchMeta?.cached && !fetchMeta?.stale ? " · cached briefly" : ""}
+            </span>
+            <button className="outline-button trade-refresh-button" type="button" onClick={retryTradeRequest}>
+              Refresh trades
+            </button>
+          </div>
+          {fetchMeta?.stale && (
+            <p className="trade-feed-warning" role="status">
+              GeckoTerminal could not refresh this feed. These are the last successful records, not live updates.
+              {fetchMeta.refreshError ? " Latest refresh error: " + fetchMeta.refreshError : ""}
+            </p>
+          )}
           <div className="trade-summary-grid">
             <div><span>Returned records</span><strong>{summary.tradeCount.toLocaleString("en-US")}</strong><small>Provider response sample</small></div>
             <div><span>Known volume total</span><strong>{formatUsd(summary.totalVolumeUsd)}</strong><small>{summary.knownVolumeCount} records with USD volume</small></div>
@@ -326,7 +417,7 @@ function TradeActivityPage({ pools }) {
       </div>
       {selectedPool ? (
         <article className="dashboard-panel event-table-panel">
-          <PanelHeading title={selectedPool.pair} subtitle={selectedPool.dex + " · provider-reported trades from the past 24 hours"} />
+          <PanelHeading title={selectedPool.pair} subtitle={selectedPool.dex + " · recent provider-reported swaps"} />
           <TradeTable pool={selectedPool} />
         </article>
       ) : <article className="dashboard-panel"><EmptyState title="Select a pool" description="Choose a rankable pool to request its recent trades." /></article>}
