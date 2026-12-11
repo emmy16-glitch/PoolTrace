@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fetchSolanaDexes, fetchSolanaPools, fetchSolanaPoolsByDex, formatPrice, formatTokenAmount } from "../src/services/geckoTerminal.js";
+import { fetchPoolTrades, fetchSolanaDexes, fetchSolanaPools, fetchSolanaPoolsByDex, formatPrice, formatTokenAmount, resetGeckoTerminalCacheForTests } from "../src/services/geckoTerminal.js";
 
 const originalFetch = global.fetch;
 const originalNow = Date.now;
@@ -89,24 +89,78 @@ test("does not retry a rate limit before a long Retry-After interval", async () 
   assert.equal(calls, 1);
 });
 
-test("does not serve cached trades as if they were current", async () => {
-  let calls = 0;
-  global.fetch = async () => {
-    calls += 1;
-    if (calls === 1) return jsonResponse(200, { data: [] });
-    return jsonResponse(503, {}, { "Retry-After": "0" });
+test("maps live trade records and returns provider freshness metadata", async () => {
+  resetGeckoTerminalCacheForTests();
+  const address = "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE";
+  const fetchedAt = "2026-12-11T11:48:23.897Z";
+  global.fetch = async (url) => {
+    assert.match(String(url), /\/api\/gecko\/networks\/solana\/pools\//);
+    assert.match(String(url), /\/trades$/);
+    return jsonResponse(200, {
+      data: [{
+        id: "solana_trade_1",
+        type: "trade",
+        attributes: {
+          kind: "sell",
+          volume_in_usd: "401.69",
+          from_token_amount: "7.004594284",
+          to_token_amount: "401.56655",
+          block_timestamp: "2026-12-11T11:48:18Z",
+          tx_from_address: "9emXYGUF7cYtX2uyuZavDhhxZ65wHcYZgRv5AHVAHGSp",
+          tx_hash: "2VWCAkqLCQEaz8oKLjwD2Tpc1gD6bE2y29Yaqd2GgPp3cANowfzh8AVeazoDA3Veq3eW7fGZN63VixcKXZ5dMopA",
+          is_anomalous: false
+        }
+      }]
+    }, { "X-Data-Fetched-At": fetchedAt });
   };
 
-  const address = "So11111111111111111111111111111111111111112";
-  const { fetchPoolTrades } = await import("../src/services/geckoTerminal.js");
-  await fetchPoolTrades(address);
+  const result = await fetchPoolTrades(address);
+  assert.equal(result.trades.length, 1);
+  assert.equal(result.trades[0].side, "sell");
+  assert.equal(result.trades[0].volumeUsd, 401.69);
+  assert.equal(result.trades[0].wallet, "9emXYGUF7cYtX2uyuZavDhhxZ65wHcYZgRv5AHVAHGSp");
+  assert.equal(result.trades[0].txHash.startsWith("2VWCAkq"), true);
+  assert.equal(result.fetchedAt, fetchedAt);
+  assert.equal(result.stale, false);
+});
+
+test("serves the last successful trade response as explicitly stale during a temporary outage", async () => {
+  resetGeckoTerminalCacheForTests();
+  let calls = 0;
+  const address = "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE";
+  const payload = {
+    data: [{
+      id: "trade-cached",
+      type: "trade",
+      attributes: {
+        kind: "buy",
+        volume_in_usd: "125",
+        block_timestamp: "2026-12-11T11:48:18Z",
+        tx_from_address: "9emXYGUF7cYtX2uyuZavDhhxZ65wHcYZgRv5AHVAHGSp",
+        tx_hash: "2VWCAkqLCQEaz8oKLjwD2Tpc1gD6bE2y29Yaqd2GgPp3cANowfzh8AVeazoDA3Veq3eW7fGZN63VixcKXZ5dMopA"
+      }
+    }]
+  };
+  global.fetch = async () => {
+    calls += 1;
+    if (calls === 1) return jsonResponse(200, payload, { "X-Data-Fetched-At": "2026-12-11T11:48:18Z" });
+    return jsonResponse(503, {
+      error: { code: "PROVIDER_UNAVAILABLE", message: "GeckoTerminal is temporarily unavailable." }
+    }, { "Retry-After": "0" });
+  };
+
+  const first = await fetchPoolTrades(address);
+  assert.equal(first.trades.length, 1);
+  assert.equal(first.stale, false);
   const baseNow = originalNow();
   Date.now = () => baseNow + 60_000;
 
-  await assert.rejects(
-    () => fetchPoolTrades(address),
-    (error) => error.status === 503
-  );
+  const second = await fetchPoolTrades(address);
+  assert.equal(second.trades.length, 1);
+  assert.equal(second.cached, true);
+  assert.equal(second.stale, true);
+  assert.match(second.refreshError, /temporarily unavailable/i);
+  assert.equal(second.fetchedAt, first.fetchedAt);
   assert.equal(calls, 4);
 });
 
