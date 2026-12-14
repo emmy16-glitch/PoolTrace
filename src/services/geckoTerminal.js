@@ -416,9 +416,15 @@ export async function fetchPoolOhlcv(address, { timeframe = "hour", aggregate = 
 export async function fetchPoolTrades(address, { signal } = {}) {
   if (!address) throw new Error("A pool address is required.");
   const path = "/networks/" + NETWORK + "/pools/" + encodeURIComponent(address) + "/trades";
-  const { payload } = await requestJson(path, { signal, allowStale: false });
+  const {
+    payload,
+    fetchedAt,
+    cached,
+    stale,
+    refreshError
+  } = await requestJson(path, { signal, allowStale: true });
 
-  return (payload.data || []).map((resource) => {
+  const trades = (payload.data || []).map((resource) => {
     const attributes = resource.attributes || {};
     const timestamp = attributes.block_timestamp ? new Date(attributes.block_timestamp).getTime() : null;
     return {
@@ -444,6 +450,14 @@ export async function fetchPoolTrades(address, { signal } = {}) {
       anomalous: attributes.is_anomalous === true
     };
   }).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+  return {
+    trades,
+    fetchedAt,
+    cached,
+    stale,
+    refreshError: refreshError || null
+  };
 }
 
 

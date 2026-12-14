@@ -617,12 +617,42 @@ try {
         await captureScreenshot(page, { path: "artifacts/pooltrace-dex-mobile-390.png", fullPage: true });
       }
 
+      let tradeProviderAvailable = false;
+      await page.route("**/api/gecko/networks/solana/pools/*/trades", async (route) => {
+        if (!tradeProviderAvailable) {
+          await route.fulfill({
+            status: 502,
+            contentType: "application/json",
+            body: JSON.stringify({
+              error: {
+                code: "PROVIDER_UNAVAILABLE",
+                message: "GeckoTerminal is temporarily unavailable. Try again in a moment."
+              }
+            })
+          });
+          return;
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          headers: { "X-Data-Fetched-At": new Date(Date.now() - 1000).toISOString() },
+          body: JSON.stringify(tradesPayload)
+        });
+      });
       await openSidebarPage(page, viewport, "Trade Activity");
-      await captureScreenshot(page, { path: "artifacts/debug-trade-activity-" + viewport.name + ".png", fullPage: true });
+      await page.locator(".empty-state strong").filter({ hasText: "Trade data temporarily unavailable" }).waitFor({ state: "visible" });
+      await page.getByText("GeckoTerminal is temporarily unavailable. Try again in a moment.", { exact: true }).waitFor({ state: "visible" });
+      await page.getByText(/HTTP 502 · Code: PROVIDER_UNAVAILABLE/).waitFor({ state: "visible" });
+      await assertNoOverflow(page, viewport, "trade provider error state");
+      tradeProviderAvailable = true;
+      await page.getByRole("button", { name: "Retry trade request" }).click();
       await page.locator(".trade-table-row").first().waitFor({ state: "visible" });
+      await captureScreenshot(page, { path: "artifacts/debug-trade-activity-" + viewport.name + ".png", fullPage: true });
       if (await page.locator(".trade-summary-grid > div").count() !== 5) {
         throw new Error(viewport.name + ": advanced trade activity summary did not render.");
       }
+      await page.getByRole("button", { name: "Refresh trades" }).waitFor({ state: "visible" });
+      await page.getByText(/Latest provider response/).waitFor({ state: "visible" });
       await page.locator(".trade-table-toolbar select").first().selectOption("buy");
       await page.waitForFunction(() => document.querySelectorAll(".trade-table-row").length === 2);
       if (await page.locator(".trade-table-row").count() !== 2) {
